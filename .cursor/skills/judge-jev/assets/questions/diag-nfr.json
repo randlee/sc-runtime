@@ -20,12 +20,12 @@
    "questions": {
     "obligations": {
      "type": "choice",
-     "instructions": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the non-functional requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose?",
+     "instructions": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the non-functional requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
      "criteria": {
-      "1": "One obligation.",
-      "2": "Two independent obligations.",
-      "3": "Three independent obligations.",
-      "4+": "Four or more independent obligations."
+      "1": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+      "2": "Two distinct duties, rather than two parts or properties of one output or action.",
+      "3": "Three distinct duties, rather than three parts or properties of one output or action.",
+      "4+": "Four or more distinct duties, rather than parts or properties of one output or action."
      }
     },
     "checkable": {

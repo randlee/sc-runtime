@@ -1,0 +1,59 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-runtime",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-1 7ecd271 -- crates/sc-runtime boundaries/sc-runtime docs/sc-runtime docs/api",
+  "frozen_head": "7ecd271384b2270a8f3289f5d11d4d8905b1e07f",
+  "crates": [],
+  "net_line_delta": -32,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "boundaries/sc-runtime/sc-runtime.toml:7",
+      "summary": "The record still requires the facade to be exactly `Daemon, DaemonBuilder, DaemonConfig, RuntimeError, mcp_request_body, testing` ... \"and nothing else\" (requirements.md:107-110). Phase m adds the public module `codes` (lib.rs `pub mod codes;`) to the boundary and README, so the public surface no longer matches its governing record. `codes` is public behaviour no record covers.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "nit",
+      "location": "crates/sc-runtime/src/constants.rs:17",
+      "summary": "REQUEST_TIMEOUT_BODY, DRAIN_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY and DRAIN_TIMEOUT_RECOVERY (lines 17-25) are pure aliases of the generated code's message()/hint(). They add a second name for data the codes table already owns, and router.rs DeadlineCode (lines 114-130) stores message/recovery fields copied from the same code it already holds in `code`/`error`.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "nit",
+      "location": "crates/sc-runtime/src/error.rs:26",
+      "summary": "Pure pass-through wrappers over the generated constructors: `lock_held` (line 26) and `serve_failed` (line 53, `codes::serve_failed(detail)`) add nothing. Callers can use `codes::lock_held()` / `codes::serve_failed(..)` directly, as router.rs already does for host_rejected.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "nit",
+      "location": "crates/sc-runtime/src/error.rs:44",
+      "summary": "TransportStep exists only to choose among three generated constructors; callers know the step statically (e.g. builder.rs `RuntimeError::from_transport(TransportStep::Bind, err)`). The enum plus match is an indirection where `codes::bind_failed().with_source(err)` says the same thing.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "question",
+      "location": "crates/sc-runtime/src/codes.rs:15",
+      "summary": "Wire hints mix two styles: sentence-case with period (STORES_FAILED, ENDPOINT_FAILED, BIND_FAILED, HOST_REJECTED) vs lowercase without period (LOCK_HELD, SERVE_FAILED, INSTANCE_FAILED, ...). These strings are public wire data in sc-error/1 envelopes; inconsistent shape suggests no single convention is recorded.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "nit",
+      "location": "crates/sc-runtime/tests/support/store_errors.rs:2",
+      "summary": "Test-only, so outside the production count, but four test codes are declared where CAUSAL, TEST_STORES and SENTINEL each have a single use; one caller-owned code with distinct messages would exercise the same source-preservation behaviour. Also src/tests/mod.rs reaches into tests/ via `#[path = \"../../tests/support/store_errors.rs\"]`, coupling unit and integration test trees.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "6 findings"
+}

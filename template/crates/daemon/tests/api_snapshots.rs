@@ -71,7 +71,7 @@ fn no_empty_descriptions() {
         if name.starts_with("Envelope")
             || matches!(
                 name.as_str(),
-                "ErrorKind" | "OpError" | "ReadyBody" | "TupleUnit"
+                "CommandError" | "ErrorDocument" | "ScError" | "ReadyBody" | "TupleUnit"
             )
         {
             continue;

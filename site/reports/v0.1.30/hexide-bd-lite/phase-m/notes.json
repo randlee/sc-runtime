@@ -1,0 +1,10 @@
+{
+ "ANC-001": "delivered: crates pass sc_error::Error across boundaries via error_codes! enums",
+ "ANC-002": "delivered: one error_codes! enum per published crate",
+ "ANC-003": "delivered: CLI/HTTP/MCP and the npm UI emit sc-error/1; the release carries upgrade notes",
+ "ANC-004": "delivered: sc-error >=0.2.3 with no upper bound (raised from 0.2.0 by D95, .129)",
+ "ANC-005": "delivered: generated apps depend on sc-error directly; no wrapper or re-export",
+ "ANC-006": "delivered: Monty and Python failures map to sc-error codes (D87)",
+ "ANC-007": "partly: three planned waves plus six fix waves (4-9)",
+ "ANC-008..011": "delivered: sc-error-http, -cli, -py and -ts built here, moved to the sc-error repository and published at 0.2.3"
+}

@@ -29,7 +29,7 @@
 //! impl EngineStore for MemoryStore {
 //!     fn open(
 //!         cfg: &OpenConfig,
-//!     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+//!     ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
 //!         let _ = cfg;
 //!         async move { Ok(Self { rows: Vec::new() }) }
 //!     }
@@ -37,7 +37,7 @@
 //!     fn read_rows(
 //!         &self,
 //!         table: &TableName,
-//!     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+//!     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send {
 //!         let rows = self
 //!             .rows
 //!             .iter()
@@ -51,7 +51,7 @@
 //!         &self,
 //!         table: &TableName,
 //!         rows: &[RowRecord],
-//!     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+//!     ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send {
 //!         let _ = (table, rows);
 //!         async move { Ok(()) }
 //!     }
@@ -175,129 +175,29 @@ impl OpenConfig {
     }
 }
 
-/// Which store operation failed.
-///
-/// The set is closed for this phase and marked [`non_exhaustive`] so a later
-/// engine crate can add a variant without breaking matches in this crate's
-/// callers. Match with a wildcard outside this crate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum StoreCode {
-    /// Opening the database or a pooled connection failed.
-    Connection,
-    /// Reading or writing rows failed, including a batch or payload over the limit.
-    Query,
-    /// Applying migrations failed.
-    Migration,
-    /// The named table is not stored by this engine.
-    NotFound,
-    /// A constraint rejected the write.
-    Conflict,
-    /// The pool or engine was temporarily unavailable. This variant is retryable.
-    Unavailable,
-    /// `membership.toml` failed to parse or broke the engine, table, or column rule.
-    Membership,
-}
-
-impl StoreCode {
-    /// What the caller should do next.
-    #[must_use]
-    pub fn remediation(self) -> &'static str {
-        match self {
-            Self::Connection => {
-                "check the database path or URL, credentials, permissions, and free disk"
-            }
-            Self::Query => {
-                "fix the table, the payload, or the batch size; do not retry the same request"
-            }
-            Self::Migration => {
-                "repair the migration files; do not retry a failed migration unchanged"
-            }
-            Self::NotFound => {
-                "use a table this engine stores; one-sided tables are named by membership"
-            }
-            Self::Conflict => {
-                "change the row so it meets the table constraints; do not retry the same write"
-            }
-            Self::Unavailable => {
-                "retry after a short wait; the pool or engine was temporarily unavailable"
-            }
-            Self::Membership => {
-                "edit membership.toml: engine keys are sqlite, postgres, or mysql; tables are bare names; columns are table.column"
-            }
-        }
+sc_error::error_codes! {
+    classes {
+        INVALID_INPUT = "The request or input is invalid; correct it before retrying.",
+        NOT_FOUND = "The named table or item does not exist.",
+        CONFLICT = "The operation conflicts with the current state; correct it before retrying.",
+        UNAVAILABLE = "The store is temporarily unavailable; retrying later may succeed.",
+        INTERNAL = "An unexpected store failure; report it with its message.",
     }
+    pub enum StoreError;
 
-    /// Whether the same call can succeed later without a change to its inputs.
-    #[must_use]
-    pub fn is_retryable(self) -> bool {
-        matches!(self, Self::Unavailable)
-    }
+    CONNECTION wire "STORE.CONNECTION"
+        => UNAVAILABLE, Error, "the database connection failed", "Check the database path or URL, credentials, permissions, and free disk.";
+    QUERY wire "STORE.QUERY"
+        => INTERNAL, Error, "the store query failed", "Fix the table, payload, or batch size; do not retry the same request.";
+    MIGRATION wire "STORE.MIGRATION"
+        => INTERNAL, Error, "the store migration failed", "Repair the migration files; do not retry a failed migration unchanged.";
+    ROW_NOT_FOUND wire "STORE.NOT_FOUND"
+        => NOT_FOUND, Error, "the named table is not stored by this engine", "Use a table this engine stores.";
+    STORE_CONFLICT wire "STORE.CONFLICT"
+        => CONFLICT, Error, "the store rejected the conflicting write", "Change the row so it meets the table constraints.";
+    MEMBERSHIP wire "STORE.MEMBERSHIP"
+        => INTERNAL, Error, "the store membership is invalid", "Edit membership.toml: engine keys are sqlite, postgres, or mysql; tables are bare names; columns are table.column.";
 }
-
-/// Failure returned by an engine store.
-///
-/// The engine maps its driver error into [`StoreCode`] and `message` before
-/// it returns. `message` is that driver text, so the caller can act on the
-/// code and still read the cause. This type does not wrap the driver value:
-/// the schema crate must not name sqlx or rusqlite, so
-/// [`Error::source`](std::error::Error::source) is absent.
-///
-/// # Examples
-///
-/// ```
-/// use schema::{StoreCode, StoreError};
-///
-/// let err = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-/// assert!(err.code.is_retryable());
-/// assert!(!err.code.remediation().is_empty());
-/// assert!(std::error::Error::source(&err).is_none());
-/// ```
-#[derive(Debug, PartialEq, Eq)]
-pub struct StoreError {
-    /// Kind of failure.
-    pub code: StoreCode,
-    /// Engine message, with the driver error already rendered into text.
-    pub message: String,
-}
-
-impl StoreError {
-    /// Builds an error whose driver cause is already rendered into `message`.
-    #[must_use]
-    pub fn new(code: StoreCode, message: impl Into<String>) -> Self {
-        Self {
-            code,
-            message: message.into(),
-        }
-    }
-}
-
-impl From<sc_storage::StorageError> for StoreError {
-    fn from(error: sc_storage::StorageError) -> Self {
-        map_storage_error(error)
-    }
-}
-
-fn map_storage_error(error: sc_storage::StorageError) -> StoreError {
-    use sc_storage::StorageErrorKind as Kind;
-
-    let code = match error.kind() {
-        Kind::Constraint => StoreCode::Conflict,
-        Kind::Conflict if error.retryable() => StoreCode::Unavailable,
-        Kind::Conflict => StoreCode::Conflict,
-        Kind::Timeout | Kind::Closed | Kind::Unavailable => StoreCode::Unavailable,
-        _ => StoreCode::Query,
-    };
-    StoreError::new(code, error.to_string())
-}
-
-impl std::fmt::Display for StoreError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{:?}: {}", self.code, self.message)
-    }
-}
-
-impl std::error::Error for StoreError {}
 
 /// Identity of one store table.
 ///
@@ -316,17 +216,14 @@ impl TableName {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::NotFound`] when `name` is empty or contains `.`.
+    /// Returns [`STORE.NOT_FOUND`] when `name` is empty or contains `.`.
     /// A dotted name is a column, written `table.column` in membership.
-    pub fn new(name: impl AsRef<str>) -> Result<Self, StoreError> {
+    pub fn new(name: impl AsRef<str>) -> Result<Self, sc_error::Error> {
         let name = name.as_ref();
         if !valid_identifier(name) {
-            return Err(StoreError::new(
-                StoreCode::NotFound,
-                format!(
-                    "table name {name:?} must be one identifier, not a column or an empty name"
-                ),
-            ));
+            return Err(row_not_found().with_message(format!(
+                "table name {name:?} must be one identifier, not a column or an empty name"
+            )));
         }
         Ok(Self(name.to_owned()))
     }
@@ -340,15 +237,12 @@ impl TableName {
     /// Rejects tables other than widgets.
     ///
     /// # Errors
-    /// Returns [`StoreCode::NotFound`] for a different table.
-    pub fn require_widgets(&self) -> Result<(), StoreError> {
+    /// Returns [`STORE.NOT_FOUND`] for a different table.
+    pub fn require_widgets(&self) -> Result<(), sc_error::Error> {
         if self.as_str() == WIDGETS_TABLE {
             Ok(())
         } else {
-            Err(StoreError::new(
-                StoreCode::NotFound,
-                format!("unknown table {self}"),
-            ))
+            Err(row_not_found().with_message(format!("unknown table {self}")))
         }
     }
 
@@ -472,14 +366,14 @@ impl sc_storage::StorageRow for WidgetRow {
     const COLUMNS: &'static [&'static str] = &["id", "name"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
 
-    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_error::Error> {
         Ok(vec![
             sc_storage::StorageValue::Text(self.id.to_string()),
             sc_storage::StorageValue::Text(self.name.clone()),
         ])
     }
 
-    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_error::Error> {
         match values.as_slice() {
             [
                 sc_storage::StorageValue::Text(id),
@@ -488,7 +382,7 @@ impl sc_storage::StorageRow for WidgetRow {
                 id: WidgetId::from_column(id.clone()),
                 name: name.clone(),
             }),
-            _ => Err(sc_storage::StorageError::invalid("widget row columns")),
+            _ => Err(query().with_message("widget row columns")),
         }
     }
 }
@@ -530,16 +424,13 @@ fn redact_authority(authority: &str) -> String {
 /// Wraps a serialized widget payload after checking the read limit.
 ///
 /// # Errors
-/// Returns [`StoreCode::Query`] if the payload exceeds the limit.
-fn widget_record(payload: Vec<u8>) -> Result<RowRecord, StoreError> {
+/// Returns [`STORE.QUERY`] if the payload exceeds the limit.
+fn widget_record(payload: Vec<u8>) -> Result<RowRecord, sc_error::Error> {
     if payload.len() > MAX_ROW_PAYLOAD_BYTES {
-        return Err(StoreError::new(
-            StoreCode::Query,
-            format!(
-                "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
-                payload.len()
-            ),
-        ));
+        return Err(query().with_message(format!(
+            "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
+            payload.len()
+        )));
     }
     Ok(RowRecord {
         table: TableName::widgets(),
@@ -550,50 +441,43 @@ fn widget_record(payload: Vec<u8>) -> Result<RowRecord, StoreError> {
 /// Encodes widget columns as a bounded pairing row.
 ///
 /// # Errors
-/// Returns [`StoreCode::Query`] if encoding or the payload limit fails.
-pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
+/// Returns [`STORE.QUERY`] if encoding or the payload limit fails.
+pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord, sc_error::Error> {
     let payload = serde_json::to_vec(&WidgetRow {
         id: WidgetId::from_column(id),
         name,
     })
-    .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))?;
+    .map_err(|error| query().with_message(error.to_string()))?;
     widget_record(payload)
 }
 
 /// Decodes a widget row payload.
 ///
 /// # Errors
-/// Returns [`StoreCode::Query`] when the payload is invalid.
-pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
-    serde_json::from_slice(payload)
-        .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))
+/// Returns [`STORE.QUERY`] when the payload is invalid.
+pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, sc_error::Error> {
+    serde_json::from_slice(payload).map_err(|error| query().with_message(error.to_string()))
 }
 
 /// Rejects a [`EngineStore::write_rows`] batch that is over the pairing limits.
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when `rows` is longer than [`MAX_PAIRING_ROWS`]
+/// Returns [`STORE.QUERY`] when `rows` is longer than [`MAX_PAIRING_ROWS`]
 /// or one payload is longer than [`MAX_ROW_PAYLOAD_BYTES`].
-pub fn check_write_limit(rows: &[RowRecord]) -> Result<(), StoreError> {
+pub fn check_write_limit(rows: &[RowRecord]) -> Result<(), sc_error::Error> {
     if rows.len() > MAX_PAIRING_ROWS {
-        return Err(StoreError::new(
-            StoreCode::Query,
-            format!(
-                "batch of {} rows exceeds the limit of {MAX_PAIRING_ROWS}",
-                rows.len()
-            ),
-        ));
+        return Err(query().with_message(format!(
+            "batch of {} rows exceeds the limit of {MAX_PAIRING_ROWS}",
+            rows.len()
+        )));
     }
     for row in rows {
         if row.payload.len() > MAX_ROW_PAYLOAD_BYTES {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                format!(
-                    "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
-                    row.payload.len()
-                ),
-            ));
+            return Err(query().with_message(format!(
+                "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
+                row.payload.len()
+            )));
         }
     }
     Ok(())
@@ -605,13 +489,12 @@ pub fn check_write_limit(rows: &[RowRecord]) -> Result<(), StoreError> {
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when `rows` is greater than [`MAX_PAIRING_ROWS`].
-pub fn check_read_limit(table: &TableName, rows: usize) -> Result<(), StoreError> {
+/// Returns [`STORE.QUERY`] when `rows` is greater than [`MAX_PAIRING_ROWS`].
+pub fn check_read_limit(table: &TableName, rows: usize) -> Result<(), sc_error::Error> {
     if rows > MAX_PAIRING_ROWS {
-        return Err(StoreError::new(
-            StoreCode::Query,
-            format!("table {table} exceeds the limit of {MAX_PAIRING_ROWS} rows"),
-        ));
+        return Err(query().with_message(format!(
+            "table {table} exceeds the limit of {MAX_PAIRING_ROWS} rows"
+        )));
     }
     Ok(())
 }
@@ -630,9 +513,11 @@ pub trait EngineStore: Send + Sync {
     /// # Errors
     ///
     /// Preserves the storage producer's error classification. Invalid targets or
-    /// driver setup can return [`StoreCode::Connection`]; pool acquire timeouts
-    /// return [`StoreCode::Unavailable`], and migrations can return [`StoreCode::Migration`].
-    fn open(cfg: &OpenConfig) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send
+    /// driver setup can return [`STORE.CONNECTION`]; pool acquire timeouts
+    /// return `STO.TIMEOUT`, and migrations can return [`STORE.MIGRATION`].
+    fn open(
+        cfg: &OpenConfig,
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send
     where
         Self: Sized;
 
@@ -642,13 +527,13 @@ pub trait EngineStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] with [`StoreCode::NotFound`] when this engine
-    /// does not store `table`, and [`StoreCode::Query`] when the read fails
+    /// Returns a structured `STORE.NOT_FOUND` error when this engine
+    /// does not store `table`, and [`STORE.QUERY`] when the read fails
     /// or the table is over the row limit.
     fn read_rows(
         &self,
         table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send;
+    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send;
 
     /// Writes `rows` into `table`.
     ///
@@ -659,38 +544,35 @@ pub trait EngineStore: Send + Sync {
     /// A scheduled copy or host aggregate writes the rows it read. Distinct
     /// identities accumulate: the store does not clear `table`. An identity
     /// already stored is replaced, so a second copy of those rows does not
-    /// return [`StoreCode::Conflict`]. Identities absent from the batch stay.
+    /// return `STORE.CONFLICT`. Identities absent from the batch stay.
     /// A constraint other than that replacement, such as a check that the new
-    /// row itself fails, still returns [`StoreCode::Conflict`].
+    /// row itself fails, still returns `STORE.CONFLICT`.
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] with [`StoreCode::Query`] when a row cannot be
-    /// written or a limit is exceeded, [`StoreCode::Conflict`] when a
-    /// constraint rejects a row, and [`StoreCode::NotFound`] when this engine
+    /// Returns a structured `STORE.QUERY` error when a row cannot be
+    /// written or a limit is exceeded, `STORE.CONFLICT` when a
+    /// constraint rejects a row, and `STORE.NOT_FOUND` when this engine
     /// does not store `table`.
     fn write_rows(
         &self,
         table: &TableName,
         rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send;
+    ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send;
 }
 
 #[cfg(test)]
 mod widget_record_tests {
-    use super::{MAX_ROW_PAYLOAD_BYTES, StoreCode, widget_record};
+    use super::{MAX_ROW_PAYLOAD_BYTES, StoreError, widget_record};
     #[test]
     fn widget_record_rejects_payload_over_limit() {
         let limit = MAX_ROW_PAYLOAD_BYTES;
         let error = widget_record(vec![b'x'; limit + 1]).expect_err("oversized payload");
-        assert_eq!(error.code, StoreCode::Query);
-        assert_eq!(
-            error.message,
-            format!(
-                "row payload of {} bytes exceeds the limit of {limit}",
-                limit + 1
-            )
-        );
+        assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
+        assert!(error.to_string().contains(&format!(
+            "row payload of {} bytes exceeds the limit of {limit}",
+            limit + 1
+        )));
         assert!(widget_record(vec![b'x'; limit]).is_ok());
     }
 }

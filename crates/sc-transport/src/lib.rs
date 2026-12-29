@@ -12,7 +12,7 @@
 //! ```
 //! use sc_transport::{resolve_endpoint, AppName, Endpoint, TransportConfig};
 //!
-//! # fn main() -> Result<(), sc_transport::TransportError> {
+//! # fn main() -> Result<(), sc_error::Error> {
 //! let app = AppName::new("my-app")?;
 //! let mut config = TransportConfig::default();
 //! config.instance_root = Some(std::env::temp_dir());
@@ -28,9 +28,11 @@
 //! ```
 
 #![deny(unsafe_code)]
+#![cfg_attr(feature = "server", doc = include_str!("../README.md"))]
 
 mod app_name;
 mod client;
+pub mod codes;
 mod config;
 mod constants;
 mod endpoint;
@@ -44,18 +46,15 @@ mod server;
 pub use app_name::AppName;
 #[doc(inline)]
 pub use client::Client;
+pub use codes::TransportError;
 #[doc(inline)]
 pub use config::TransportConfig;
 #[doc(inline)]
-pub use constants::{
-    CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_ENDPOINT_BUSY, CODE_INSTANCE_ROOT,
-    CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT, CODE_NOT_A_SOCKET,
-    CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT, CODE_UNSUPPORTED_ENDPOINT, HANDLER_TIMEOUT,
-};
+pub use constants::HANDLER_TIMEOUT;
 #[doc(inline)]
 pub use endpoint::Endpoint;
 #[doc(inline)]
-pub use error::{TransportCause, TransportError};
+pub use error::{TransportCause, cause_text};
 #[doc(inline)]
 pub use resolve::{instance_root, resolve_endpoint, resolve_endpoint_from_env};
 

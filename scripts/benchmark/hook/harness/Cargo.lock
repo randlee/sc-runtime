@@ -585,6 +585,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "http"
+version = "1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
+dependencies = [
+ "bytes",
+ "itoa",
+]
+
+[[package]]
 name = "hybrid-array"
 version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -962,11 +972,12 @@ dependencies = [
 
 [[package]]
 name = "monty-invoke"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "monty",
  "monty-types",
+ "sc-error",
  "sc-invoke",
  "serde_json",
  "sha2 0.10.9",
@@ -1084,6 +1095,7 @@ dependencies = [
  "monty-types",
  "sc-command",
  "sc-cron",
+ "sc-error",
  "sc-invoke",
  "sc-runtime-db-sqlite",
  "sc-storage",
@@ -1662,8 +1674,10 @@ dependencies = [
 
 [[package]]
 name = "sc-command"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
+ "sc-error",
+ "sc-error-http",
  "sc-observability-types",
  "serde",
  "serde_json",
@@ -1671,12 +1685,13 @@ dependencies = [
 
 [[package]]
 name = "sc-cron"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "croner",
  "jiff",
  "sc-command",
+ "sc-error",
  "sc-invoke",
  "sc-observability-types",
  "sc-storage",
@@ -1687,11 +1702,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-error"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a37aff77542c390fe68c2471eed3fbcdc44b6823f55f0cd600919a114387005"
+dependencies = [
+ "sc-error-macros",
+ "serde",
+]
+
+[[package]]
+name = "sc-error-http"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49d2b02741b073c0a67147330317d7d8ef7c337b6cc56ed5b53eec9f16ac2130"
+dependencies = [
+ "http",
+ "sc-error",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8372d6c7a0a39a20760ba098461f179be6999da8f4eca38fddd5d3f96795d3e0"
+
+[[package]]
 name = "sc-invoke"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "process-wrap",
+ "sc-error",
  "serde",
  "serde_json",
  "tokio",
@@ -1756,15 +1800,16 @@ dependencies = [
 
 [[package]]
 name = "sc-record-attr"
-version = "0.8.0"
+version = "0.9.0"
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures",
  "rusqlite",
+ "sc-error",
  "sc-lint-attributes 0.8.9",
  "sc-storage",
  "tokio",
@@ -1773,10 +1818,11 @@ dependencies = [
 
 [[package]]
 name = "sc-storage"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures",
+ "sc-error",
  "sc-record-attr",
 ]
 

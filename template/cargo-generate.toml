@@ -24,6 +24,9 @@ ignore = [
     # A local maintainer template lock contains unprefixed/checkout identities.
     # Consumers resolve their own selected application graph.
     "Cargo.lock",
+    # API snapshots are generated from the selected project options by api_bless.
+    "api/openapi.json",
+    "api/mcp-tools.json",
     "config/cron.schema.json",
     "tools/bin",
 ]
@@ -72,7 +75,6 @@ default = "MIT"
 [conditional.'mcp == false']
 ignore = [
     "crates/daemon/src/mcp.rs",
-    "api/mcp-tools.json",
     "crates/cli/tests/widget_mcp.rs",
 ]
 

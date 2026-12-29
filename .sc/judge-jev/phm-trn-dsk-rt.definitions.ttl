@@ -1,0 +1,20 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-tdr:> .
+
+# phase-m repair of REQ-TRN-0006, REQ-DSK-0002, REQ-DSK-0006 (consumer attachments and record-only terms)
+<urn:judge-jev:attachment:phm-tdr/err-dsk2> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-se:sc-error-error> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+<urn:judge-jev:attachment:phm-tdr/err-dsk6> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-se:sc-error-error> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0006> .
+<urn:judge-jev:attachment:phm-tdr/class-dsk2> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-se:class> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+<urn:judge-jev:attachment:phm-tdr/hint-dsk2> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-se:hint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+
+d:error-code a jj:Definition ; jj:term "`code`" ; jj:text "The stable machine-readable error code of an `sc_error::Error`, for example `DESKTOP.HOST_FAILED`; it is the `code` key of the error's sc-error/1 document." ;
+    jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo d:a-code-dsk2, d:a-code-dsk6 .
+d:a-code-dsk2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+d:a-code-dsk6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0006> .
+d:error-message a jj:Definition ; jj:term "`message`" ; jj:text "The human-readable text of an `sc_error::Error`; it is the `message` key of the error's sc-error/1 document." ;
+    jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo d:a-msg-dsk2, d:a-msg-dsk6 .
+d:a-msg-dsk2 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+d:a-msg-dsk6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0006> .
+d:wire-code a jj:Definition ; jj:term "wire code" ; jj:text "The code string that an `sc_error::error_codes!` declaration gives a variant and that the error's sc-error/1 document carries as `code`." ;
+    jj:source "docs/sc-transport/requirements.md#REQ-TRN-0006" ; jj:attachedTo d:a-wire-trn6 .
+d:a-wire-trn6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0006> .

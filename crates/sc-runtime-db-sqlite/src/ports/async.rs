@@ -87,8 +87,11 @@ mod tests {
             let db = crate::test_rows::open(path).unwrap();
             crate::transaction::Bridge::install_closed_for_test(&db, accept_one);
             let error = SqliteTx::open(&db).await.err().expect("closed bridge");
-            assert_eq!(error.kind(), K::Closed);
-            assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+            assert_eq!(error.code(), sc_storage::codes::CLOSED);
+            assert_eq!(
+                crate::error::diagnostic(&error),
+                crate::constants::CODE_CHANNEL_CLOSED
+            );
         }
     }
     #[tokio::test]

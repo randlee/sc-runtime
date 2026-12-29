@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-cmd-0002:> .
+@prefix a:  <urn:judge-jev:attachment:req-cmd-0002:> .
+
+d:sc-error-1-document a jj:Definition ; jj:term "sc-error/1 document" ; jj:text "The JSON object that `sc_error::Error::to_json` of sc-error 0.2.0 returns for an error, with exactly the keys `schema` (the string `sc-error/1`), `code`, `class`, `severity`, `message`, `details`, `hints` and `cause`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:sc-error-1-document-req-cmd-0002 .
+a:sc-error-1-document-req-cmd-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0002> .
+
+d:response-envelope a jj:Definition ; jj:term "response envelope" ; jj:text "The `sc-command` JSON object `{version, ok, data, error}` that every REST response, MCP tool result and CLI `--json` output uses (REQ-CMD-0001)." ;
+    jj:source "docs/sc-command/requirements.md#REQ-CMD-0001" ; jj:attachedTo a:response-envelope-req-cmd-0002 .
+a:response-envelope-req-cmd-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0002> .

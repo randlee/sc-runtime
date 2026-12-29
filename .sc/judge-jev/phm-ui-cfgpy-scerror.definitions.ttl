@@ -1,0 +1,21 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:phm-ts-scerror a jj:Definition ; jj:term "ScError" ; jj:text "The TypeScript type `ScError` that the npm package sc-error-ts generates from sc-error's `schema/error-1.json`, the sc-error/1 error document (REQ-SET-0002)." ; jj:source "docs/sc-error-ts/requirements.md" ; jj:attachedTo a:phm-ts-scerror-REQ-UI-0002 .
+a:phm-ts-scerror-REQ-UI-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0002> .
+
+d:phm-ui-envelope a jj:Definition ; jj:term "Envelope" ; jj:text "The sc-command result document every operation returns: a success carrying the output, or a failure carrying an `error`." ; jj:source "docs/sc-runtime-ui/requirements.md" ; jj:attachedTo a:phm-ui-envelope-REQ-UI-0002 .
+a:phm-ui-envelope-REQ-UI-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0002> .
+
+d:phm-py-scerror a jj:Definition ; jj:term "<ScError>" ; jj:text "An instance of the frozen Python class `ScError` from sc-error-py, built from an `sc_error::Error` and exposing its sc-error/1 fields as the attributes `code`, `class_`, `severity`, `message`, `details` and `hints` (REQ-SEP-0002)." ; jj:source "docs/sc-error-py/requirements.md" ; jj:attachedTo a:phm-py-scerror-REQ-CFGPY-0001 .
+a:phm-py-scerror-REQ-CFGPY-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFGPY-0001> .
+
+d:phm-py-scerror-name a jj:Definition ; jj:term "ScError" ; jj:text "The frozen Python class `ScError` from sc-error-py, built from an `sc_error::Error`, whose attributes `code`, `class_`, `severity`, `message`, `details` and `hints` equal the same-named fields of that error's sc-error/1 document (`class_` holds the key `class`) (REQ-SEP-0002)." ; jj:source "docs/sc-error-py/requirements.md" ; jj:attachedTo a:phm-py-scerror-name-REQ-CFGPY-0002 .
+a:phm-py-scerror-name-REQ-CFGPY-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFGPY-0002> .
+
+d:phm-failure-result a jj:Definition ; jj:term "failure result" ; jj:text "The value `{\"ok\": False, \"error\": ...}` that a load function of the `sc_config` module returns on a configuration failure (REQ-CFGPY-0001)." ; jj:source "docs/sc-config-py/requirements.md" ; jj:attachedTo a:phm-failure-result-REQ-CFGPY-0002 .
+a:phm-failure-result-REQ-CFGPY-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFGPY-0002> .
+
+a:phm-binding-REQ-CFGPY-0002 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cfg-write-30> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFGPY-0002> .
+a:phm-configerror-REQ-CFGPY-0002 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cfg-write-12> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFGPY-0002> .

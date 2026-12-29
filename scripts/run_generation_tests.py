@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # package root; every per-suite discovery below must share the local tests package.
 sys.path.insert(0, str(ROOT))
 
+from tests.integration.generation.owned_process import generated_environment
+
 # `just test` discovers these suites. Generation stays byte-identical to a-6;
 # wizard tests are the a-8 contract and entry-mode checks. The CI scope
 # classifier is not part of that frozen generation suite.
@@ -26,10 +28,8 @@ SUITES = (
 
 
 def main() -> None:
-    # CI reuses this target across sequential temporary apps. Keep root Cargo
-    # artifacts separate; local runs retain Cargo's normal target selection.
-    if target := os.environ.get("SC_RUNTIME_GENERATED_TARGET_DIR"):
-        os.environ["CARGO_TARGET_DIR"] = str(Path(target).resolve())
+    # CI may choose its private cache; local runs reuse a prunable worktree target.
+    os.environ.update(generated_environment(os.environ))
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
     for kind, name in SUITES:

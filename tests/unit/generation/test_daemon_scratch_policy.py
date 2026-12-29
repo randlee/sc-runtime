@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tests/integration/generation"))
-from owned_process import run
+from owned_process import run_generated as run
 
 SPEC = importlib.util.spec_from_file_location(
     "dependency_policy", ROOT / "template/scripts/dependency_policy.py"

@@ -1,0 +1,469 @@
+{
+  "schema": "plan-anchoring/anchors/1",
+  "plan": "phase-m",
+  "intent_ref": "docs/plans/phase-m/intent.md",
+  "anchors": [
+    {
+      "id": "ANC-001",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-runtime's library crates and its generated template apps use sc-error for their errors, so an error passes between crates without per-crate conversion code.",
+      "quote": "incorporate sc-error into sc-runtime and set it up so that our consumers use it as well.  The goal of sc-error was to simplify error passing between crates.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-002",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each sc-runtime library crate declares its error codes once with sc_error::error_codes!, and that generated enum is the crate's one error enum, replacing its hand-written error type; errors cross crate boundaries as sc_error::Error through ?, with no conversion code between crates. ADR-RUN-0006 and NFR-RUN-0009 are amended to name sc-error.",
+      "quote": "yes to all 6 (Q1: each crate declares codes with error_codes!; its generated enum is the one error enum; cross-crate as sc_error::Error via ?)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-003",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The CLI, HTTP and MCP return the sc-error/1 JSON document for a failed operation in place of the OpError wire form; the npm UI package is updated in the same phase, and the release carries upgrade notes for the breaking change.",
+      "quote": "yes to all 6 (Q2: switch the wire form to sc-error/1; npm UI moves in the same phase; upgrade notes)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-004",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-runtime depends on sc-error with a minimum version of 0.2.0 and no upper bound; phase-m code merges only once sc-error 0.2.0 is published on crates.io.",
+      "quote": "yes to all 6 (Q3: sc-error >= 0.2.0, no upper bound, after the sc-compose team publishes 0.2.0)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-005",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The generated template's crates depend on sc-error directly and declare their own codes with sc_error::error_codes!; sc-runtime does not wrap or re-export sc-error, and the template has no option to generate without it.",
+      "quote": "yes to all 6 (Q4: template depends on sc-error directly; no wrapper or re-export; no opt-out option)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-006",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Every published sc-runtime crate (sc-command, sc-storage, sc-runtime-db-sqlite, sc-runtime-db-sqlx, sc-invoke, monty-invoke, sc-script, sc-config, sc-cron, sc-transport, sc-runtime, sc-runtime-desktop), the template and the npm UI package adopt sc-error; script failures (Python exceptions and Monty errors) become sc-error codes.",
+      "quote": "yes to all 6 (Q5: all published crates, template and npm UI; script failures as sc-error codes)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:13+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-007",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase m runs in three waves: wave 1 sc-command (the shared error path and wire form), sc-storage and sc-invoke, reviewed aggressive; wave 2 the remaining crates, reviewed normal; wave 3 the template, the npm UI package, error-code docs and upgrade notes, reviewed conservative.",
+      "quote": "yes to all 6 (Q6: three waves; aggressive, normal, conservative)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-26",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-26",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T07:54:13+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-008",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase m prototypes sc-error's Python support and TypeScript support as separate modules (their own crate or package each), depending on sc-error and on nothing in sc-runtime, so each can move unchanged to the sc-error repository; sc-runtime's script endpoints and npm UI package consume them.",
+      "quote": "We can build Python and typescripts on the new repo, I would recommend prototyping these as separate modules/tools as part of your plan and we will move to sc-error repo.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-27",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-27",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T08:04:47+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-009",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase m builds an HTTP extension for sc-error as a separate module, depending on sc-error and on nothing in sc-runtime, that maps an sc_error::Error to an HTTP response (status and sc-error/1 body), so it can be added to sc-error; sc-runtime's HTTP transport uses it.",
+      "quote": "We should also build http extensions that can be added to sc-error.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-27",
+      "context": "Rand to pyr@run, phase-m intake discussion, 2026-12-27",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T08:04:47+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-010",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase m builds a CLI extension for sc-error as a separate module, depending on sc-error and on nothing in sc-runtime, that maps an sc_error::Error to a process exit code and renders it to stderr as text (message, hints) or as the sc-error/1 document; sc-runtime's generated CLI uses it, and sc-command keeps no exit-code table.",
+      "quote": "You can build a cli extension as well if it is a cleaner design.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-27",
+      "context": "Rand to pyr@run, phase-m intake; pyr chose the CLI extension as the cleaner design (one exit-code and stderr rendering shared by every CLI instead of a table in sc-command)",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T08:08:18+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    },
+    {
+      "id": "ANC-011",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The sc-error extension modules are crates/sc-error-http, crates/sc-error-cli, crates/sc-error-py and packages/sc-error-ts, each a self-contained folder with its own tests and docs and no path into sc-runtime. Each is published from sc-runtime under that final name at version 0.2.0, the same version as sc-error, and its ownership moves to the sc-error repository later.",
+      "quote": "Yes.  Use same version as sc-error 0.2.0",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-27",
+      "context": "Rand to pyr@run, phase-m intake: yes to Q9 (names and places) and Q10 (publish from sc-runtime, ownership moves to the sc-error repo later)",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-27T08:10:03+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-27T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"Lock\" (phase-m intake, to pyr@run)"
+        }
+      ]
+    }
+  ]
+}

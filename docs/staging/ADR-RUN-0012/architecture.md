@@ -1,9 +1,9 @@
 # Decision: Rusqlite writer is its own crate; template store-sqlite uses it
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.3.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 **Decision Date:** 2026-10-25  
 
@@ -29,7 +29,7 @@ The measured atm-core path is a different mechanism: one rusqlite connection on 
 2. There is no `StorageBackend`, no `sc-runtime-db`, and no `sc-runtime-db-fsqlite`. Documents under `docs/sc-runtime-db/` and `docs/sc-runtime-db-fsqlite/` are withdrawn. `docs/sc-runtime-db-sqlite/` is rewritten by sprint `b-1` to this contract. `sc-runtime-db-sqlx` is the Postgres and MySQL adapter of the same `sc-storage` contract ([ADR-RUN-0023](../../architecture.md) point 3), and `docs/sc-runtime-db-sqlx/` is its crate doc. Template `store-sqlite` uses sqlx only to run its migrations, not as a SQL layer or a storage adapter. Amended 2026-12-07. Amended 2026-12-19 (phase-j, Rand's ruling on decision bead run-phase-j.5, option A; REQ-RUN-0339).
 3. `SqliteWriter::execute` enqueues. The writer thread is the only rusqlite caller. Contiguous executes share one savepoint inside one `BEGIN IMMEDIATE` transaction. Each caller is answered only after that transaction commits. A `transaction` closure runs alone on that thread and is not folded into another caller's batch.
 4. `yield_now` is the drain. `sleep`, `sleep_until`, and `block_on` are not. A `std::sync::Mutex` guard is not held across `.await` ([ADR-RUN-0011](../../architecture.md)).
-5. `SqliteWriterError` is the crate's one error enum. It is not `Box<dyn Error>` and not an observability `ErrorCode`.
+5. The crate declares no `sc_error::error_codes!` enum. A writer or read-lane failure crosses crates as `sc_error::Error` carrying an `sc-storage` `StorageError` code ([REQ-DBSQ-0028](../../sc-runtime-db-sqlite/requirements.md)). It is not `Box<dyn Error>` and not an observability `ErrorCode`. Amended 2026-12-27 (phase-m, decision D28).
 6. The facade does not gain a `.db()` method and does not inspect the writer. A project that wants the actor depends on this crate itself. A second database is a second `SqliteWriter` the project constructs.
 7. `SqliteWriter::open` takes a path and nothing else. The channel capacity, batch budget, write deadline, and shutdown join are the constants in the crate architecture. A production caller does not pass options.
 
@@ -38,6 +38,8 @@ The measured atm-core path is a different mechanism: one rusqlite connection on 
 The owner ruled on 2026-10-25 that the atm-core writer machine is copied into a library crate and not put behind a SQL trait shared with sqlx (Source). The atm-core path is measured, and a SQL layer that runs the same SQL on rusqlite and on Postgres is the portable query layer that ADR-RUN-0301 rejects.
 
 ### Consequences
+
+Positive: projects get the measured atm-core writer as a library crate. Negative: template `store-sqlite` queries are no longer checked at compile time, `libsqlite3-sys` is linked through both rusqlite and sqlx, and the crate gains the `sc-error` dependency (2026-12-27).
 
 Sprint `b-1` lands the crate, its boundary manifest, and the rewritten crate doc. Phase-h moves template `store-sqlite`'s queries off sqlx onto this crate through `sc-storage`; the cost is that its queries are no longer checked at compile time. Amended 2026-12-07. Phase-j applies its schema through sqlx migrations, so `store-sqlite` links `libsqlite3-sys` through both rusqlite and sqlx; Rand accepted this risk on 2026-12-19, with one lockfile pin and CI failing when the two disagree. Amended 2026-12-19 (phase-j, Rand's ruling on decision bead run-phase-j.5, option A; REQ-RUN-0339). This sprint does not add a Postgres store. `store-postgres` is sprint `b-5`. `store-mysql` is sprint `b-6`. Amended 2026-10-25.
 

@@ -1,9 +1,9 @@
 ## REQ-RUN-0702: Release `v0.1.0`: crates published, repository tagged
 
 **Status:** Active  
-**Version:** 2.0.0  
+**Version:** 2.3.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ### Requirement Statement
@@ -30,6 +30,8 @@ only be met through a patch entry or a git tag standing in. The release is
 the point at which generated projects become upgradeable by a normal
 `cargo update`.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (inside randlee/sc-error they depend on `sc-error` through the workspace in lockstep at 0.2.1, D65; sc-runtime crates keep the `>=0.2.0` floor), and are written and tested in the randlee/sc-error repository.
+
 ### Success Criteria
 
 1. `cargo info sc-config`, `cargo info sc-transport`, `cargo info sc-command`
@@ -47,6 +49,16 @@ and cron before adapter, after each prerequisite's exact registry visibility.
 The tag v0.2.0 identifies that shared-version release only after the existing
 human authorization and real consumer-proof conditions hold.
 
+Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the sc-error
+extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` (crates.io)
+and `sc-error-ts` (npm package `@synaptic-canvas/sc-error`) are not members of the
+[REQ-RUN-0001](../REQ-RUN-0001/requirements.md) member table and are not in
+the shared-version release. Each is published at the sc-error release version,
+0.2.3 (decision D95), by its own release,
+before every sc-runtime crate that depends on it; `sc-error-ts` is published
+before `sc-runtime-ui`. REQ-SEH-0006, REQ-SEC-0004, REQ-SEP-0004 and
+REQ-SET-0004 own that order.
+
 C-3 owns coherent normal manifests/lock/template and canonical kit-input
 regeneration; C-4 qualifies the existing pinned kit's all-crates version
 checks, ordered publication and exact registry visibility. It then runs the
@@ -63,3 +75,9 @@ workflow bypass or publication authority follows from these declarations.
 - [ADR-RUN-0031](../../architecture.md): generated manifests name the crates by version.
 
 ---
+
+Amended 2026-12-27 (phase-m, version 2.3.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).
+
+Amended 2026-12-27 (phase-m, architect decision D78): the sc-error release version is 0.2.2, superseding 0.2.1 above; inside randlee/sc-error the workspace lockstep version is 0.2.2, and sc-runtime crates require `sc-error` `>=0.2.2`.
+
+Amended 2026-12-28 (phase-m, decision D95): the sc-error release version is 0.2.3, superseding 0.2.2 above; inside randlee/sc-error the crates require each other at `=0.2.3`, and sc-runtime crates require `sc-error` `>=0.2.3`.

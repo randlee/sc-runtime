@@ -12,6 +12,11 @@ const CREATE_STATEMENTS: &[&str] = &[
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id INT AUTO_INCREMENT PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 // The generated key cannot be read back as i64, so insert must fail and leave no row.
 const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, label TEXT NOT NULL) AUTO_INCREMENT = 9223372036854775808";
+// MySQL accepts SIGNAL inside a trigger, but not as a prepared statement.
+const CONFLICT_SETUP: &[&str] = &[
+    "CREATE TRIGGER force_conflict BEFORE UPDATE ON conformance_items FOR EACH ROW SIGNAL SQLSTATE '40001' SET MESSAGE_TEXT = 'controlled conflict'",
+];
+const RAISE_CONFLICT: &str = "UPDATE conformance_items SET label = 'conflict' WHERE id = 1";
 const RAW_INSERT_ITEM: &str =
     "INSERT INTO conformance_items (id, label, score, ratio) VALUES (?, ?, ?, ?)";
 const RAW_SET_LABEL: &str = "UPDATE conformance_items SET label = ? WHERE id = ?";
@@ -189,25 +194,19 @@ async fn raw_null_parameter_round_trips_through_mysql_text() {
 #[tokio::test]
 async fn transaction_uses_serializable_isolation() {
     use sc_storage::conformance::Item;
-    use sc_storage::{StorageError, StorageRow, StorageValue as V, Transactional, Tx};
+    use sc_storage::{StorageRow, StorageValue as V, Transactional, Tx};
     struct Isolation(String);
     impl StorageRow for Isolation {
         const TABLE: &'static str = "isolation_probe";
         const COLUMNS: &'static [&'static str] = &["id", "level"];
         const KEY_COLUMNS: &'static [&'static str] = &["id"];
-        fn encode(&self) -> Result<Vec<V>, StorageError> {
+        fn encode(&self) -> Result<Vec<V>, sc_error::Error> {
             Ok(vec![V::Integer(1), V::Text(self.0.clone())])
         }
-        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+        fn decode(values: Vec<V>) -> Result<Self, sc_error::Error> {
             match values.as_slice() {
                 [V::Integer(1), V::Text(level)] => Ok(Self(level.clone())),
-                _ => Err(StorageError::new(
-                    sc_storage::StorageErrorKind::Other,
-                    "TEST.ISOLATION",
-                    "invalid isolation row",
-                    false,
-                    "check test view",
-                )),
+                _ => Err(sc_storage::codes::other("invalid isolation row")),
             }
         }
     }

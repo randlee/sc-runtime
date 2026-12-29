@@ -1,8 +1,9 @@
 #![cfg(any(feature = "async", feature = "sync"))]
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageValue, conformance::Item};
+use sc_storage::{StorageValue, conformance::Item};
 use std::sync::Arc;
 
 const FAILED_SCHEMA: &str = "BEGIN; CREATE TABLE partial_schema(id INTEGER); CREATE INDEX bad_index ON nonexistent_schema(id); COMMIT;";
@@ -21,9 +22,14 @@ fn recovered(sql: &str, native_failure: bool) -> (tempfile::TempDir, SharedDb) {
     let error = db
         .apply_schema(sql)
         .expect_err("failed or unclosed schema must be refused");
-    assert_eq!(error.code(), "DBSQ.SQLITE");
-    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
-    assert!(!error.retryable());
+    assert!(
+        error
+            .fields()
+            .details
+            .contains(&("adapter_code", "DBSQ.SQLITE".into()))
+    );
+    assert_eq!(error.code(), sc_storage::codes::OTHER);
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     if native_failure {
         let source = std::error::Error::source(&error)
             .unwrap()

@@ -3,7 +3,6 @@
 @prefix a:  <urn:judge-jev:attachment:req-run-0395:> .
 
 # Phase-l split of REQ-RUN-0002 (REQ-RUN-0002, 0394, 0395, 0396)
-<urn:judge-jev:attachment:sc-runtime/prc-0002> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0002> .
 <urn:judge-jev:attachment:sc-runtime/prc-0394> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0394> .
 <urn:judge-jev:attachment:sc-runtime/prc-0395> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0395> .
 <urn:judge-jev:attachment:sc-runtime/prc-0396> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0396> .

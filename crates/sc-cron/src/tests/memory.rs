@@ -3,7 +3,7 @@
 use super::*;
 use sc_storage::{Filter, Query, Reader, Transactional, Tx, Writer};
 use std::{collections::BTreeMap, sync::Mutex};
-type E = StorageError;
+type E = Error;
 type V = StorageValue;
 #[derive(Clone, Default)]
 struct State {
@@ -41,14 +41,18 @@ impl MemoryStorage {
 fn table<T: StorageRow>() -> Result<(), E> {
     T::check()?;
     if T::TABLE != Schedule::TABLE {
-        return Err(E::invalid("test adapter accepts only schedules"));
+        return Err(sc_storage::codes::invalid(
+            "test adapter accepts only schedules",
+        ));
     }
     Ok(())
 }
 fn key(values: &[V]) -> Result<i64, E> {
     match values {
         [V::Integer(id)] => Ok(*id),
-        _ => Err(E::invalid("schedule key must be one integer")),
+        _ => Err(sc_storage::codes::invalid(
+            "schedule key must be one integer",
+        )),
     }
 }
 fn get<T: StorageRow>(state: &State, keys: &[V]) -> Result<Option<T>, E> {
@@ -62,7 +66,9 @@ fn get<T: StorageRow>(state: &State, keys: &[V]) -> Result<Option<T>, E> {
 }
 fn all(filter: &Filter) -> Result<(), E> {
     if filter.terms().next().is_some() {
-        return Err(E::invalid("test adapter supports only all schedules"));
+        return Err(sc_storage::codes::invalid(
+            "test adapter supports only all schedules",
+        ));
     }
     Ok(())
 }
@@ -70,7 +76,9 @@ fn select<T: StorageRow>(state: &State, query: &Query) -> Result<Vec<T>, E> {
     table::<T>()?;
     all(query.filter())?;
     if !query.ordering().is_empty() || query.page() != (None, 0) {
-        return Err(E::invalid("test adapter supports unpaged schedule reads"));
+        return Err(sc_storage::codes::invalid(
+            "test adapter supports unpaged schedule reads",
+        ));
     }
     state.rows.values().cloned().map(T::decode).collect()
 }
@@ -81,19 +89,13 @@ fn put<T: StorageRow>(state: &mut State, row: &T, insert: bool) -> Result<Vec<V>
         state.next_id = state
             .next_id
             .checked_add(1)
-            .ok_or_else(|| E::invalid("generated id exhausted"))?;
+            .ok_or_else(|| sc_storage::codes::invalid("generated id exhausted"))?;
         values[0] = V::Integer(state.next_id);
     }
     let keys = T::key_values(&values)?;
     let id = key(&keys)?;
     if insert && state.rows.contains_key(&id) {
-        return Err(E::new(
-            StorageErrorKind::Constraint,
-            "TEST.DUPLICATE",
-            "duplicate schedule",
-            false,
-            "choose another id",
-        ));
+        return Err(sc_storage::codes::constraint("duplicate schedule"));
     }
     state.next_id = state.next_id.max(id);
     state.rows.insert(id, values);
@@ -106,7 +108,7 @@ impl Reader<Schedule> for MemoryStorage {
     }
     async fn select(&self, q: &Query) -> Result<Vec<Schedule>, E> {
         if self.fail_select.swap(false, Ordering::SeqCst) {
-            return Err(E::invalid("controlled select failure"));
+            return Err(sc_storage::codes::invalid("controlled select failure"));
         }
         select(&self.state.lock().unwrap(), q)
     }
@@ -175,7 +177,7 @@ impl Transactional for MemoryStorage {
             + Send,
     {
         if self.fail_transaction.swap(false, Ordering::SeqCst) {
-            return Err(E::invalid("controlled transaction failure"));
+            return Err(sc_storage::codes::invalid("controlled transaction failure"));
         }
         let mut attempts = 0;
         loop {
@@ -190,21 +192,15 @@ impl Transactional for MemoryStorage {
                 }
                 let mut current = self.state.lock().unwrap();
                 if current.version != version {
-                    return Err(E::new(
-                        StorageErrorKind::Conflict,
-                        "TEST.CONFLICT",
-                        "snapshot changed",
-                        true,
-                        "retry",
-                    ));
+                    return Err(sc_storage::codes::write_conflict("snapshot changed"));
                 }
                 tx.0.version = version + 1;
                 *current = tx.0;
                 Ok(value)
             });
             match result {
-                Err(mut error) => {
-                    if error.retry(&mut attempts) {
+                Err(error) => {
+                    if sc_storage::retry_conflict(&error, &mut attempts) {
                         continue;
                     }
                     return Err(error);

@@ -116,7 +116,7 @@ async fn every_route_response_matches_declared_schema() {
         assert_eq!(rejected["ok"], false, "{name}: {rejected}");
         assert_eq!(
             rejected["error"]["code"],
-            sc_command::CODE_INPUT_INVALID,
+            sc_command::codes::INPUT_INVALID.wire(),
             "{name}"
         );
         validator

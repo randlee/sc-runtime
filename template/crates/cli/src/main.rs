@@ -17,19 +17,14 @@ async fn main() -> ExitCode {
             report.code
         }
         Ok({{project-name | replace: "-", "_"}}_cli::Command::Op(operation)) => {{project-name | replace: "-", "_"}}_cli::run(operation).await,
-        Err(error) => {
-            if let Some(help) = &error.help {
-                print!("{help}");
-            } else {
-                eprintln!("{error}");
-                if args.iter().any(|argument| argument == "--json")
-                    && let Some(envelope) = error.input_envelope()
-                    && let Ok(text) = serde_json::to_string(&envelope)
-                {
-                    println!("{text}");
-                }
-            }
-            ExitCode::from(error.exit_code)
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::Help { text, exit_code }) => {
+            print!("{text}");
+            ExitCode::from(exit_code)
         }
+        Err(error) => ExitCode::from(sc_error_cli::report(
+            &error,
+            args.iter().any(|argument| argument == "--json"),
+            sc_error_cli::DEFAULT_EXIT,
+        )),
     }
 }

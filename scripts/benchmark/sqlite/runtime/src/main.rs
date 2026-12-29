@@ -1,9 +1,10 @@
 //! Storage calls only; both sides include the same workload module.
 mod workload;
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageRow, StorageValue as V, Transactional, Tx, Writer};
+use sc_storage::{StorageRow, StorageValue as V, Transactional, Tx, Writer};
 use std::{path::Path, sync::Arc};
 use workload::{Error, Record, Store};
 #[derive(Clone)]
@@ -45,13 +46,9 @@ impl StorageRow for Row {
     }
 }
 fn row_error(message: &str) -> StorageError {
-    StorageError::new(
-        sc_storage::StorageErrorKind::SchemaMismatch,
-        "BENCH.ROW",
-        message,
-        false,
-        "Check the benchmark row schema.",
-    )
+    sc_storage::codes::schema_mismatch(message)
+        .with_hint("Check the benchmark row schema.")
+        .with_field("adapter_code", "BENCH.ROW")
 }
 struct Observer;
 impl SqliteObservability for Observer {
@@ -102,4 +99,14 @@ impl Store for Database {
 #[tokio::main]
 async fn main() -> Result<(), Error> {
     workload::entry::<Database>().await
+}
+
+#[test]
+fn malformed_row_keeps_adapter_code_and_hint_separate_from_message() {
+    let error = Row::decode(vec![]).err().expect("empty row");
+    assert_eq!(error.code(), sc_storage::codes::SCHEMA_MISMATCH);
+    assert_eq!(error.message(), "schema mismatch: benchmark row width");
+    let doc: serde_json::Value = serde_json::from_str(&error.to_json()).expect("error document");
+    assert_eq!(doc["details"]["adapter_code"], "BENCH.ROW");
+    assert_eq!(doc["hints"][0], "Check the benchmark row schema.");
 }

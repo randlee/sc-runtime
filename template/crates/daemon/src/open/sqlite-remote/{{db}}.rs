@@ -60,7 +60,7 @@ impl std::fmt::Debug for StoreTargets {
 /// # Errors
 ///
 /// Returns the transport error when the instance root cannot be resolved.
-pub fn database_path(config: &AppConfig, app: &AppName) -> Result<PathBuf, TransportError> {
+pub fn database_path(config: &AppConfig, app: &AppName) -> Result<PathBuf, sc_error::Error> {
     if config.database.is_absolute() {
         return Ok(config.database.clone());
     }
@@ -75,7 +75,7 @@ pub fn database_path(config: &AppConfig, app: &AppName) -> Result<PathBuf, Trans
 /// # Errors
 ///
 /// Returns the transport error when the instance root cannot be resolved.
-pub fn store_targets(config: &AppConfig, app: &AppName) -> Result<StoreTargets, TransportError> {
+pub fn store_targets(config: &AppConfig, app: &AppName) -> Result<StoreTargets, sc_error::Error> {
     Ok(StoreTargets {
         sqlite: database_path(config, app)?,
         remote: config.remote_database.clone(),
@@ -89,10 +89,8 @@ pub fn store_targets(config: &AppConfig, app: &AppName) -> Result<StoreTargets, 
 /// Returns the daemon stores error when either database cannot be opened.
 pub async fn open_stores(
     targets: StoreTargets,
-) -> Result<service::Stores, sc_runtime::RuntimeError> {
-    service::Stores::open(targets.sqlite, targets.remote)
-        .await
-        .map_err(map_store_open)
+) -> Result<service::Stores, sc_error::Error> {
+    service::Stores::open(targets.sqlite, targets.remote).await
 }
 
 #[cfg(feature = "scripts")]

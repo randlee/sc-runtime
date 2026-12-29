@@ -59,7 +59,7 @@ use crate::error::TransportError;
 ///
 /// ```
 /// # #[tokio::main]
-/// # async fn main() -> Result<(), sc_transport::TransportError> {
+/// # async fn main() -> Result<(), sc_error::Error> {
 /// let endpoint = "tcp:127.0.0.1:0".parse()?;
 /// let listener = sc_transport::bind(&endpoint).await?;
 /// let bound = listener.local_endpoint()?;
@@ -68,7 +68,7 @@ use crate::error::TransportError;
 /// # Ok(())
 /// # }
 /// ```
-pub async fn bind(endpoint: &Endpoint) -> Result<Listener, TransportError> {
+pub async fn bind(endpoint: &Endpoint) -> Result<Listener, sc_error::Error> {
     match endpoint {
         Endpoint::Tcp(addr) => bind_tcp(*addr).await,
         Endpoint::Uds(path) => uds::bind(path).await,
@@ -106,7 +106,7 @@ impl Listener {
     ///
     /// Returns [`TransportError::Bind`] when the TCP listener cannot report
     /// its address.
-    pub fn local_endpoint(&self) -> Result<Endpoint, TransportError> {
+    pub fn local_endpoint(&self) -> Result<Endpoint, sc_error::Error> {
         match &self.inner {
             ListenerInner::Tcp(listener) => {
                 let addr = TcpListener::local_addr(listener)
@@ -181,7 +181,7 @@ enum ListenerInner {
     Unix(tokio::net::UnixListener),
 }
 
-async fn bind_tcp(addr: std::net::SocketAddr) -> Result<Listener, TransportError> {
+async fn bind_tcp(addr: std::net::SocketAddr) -> Result<Listener, sc_error::Error> {
     let endpoint = Endpoint::Tcp(addr);
     let listener = TcpListener::bind(addr)
         .await
@@ -200,7 +200,7 @@ mod uds {
 
     use super::{Endpoint, File, Listener, ListenerInner, TransportError};
 
-    pub(super) async fn bind(path: &Path) -> Result<Listener, TransportError> {
+    pub(super) async fn bind(path: &Path) -> Result<Listener, sc_error::Error> {
         let path = path.to_path_buf();
         let endpoint = Endpoint::Uds(path.clone());
         match tokio::task::spawn_blocking(move || bind_blocking(path)).await {
@@ -212,7 +212,7 @@ mod uds {
         }
     }
 
-    fn bind_blocking(path: PathBuf) -> Result<Listener, TransportError> {
+    fn bind_blocking(path: PathBuf) -> Result<Listener, sc_error::Error> {
         use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 
         let endpoint = Endpoint::Uds(path.clone());
@@ -253,7 +253,7 @@ mod uds {
     fn acquire_endpoint_lock(
         endpoint: &Endpoint,
         lock_path: &Path,
-    ) -> Result<File, TransportError> {
+    ) -> Result<File, sc_error::Error> {
         use std::fs::TryLockError;
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
@@ -286,7 +286,7 @@ mod uds {
 
     use super::{Endpoint, Listener, TransportError};
 
-    pub(super) async fn bind(path: &Path) -> Result<Listener, TransportError> {
+    pub(super) async fn bind(path: &Path) -> Result<Listener, sc_error::Error> {
         Err(TransportError::unsupported_endpoint(
             Endpoint::Uds(path.to_path_buf()),
             "UDS endpoints are not supported on this platform",

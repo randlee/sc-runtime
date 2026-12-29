@@ -1,5 +1,6 @@
 include!("../copied/writer_batch.rs");
 use super::*;
+use sc_error::Error as StorageError;
 
 #[sc_lint_attributes::sc_lint(allow(SCB-RUNTIME-006), reason = "The SQLite writer owns a current-thread Tokio runtime on its dedicated OS thread to receive and batch work. See https://github.com/randlee/atm-core/issues/2509.")]
 #[allow(clippy::too_many_arguments)]
@@ -103,7 +104,7 @@ pub(crate) fn process_batch(
         let rollback = transaction.is_autocommit().then(|| {
             result.as_ref().err().cloned().unwrap_or_else(|| {
                 crate::error::failure(
-                    sc_storage::StorageErrorKind::Other,
+                    sc_storage::codes::other,
                     crate::constants::CODE_SQLITE,
                     "SQLite ended the outer writer transaction before commit",
                 )
@@ -141,7 +142,7 @@ fn send_rolled_back_batch(
         reply.send(finalize_committed_reply(result, Some(&cause)));
     }
     let unattempted = crate::error::failure(
-        sc_storage::StorageErrorKind::Other,
+        sc_storage::codes::other,
         crate::constants::CODE_SQLITE,
         "SQLite rolled back the writer batch; this operation was not attempted",
     )

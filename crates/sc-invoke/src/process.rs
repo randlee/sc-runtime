@@ -1,7 +1,11 @@
 //! Adapted from crates/sc-cron/src/process.rs at f7712de: tree ownership,
 //! process-wrap containment, concurrent feed/drain/wait, and bounded reaping.
 //! Cron logging, inherited environment, TempCwd, and public helpers are removed.
-use crate::ErrorKind;
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum StopReason {
+    TimedOut,
+    Cancelled,
+}
 #[cfg(windows)]
 use process_wrap::tokio::JobObject;
 #[cfg(unix)]
@@ -24,7 +28,7 @@ pub(crate) struct ChildSpec<'a> {
     pub env: &'a crate::Env,
 }
 pub(crate) struct Captured {
-    pub outcome: Result<ExitStatus, (ErrorKind, String)>,
+    pub outcome: Result<ExitStatus, (StopReason, String)>,
     pub stdout: Capped,
     pub stderr: Capped,
 }
@@ -41,7 +45,7 @@ impl Drop for Tree {
 }
 pub(crate) async fn supervise(
     spec: &ChildSpec<'_>,
-    expiry: impl Future<Output = ErrorKind>,
+    expiry: impl Future<Output = StopReason>,
 ) -> io::Result<Captured> {
     let mut tree = spawn_tree(spec)?;
     let stdin = tree.child.stdin().take();
@@ -50,13 +54,14 @@ pub(crate) async fn supervise(
     let (mut out, mut err) = (Capped::default(), Capped::default());
     let finished = {
         let io = async {
-            let (status, (), out_error, err_error) = tokio::join!(
+            let (status, in_error, out_error, err_error) = tokio::join!(
                 tree.child.wait(),
                 feed(stdin, spec.input),
                 drain(stdout, &mut out),
                 drain(stderr, &mut err),
             );
             let status = status?;
+            in_error?;
             out_error?;
             err_error?;
             Ok::<_, io::Error>(status)
@@ -138,10 +143,23 @@ fn termination_result(kill: Option<io::Error>, reap: io::Result<()>) -> io::Resu
     }
 }
 
-async fn feed(stdin: Option<tokio::process::ChildStdin>, input: &[u8]) {
-    let Some(mut stdin) = stdin else { return };
-    let _ = stdin.write_all(input).await;
-    let _ = stdin.shutdown().await;
+async fn feed(stdin: Option<tokio::process::ChildStdin>, input: &[u8]) -> io::Result<()> {
+    let Some(mut stdin) = stdin else {
+        return Ok(());
+    };
+    feed_result(stdin.write_all(input).await, stdin.shutdown().await)
+}
+
+fn feed_result(write: io::Result<()>, shutdown: io::Result<()>) -> io::Result<()> {
+    // A child may exit without consuming its input.
+    for result in [write, shutdown] {
+        if let Err(error) = result
+            && error.kind() != io::ErrorKind::BrokenPipe
+        {
+            return Err(error);
+        }
+    }
+    Ok(())
 }
 #[derive(Default)]
 pub(crate) struct Capped {
@@ -170,6 +188,27 @@ mod tests {
     use super::*;
     use std::future;
     use tokio::io::AsyncWriteExt;
+
+    #[test]
+    fn feed_ignores_only_broken_pipes_on_write_and_shutdown() {
+        use io::ErrorKind::{BrokenPipe, PermissionDenied, WriteZero};
+        let failed = |kind: io::ErrorKind| Err(io::Error::from(kind));
+        feed_result(Ok(()), Ok(())).unwrap();
+        feed_result(failed(BrokenPipe), Ok(())).unwrap();
+        feed_result(Ok(()), failed(BrokenPipe)).unwrap();
+        assert_eq!(
+            feed_result(failed(WriteZero), failed(BrokenPipe))
+                .unwrap_err()
+                .kind(),
+            WriteZero
+        );
+        assert_eq!(
+            feed_result(failed(BrokenPipe), failed(PermissionDenied))
+                .unwrap_err()
+                .kind(),
+            PermissionDenied
+        );
+    }
 
     #[tokio::test]
     async fn capture_keeps_exactly_the_limit_while_draining_excess() {
@@ -231,7 +270,7 @@ mod tests {
             };
             supervise(&spec, async {
                 expired.await.unwrap();
-                ErrorKind::TimedOut
+                StopReason::TimedOut
             })
             .await
             .unwrap()
@@ -247,7 +286,7 @@ mod tests {
         assert_eq!(&ready, b"CP");
         expire.send(()).unwrap();
         let captured = task.await.unwrap();
-        assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
+        assert!(matches!(captured.outcome, Err((StopReason::TimedOut, _))));
         assert_eq!(
             hexide_testing::await_guarded(stream.read_u8(), &"process stream EOF")
                 .await

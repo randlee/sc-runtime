@@ -1,9 +1,9 @@
 #![cfg(any(feature = "async", feature = "sync"))]
 //! Consumer-only error contract: no private adapter module is referenced.
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageErrorKind};
 use std::error::Error;
 use std::sync::Arc;
 
@@ -23,9 +23,14 @@ fn opening_an_existing_directory_has_a_typed_open_error() {
         SharedReadPoolConfig::default(),
     )
     .unwrap_err();
-    assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert_eq!(error.code(), "DBSQ.OPEN");
-    assert!(!error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::OTHER);
+    assert!(
+        error
+            .fields()
+            .details
+            .contains(&("adapter_code", "DBSQ.OPEN".into()))
+    );
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     assert!(error.source().unwrap().is::<rusqlite::Error>());
 }
 
@@ -47,13 +52,9 @@ mod operations {
         fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [StorageValue::Integer(id)] => Ok(Self(*id)),
-                _ => Err(StorageError::new(
-                    StorageErrorKind::SchemaMismatch,
-                    "TEST.ROW",
-                    "one integer required",
-                    false,
-                    "Use an integer row.",
-                )),
+                _ => Err(sc_storage::codes::schema_mismatch("one integer required")
+                    .with_field("adapter_code", "TEST.ROW")
+                    .with_hint("Use an integer row.")),
             }
         }
     }
@@ -73,10 +74,15 @@ mod operations {
             panic!("missing column must fail before decoding: {values:?}")
         }
     }
-    fn assert_native(error: StorageError, kind: StorageErrorKind) {
-        assert_eq!(error.kind(), kind);
-        assert_eq!(error.code(), "DBSQ.SQLITE");
-        assert!(!error.retryable());
+    fn assert_native(error: StorageError, kind: sc_error::Code) {
+        assert_eq!(error.code(), kind);
+        assert!(
+            error
+                .fields()
+                .details
+                .contains(&("adapter_code", "DBSQ.SQLITE".into()))
+        );
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         assert!(error.source().unwrap().is::<rusqlite::Error>());
     }
     #[tokio::test]
@@ -95,14 +101,14 @@ mod operations {
                 .to_string()
                 .contains(" has no column named ")
         );
-        assert_native(error, StorageErrorKind::SchemaMismatch);
+        assert_native(error, sc_storage::codes::SCHEMA_MISMATCH);
         let filter = Filter::all().is_not_null("missing");
         let key = [StorageValue::Integer(1)];
         assert_native(
             native_result(<SharedDb as Reader<MissingColumn>>::get(&db, &key))
                 .await
                 .unwrap_err(),
-            StorageErrorKind::SchemaMismatch,
+            sc_storage::codes::SCHEMA_MISMATCH,
         );
         assert_native(
             native_result(<SharedDb as Reader<MissingColumn>>::select(
@@ -111,7 +117,7 @@ mod operations {
             ))
             .await
             .unwrap_err(),
-            StorageErrorKind::SchemaMismatch,
+            sc_storage::codes::SCHEMA_MISMATCH,
         );
         assert_native(
             native_result(<SharedDb as Reader<MissingColumn>>::select(
@@ -120,13 +126,13 @@ mod operations {
             ))
             .await
             .unwrap_err(),
-            StorageErrorKind::SchemaMismatch,
+            sc_storage::codes::SCHEMA_MISMATCH,
         );
         assert_native(
             native_result(<SharedDb as Reader<MissingColumn>>::count(&db, &filter))
                 .await
                 .unwrap_err(),
-            StorageErrorKind::SchemaMismatch,
+            sc_storage::codes::SCHEMA_MISMATCH,
         );
         let large = (0..1001).fold(Filter::all(), |f, _| f.is_not_null("id"));
         let error = native_result(<SharedDb as Reader<MissingColumn>>::count(&db, &large))
@@ -139,7 +145,7 @@ mod operations {
                 .to_string()
                 .contains("Expression tree is too large")
         );
-        assert_native(error, StorageErrorKind::Other);
+        assert_native(error, sc_storage::codes::OTHER);
     }
     struct NativeWake(std::sync::mpsc::Sender<()>);
     impl Wake for NativeWake {
@@ -174,9 +180,14 @@ mod operations {
         )
         .unwrap();
         let error = native_result(db.upsert(&Probe(1))).await.unwrap_err();
-        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
-        assert_eq!(error.code(), "DBSQ.SQLITE");
-        assert!(!error.retryable());
+        assert_eq!(error.code(), sc_storage::codes::SCHEMA_MISMATCH);
+        assert!(
+            error
+                .fields()
+                .details
+                .contains(&("adapter_code", "DBSQ.SQLITE".into()))
+        );
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         for error in [
             native_result(<SharedDb as Reader<Probe>>::select(
                 &db,
@@ -189,9 +200,14 @@ mod operations {
                 .await
                 .unwrap_err(),
         ] {
-            assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
-            assert_eq!(error.code(), "DBSQ.SQLITE");
-            assert!(!error.retryable());
+            assert_eq!(error.code(), sc_storage::codes::SCHEMA_MISMATCH);
+            assert!(
+                error
+                    .fields()
+                    .details
+                    .contains(&("adapter_code", "DBSQ.SQLITE".into()))
+            );
+            assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
             assert!(error.source().unwrap().is::<rusqlite::Error>());
         }
         let native = error

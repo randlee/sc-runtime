@@ -4,11 +4,7 @@
 //! HTTP. Store and dependency readiness stay on a project route such as
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
-use crate::constants::{
-    CODE_DRAIN_TIMEOUT, CODE_HOST_REJECTED, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY,
-    DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY,
-    REQUEST_TIMEOUT_RECOVERY,
-};
+use crate::constants::{HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID};
 use std::error::Error as _;
 use std::future::Future;
 use std::pin::Pin;
@@ -27,7 +23,8 @@ use axum::routing::get;
 use futures_util::StreamExt;
 use rmcp::transport::streamable_http_server::StreamableHttpService;
 use sc_command::observability::SharedCanonicalLog;
-use sc_command::{Envelope, ErrorKind, OpError};
+use sc_command::{Envelope, codes as command_codes};
+use sc_error::Error;
 use sc_observability_types::{CorrelationId, Level, LogEvent, ServiceName};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
@@ -112,20 +109,17 @@ fn request_id_from(request: &Request, metrics: &RequestMetrics) -> HeaderValue {
 
 #[derive(Clone, Copy)]
 struct DeadlineCode {
-    code: &'static str,
-    message: &'static str,
-    recovery: &'static str,
+    code: sc_error::Code,
+    error: fn() -> Error,
 }
 
 const REQUEST_DEADLINE: DeadlineCode = DeadlineCode {
-    code: CODE_REQUEST_TIMEOUT,
-    message: REQUEST_TIMEOUT_BODY,
-    recovery: REQUEST_TIMEOUT_RECOVERY,
+    code: crate::codes::REQUEST_TIMEOUT,
+    error: crate::codes::request_timeout,
 };
 const DRAIN_DEADLINE: DeadlineCode = DeadlineCode {
-    code: CODE_DRAIN_TIMEOUT,
-    message: DRAIN_TIMEOUT_BODY,
-    recovery: DRAIN_TIMEOUT_RECOVERY,
+    code: crate::codes::DRAIN_TIMEOUT,
+    error: crate::codes::drain_timeout,
 };
 
 /// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
@@ -205,7 +199,13 @@ fn request_event(
         action,
         level,
         outcome,
-        deadline.map(|deadline| (deadline.code, deadline.message, deadline.recovery)),
+        deadline.map(|deadline| {
+            (
+                deadline.code.wire(),
+                deadline.code.message(),
+                deadline.code.hint(),
+            )
+        }),
     )?;
     event.request_id = Some(request_id);
     event.fields.insert("method".into(), method.into());
@@ -246,13 +246,13 @@ pub(crate) fn with_request_tracking(
 ///
 /// # Errors
 ///
-/// Returns [`crate::RuntimeErrorKind::RouteConflict`] when the project router already
+/// Returns [`crate::RuntimeError::RouteConflict`] when the project router already
 /// defines a reserved path, so axum does not panic on the later `route`.
 pub(crate) fn with_runtime_routes(
     openapi: OpenApiRouter,
     check_mcp: bool,
     drain: &CancellationToken,
-) -> Result<axum::Router, RuntimeError> {
+) -> Result<axum::Router, sc_error::Error> {
     let (router, mut api) = openapi.split_for_parts();
     let router = if router.has_routes() {
         router.route_layer(axum::middleware::from_fn(invalid_input_envelopes))
@@ -401,12 +401,7 @@ pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Res
     } else {
         String::from_utf8_lossy(&bytes)
     };
-    Envelope::<()>::failure(OpError::from_code(
-        ErrorKind::InvalidInput,
-        sc_command::CODE_INPUT_INVALID,
-        message,
-    ))
-    .into_response()
+    Envelope::<()>::from(Err(command_codes::input_invalid(message))).into_response()
 }
 
 /// Replaces the router fallback after all explicit project/runtime routes are present.
@@ -439,19 +434,14 @@ pub(crate) fn with_host_check(router: axum::Router, allowed: Vec<Authority>) -> 
                 if accepted {
                     next.run(request).await
                 } else {
-                    Envelope::<()>::failure(OpError::from_code(
-                        ErrorKind::InvalidInput,
-                        CODE_HOST_REJECTED,
-                        "Host is not allowed",
-                    ))
-                    .into_response()
+                    Envelope::<()>::from(Err(crate::codes::host_rejected())).into_response()
                 }
             }
         },
     ))
 }
 
-fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> RuntimeError {
+fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> sc_error::Error {
     let message = payload
         .downcast_ref::<String>()
         .map(String::as_str)
@@ -473,10 +463,9 @@ fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) 
 /// `shutdown` becomes true when the daemon starts graceful shutdown. A handler
 /// still running then has `drain` left. A handler that exceeds `limit` from
 /// the start of the request is the request-timeout case. Both failures use
-/// [`ErrorKind::Unavailable`]. [`ErrorKind::http_status_code`] selects the
-/// HTTP status, which is 503 for that kind. The codes are
+/// unavailable class, which selects HTTP status 503. The codes are
 /// `RUNTIME.REQUEST_TIMEOUT` and `RUNTIME.DRAIN_TIMEOUT`. Each envelope
-/// sets `suggested_action` to the recovery for that code.
+/// carries the recovery text as an error hint.
 ///
 /// When `limit` elapses, the middleware returns that 503 and drops the handler
 /// future. Drop cancels the future at its next `.await`. Cancellation is
@@ -577,13 +566,10 @@ async fn drain_handler(
     }
 }
 
-/// Failure envelope whose status comes only from [`ErrorKind::http_status_code`].
+/// Failure envelope whose status comes from the shared error class table.
 fn deadline_response(row: DeadlineCode) -> Response {
-    let mut response = Envelope::<()>::failure(
-        OpError::from_code(ErrorKind::Unavailable, row.code, row.message)
-            .with_suggestion(row.recovery),
-    )
-    .into_response();
+    let error = (row.error)();
+    let mut response = Envelope::<()>::from(Err(error)).into_response();
     response.extensions_mut().insert(row);
     response
 }
@@ -631,6 +617,17 @@ mod tests {
     use crate::constants::HANG_GUARD;
     use sc_transport::HANDLER_TIMEOUT;
 
+    // D46/C1: the router and transport share the command status classes.
+    #[test]
+    fn shared_class_descriptions_match_command() {
+        let conflicts = sc_error::conflicting_classes(&[
+            command_codes::CATALOG,
+            crate::codes::CATALOG,
+            sc_transport::codes::CATALOG,
+        ]);
+        assert!(conflicts.is_empty(), "conflicting classes: {conflicts:?}");
+    }
+
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
         let (release, released) = oneshot::channel();
@@ -677,8 +674,11 @@ mod tests {
             "Invalid route /x: Insertion failed due to conflict with previously registered route: /y",
         ] {
             let error = route_conflict_or_resume(HEALTH, Box::new(message));
-            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
-            assert_eq!(error.cause(), Some(HEALTH));
+            assert_eq!(error.code().wire(), "RUNTIME.ROUTE_CONFLICT");
+            assert_eq!(
+                RuntimeError::of(&error),
+                Some(RuntimeError::RouteConflict { path: HEALTH })
+            );
         }
         let panic = std::panic::catch_unwind(|| route_conflict_or_resume(HEALTH, Box::new(42_u32)))
             .unwrap_err();
@@ -717,7 +717,7 @@ mod tests {
             &tokio_util::sync::CancellationToken::new(),
         )
         .expect_err("reserved");
-        assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
+        assert_eq!(error.code().wire(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[test]
@@ -735,7 +735,7 @@ mod tests {
             let error =
                 with_runtime_routes(router, true, &tokio_util::sync::CancellationToken::new())
                     .expect_err("reserved path");
-            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT", "{path}");
+            assert_eq!(error.code().wire(), "RUNTIME.ROUTE_CONFLICT", "{path}");
         }
     }
 
@@ -781,9 +781,9 @@ mod tests {
         assert_unavailable_envelope(
             &status,
             &body,
-            CODE_REQUEST_TIMEOUT,
-            REQUEST_TIMEOUT_BODY,
-            REQUEST_TIMEOUT_RECOVERY,
+            crate::codes::REQUEST_TIMEOUT.wire(),
+            crate::codes::REQUEST_TIMEOUT.message(),
+            crate::codes::REQUEST_TIMEOUT.hint(),
         );
         assert!(
             release.send(()).is_err(),
@@ -823,9 +823,9 @@ mod tests {
         assert_unavailable_envelope(
             &status,
             &body,
-            CODE_DRAIN_TIMEOUT,
-            DRAIN_TIMEOUT_BODY,
-            DRAIN_TIMEOUT_RECOVERY,
+            crate::codes::DRAIN_TIMEOUT.wire(),
+            crate::codes::DRAIN_TIMEOUT.message(),
+            crate::codes::DRAIN_TIMEOUT.hint(),
         );
         assert!(release.send(()).is_err(), "drained handler was dropped");
     }
@@ -859,9 +859,9 @@ mod tests {
         assert_unavailable_envelope(
             &status,
             &body,
-            CODE_REQUEST_TIMEOUT,
-            REQUEST_TIMEOUT_BODY,
-            REQUEST_TIMEOUT_RECOVERY,
+            crate::codes::REQUEST_TIMEOUT.wire(),
+            crate::codes::REQUEST_TIMEOUT.message(),
+            crate::codes::REQUEST_TIMEOUT.hint(),
         );
         assert!(release.send(()).is_err(), "expired handler was dropped");
     }
@@ -873,12 +873,12 @@ mod tests {
         message: &str,
         recovery: &str,
     ) {
-        assert_eq!(status.as_u16(), ErrorKind::Unavailable.http_status_code());
+        assert_eq!(status.as_u16(), 503);
         assert_eq!(body["ok"], false);
-        assert_eq!(body["error"]["kind"], "unavailable");
+        assert_eq!(body["error"]["class"], "UNAVAILABLE");
         assert_eq!(body["error"]["code"], code);
         assert_eq!(body["error"]["message"], message);
-        assert_eq!(body["error"]["suggested_action"], recovery);
+        assert_eq!(body["error"]["hints"][0], recovery);
     }
 
     #[test]
@@ -886,7 +886,7 @@ mod tests {
         let openapi = OpenApiRouter::new().route(HEALTH, get(|| async { "nope" }));
         let err = with_runtime_routes(openapi, false, &tokio_util::sync::CancellationToken::new())
             .expect_err("overlap");
-        assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
+        assert_eq!(err.code().wire(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[tokio::test]

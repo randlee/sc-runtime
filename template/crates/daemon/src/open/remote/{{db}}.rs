@@ -58,7 +58,7 @@ pub fn database_url(config: &AppConfig) -> &str {
 /// # Errors
 ///
 /// This layout's target is a URL, so resolving it does not fail.
-pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets, TransportError> {
+pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets, sc_error::Error> {
     Ok(StoreTargets {
         url: database_url(config).to_owned(),
     })
@@ -71,10 +71,8 @@ pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets,
 /// Returns the daemon stores error when the URL cannot be opened.
 pub async fn open_stores(
     targets: StoreTargets,
-) -> Result<service::Stores, sc_runtime::RuntimeError> {
-    service::Stores::open(targets.url)
-        .await
-        .map_err(map_store_open)
+) -> Result<service::Stores, sc_error::Error> {
+    service::Stores::open(targets.url).await
 }
 
 #[cfg(feature = "scripts")]

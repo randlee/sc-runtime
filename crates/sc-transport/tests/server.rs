@@ -110,8 +110,11 @@ async fn occupied_tcp_address_is_a_bind_error() {
     let held = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = held.local_addr().unwrap();
     let err = bind(&Endpoint::Tcp(addr)).await.expect_err("in use");
-    assert!(matches!(err, TransportError::Bind { .. }), "{err:?}");
-    assert_eq!(err.code(), "TRANSPORT.BIND");
+    assert!(
+        matches!(TransportError::of(&err), Some(TransportError::Bind { .. })),
+        "{err:?}"
+    );
+    assert_eq!(err.code().wire(), "TRANSPORT.BIND");
     drop(held);
 }
 
@@ -121,7 +124,10 @@ async fn missing_parent_directory_is_a_bind_error() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("missing").join("daemon.sock");
     let err = bind(&Endpoint::Uds(path)).await.expect_err("missing dir");
-    assert!(matches!(err, TransportError::Bind { .. }), "{err:?}");
+    assert!(
+        matches!(TransportError::of(&err), Some(TransportError::Bind { .. })),
+        "{err:?}"
+    );
 }
 
 #[tokio::test]
@@ -154,10 +160,13 @@ async fn live_listener_keeps_its_socket_when_a_second_bind_fails() {
     });
     let err = bind(&endpoint).await.expect_err("busy");
     assert!(
-        matches!(err, TransportError::EndpointBusy { .. }),
+        matches!(
+            TransportError::of(&err),
+            Some(TransportError::EndpointBusy { .. })
+        ),
         "{err:?}"
     );
-    assert_eq!(err.code(), "TRANSPORT.ENDPOINT_BUSY");
+    assert_eq!(err.code().wire(), "TRANSPORT.ENDPOINT_BUSY");
     drop(err);
     assert!(path.exists());
     assert_health(&bound).await;
@@ -184,15 +193,19 @@ async fn windows_uds_bind_reports_unsupported_endpoint() {
         .await
         .expect_err("uds");
     assert!(
-        matches!(err, TransportError::UnsupportedEndpoint { .. }),
+        matches!(
+            TransportError::of(&err),
+            Some(TransportError::UnsupportedEndpoint { .. })
+        ),
         "{err:?}"
     );
-    assert_eq!(err.code(), sc_transport::CODE_UNSUPPORTED_ENDPOINT);
+    assert_eq!(err.code(), sc_transport::codes::UNSUPPORTED_ENDPOINT);
     assert_eq!(
-        err.detail(),
+        std::error::Error::source(&err).unwrap().to_string(),
         "UDS endpoints are not supported on this platform"
     );
-    assert!(err.recovery().contains("tcp:"), "{}", err.recovery());
+    let hints = err.fields().hints.join(" ");
+    assert!(hints.contains("tcp:"), "{hints}");
 }
 
 #[tokio::test]
@@ -202,8 +215,14 @@ async fn regular_file_is_not_unlinked() {
     let path = dir.path().join("daemon.sock");
     std::fs::write(&path, b"plain").unwrap();
     let err = bind(&Endpoint::Uds(path.clone())).await.expect_err("file");
-    assert!(matches!(err, TransportError::NotASocket { .. }), "{err:?}");
-    assert_eq!(err.code(), "TRANSPORT.NOT_A_SOCKET");
+    assert!(
+        matches!(
+            TransportError::of(&err),
+            Some(TransportError::NotASocket { .. })
+        ),
+        "{err:?}"
+    );
+    assert_eq!(err.code().wire(), "TRANSPORT.NOT_A_SOCKET");
     assert_eq!(std::fs::read(&path).unwrap(), b"plain");
 }
 
@@ -229,6 +248,9 @@ async fn dangling_symlink_is_not_treated_as_a_stale_socket() {
     let target = dir.path().join("missing.sock");
     std::os::unix::fs::symlink(&target, &path).unwrap();
     let error = bind(&Endpoint::Uds(path.clone())).await.unwrap_err();
-    assert!(matches!(error, TransportError::NotASocket { .. }));
+    assert!(matches!(
+        TransportError::of(&error),
+        Some(TransportError::NotASocket { .. })
+    ));
     assert_eq!(std::fs::read_link(&path).unwrap(), target);
 }

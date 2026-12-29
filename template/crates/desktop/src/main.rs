@@ -28,15 +28,18 @@ fn main() -> ExitCode {
 async fn open(app: &tauri::AppHandle) -> Result<(), String> {
     let bridge = Bridge::attach_or_host(
         endpoint(None).map_err(|error| error.to_string())?,
-        |stop, bound| async move { start(None, stop, bound).await.map_err(Into::into) },
+        |stop, bound| start(None, stop, bound),
     )
     .await
     .map_err(|error| {
+        let fields = error.fields();
         api_types::agent_line(
-            error.code.as_str(),
-            &error.message,
-            error
-                .suggested_action()
+            error.code().wire(),
+            error.message(),
+            fields
+                .hints
+                .first()
+                .map(String::as_str)
                 .unwrap_or("inspect the bridge failure and retry"),
         )
     })?;

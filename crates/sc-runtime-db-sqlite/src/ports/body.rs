@@ -22,7 +22,7 @@ impl SqliteTx {
         let mut op = ReadOp::raw(sql.into(), values.to_vec());
         op.validate = |rows| inserted::<T>(rows).map(|key| vec![key]);
         self.read(op)$($wait)*?
-            .pop().ok_or_else(|| E::invalid("missing inserted key"))
+            .pop().ok_or_else(|| sc_storage::codes::invalid("missing inserted key"))
     }
     $($async)? fn write(&mut self, op: WriteOp) -> Result<u64, E> {
         self.pending = true;
@@ -112,13 +112,13 @@ impl Transactional for SharedDb {
             let mut tx = SqliteTx::open(self)$($wait)*?;
             let mut result = f(&mut tx)$($wait)*;
             if result.is_ok() && (tx.pending || tx.driver.aborted()) {
-                result = Err(E::invalid("operation was incomplete or SQLite aborted"));
+                result = Err(sc_storage::codes::invalid("operation was incomplete or SQLite aborted"));
             }
             let ending = tx.driver.$finish(result.is_ok())$($wait)*;
             let result = crate::transaction::finish_result(result, ending);
             match result {
-                Err(mut error) => {
-                    if error.retry(&mut attempts) {
+                Err(error) => {
+                    if sc_storage::retry_conflict(&error, &mut attempts) {
                         continue;
                     }
                     return Err(error);

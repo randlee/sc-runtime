@@ -1,9 +1,9 @@
 # Decision: One Reader/Writer storage contract for rusqlite and sqlx
 
 **Status:** Active  
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-12-06  
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai  
 **Decision Date:** 2026-12-06  
 
@@ -27,7 +27,7 @@ One storage contract, with its code in `async/` and `sync/`; richer queries via 
 
 The schema is not part of the storage contract. For SQLite, the schema is applied by sqlx migrations held in the `migrations/` directory of the generated `store-sqlite` crate, and those migrations run inside the one table management function of REQ-RUN-0333. The rusqlite adapter stays the SQLite writer behind this contract; sqlx carries only the migrations. Amended 2026-12-19. As option A of run-phase-j.5 states, this amends ADR-RUN-0012 point 1 and ADR-RUN-0301 point 3, which say the generated `store-sqlite` has no sqlx dependency.
 
-Revision 3 of the phase-h PRD fixes the shape; the obligations are the records: readers [REQ-STO-0101](../../sc-storage/requirements.md), writers and the two key shapes [REQ-STO-0102](../../sc-storage/requirements.md), one filter with reads-only order and paging [REQ-STO-0103](../../sc-storage/requirements.md), the exclusive rerunnable transaction [REQ-STO-0104](../../sc-storage/requirements.md), the sync and async folders [REQ-STO-0105](../../sc-storage/requirements.md), raw SQL on the SQLite transaction [REQ-DBSQ-0101](../../sc-runtime-db-sqlite/requirements.md), and raw SQL on the sqlx transaction [REQ-DBSX-0004](../../sc-runtime-db-sqlx/requirements.md).
+Revision 3 of the phase-h PRD fixes the shape; the obligations are the records: readers [REQ-STO-0101](../../sc-storage/requirements.md), writers and the two key shapes [REQ-STO-0102](../../sc-storage/requirements.md), one filter with reads-only order and paging [REQ-STO-0103](../../sc-storage/requirements.md), the exclusive transaction [REQ-STO-0104](../../sc-storage/requirements.md) and its rerun after a write conflict [REQ-STO-0112](../../sc-storage/requirements.md), the sync and async folders [REQ-STO-0105](../../sc-storage/requirements.md), raw SQL on the SQLite transaction [REQ-DBSQ-0101](../../sc-runtime-db-sqlite/requirements.md), and raw SQL on the sqlx transaction [REQ-DBSX-0004](../../sc-runtime-db-sqlx/requirements.md).
 
 ### Rationale
 
@@ -73,4 +73,4 @@ A write conflict could not be retried inside the adapter, so every caller would 
 
 - Source: [the phase-h PRD](../../plans/phase-h/sc-cron-split-prd.md), revision 3, sections 2 and 4.
 - REQ-RUN-0333 (one table management function), in `docs/requirements.md`; [REQ-RUN-0339](../REQ-RUN-0339/requirements.md); phase J anchor ANC-027 (#437); decision bead run-phase-j.5.
-- [REQ-STO-0101 to REQ-STO-0106](../../sc-storage/requirements.md), [REQ-DBSQ-0101](../../sc-runtime-db-sqlite/requirements.md), [REQ-DBSX-0004](../../sc-runtime-db-sqlx/requirements.md).
+- [REQ-STO-0101 to REQ-STO-0113](../../sc-storage/requirements.md), [REQ-DBSQ-0101](../../sc-runtime-db-sqlite/requirements.md), [REQ-DBSX-0004](../../sc-runtime-db-sqlx/requirements.md).

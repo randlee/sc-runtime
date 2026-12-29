@@ -90,7 +90,8 @@ loading configuration. This paragraph is decided in this document
 Endpoint resolution completes before the lock is taken, so an invalid
 endpoint does not take the lock or open stores. Signal streams are registered
 before bind. The lock is taken before the stores closure is called. Binding is
-the last step. A failure in any step returns a `RuntimeError` and no later
+the last step. A failure in any step returns an `sc_error::Error` whose `RuntimeError::of`
+value names the step, and no later
 step runs.
 The builder has no hook, callback, plugin registry or option that inserts
 work between steps or changes their order (decided in this document; the

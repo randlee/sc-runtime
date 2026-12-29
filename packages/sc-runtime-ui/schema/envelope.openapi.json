@@ -18,7 +18,7 @@
             "type": "null"
           },
           "error": {
-            "$ref": "#/components/schemas/OpError"
+            "$ref": "#/components/schemas/ScError"
           },
           "ok": {
             "enum": [
@@ -63,52 +63,86 @@
         ],
         "type": "object"
       },
-      "ErrorKind": {
-        "enum": [
-          "invalid_input",
-          "not_found",
-          "conflict",
-          "unavailable",
-          "internal"
-        ],
-        "type": "string"
-      },
-      "OpError": {
-        "additionalProperties": false,
+      "ScError": {
         "properties": {
+          "cause": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScError"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "os_error": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "class": {
+            "type": "string"
+          },
           "code": {
+            "pattern": "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$",
             "type": "string"
           },
           "details": {
-            "type": [
-              "object",
-              "array",
-              "string",
-              "number",
-              "boolean",
-              "null"
-            ]
+            "additionalProperties": true,
+            "description": "Structured values including null, booleans, JSON numbers, strings, arrays and objects with arbitrary keys.",
+            "type": "object"
           },
-          "kind": {
-            "$ref": "#/components/schemas/ErrorKind"
+          "hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "message": {
             "type": "string"
           },
-          "suggested_action": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "schema": {
+            "enum": [
+              "sc-error/1"
+            ],
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "type": "string"
           }
         },
         "required": [
-          "kind",
+          "schema",
           "code",
+          "class",
+          "severity",
           "message",
           "details",
-          "suggested_action"
+          "hints",
+          "cause"
         ],
+        "title": "sc-error/1 error document",
         "type": "object"
       }
     }

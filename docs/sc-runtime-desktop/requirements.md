@@ -1,13 +1,13 @@
 # `sc-runtime-desktop` Requirements
 
-**ID Range:** REQ-DSK-0001 to REQ-DSK-0006  
+**ID Range:** REQ-DSK-0001 to REQ-DSK-0007
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
 
-Requirements for the crate `sc-runtime-desktop` (directory `crates/sc-runtime-desktop`). Repo-level requirements are in [`../requirements.md`](../requirements.md). The crate holds the logic of the Tauri desktop shell so a generated desktop binary contains none. Source: PRD-UI-07 in [`../plans/phase-j/ui-presentations-prd.md`](../plans/phase-j/ui-presentations-prd.md). Every id is binding and is never reused. The file holds records of mixed status: each record's own **Status** governs it. REQ-DSK-0001 is Approved by the owner; REQ-DSK-0002 to REQ-DSK-0006 are Proposed.
+Requirements for the crate `sc-runtime-desktop` (directory `crates/sc-runtime-desktop`). Repo-level requirements are in [`../requirements.md`](../requirements.md). The crate holds the logic of the Tauri desktop shell so a generated desktop binary contains none. Source: PRD-UI-07 in [`../plans/phase-j/ui-presentations-prd.md`](../plans/phase-j/ui-presentations-prd.md). Every id is binding and is never reused. The file holds records of mixed status: each record's own **Status** governs it. REQ-DSK-0001 is Approved by the owner; REQ-DSK-0002 to REQ-DSK-0007 are Proposed.
 
 ## Purpose
 
@@ -17,27 +17,32 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-DSK-0001 to REQ-DSK-0006 | Requirements | - |
+| REQ-DSK-0001 to REQ-DSK-0007 | Requirements | - |
 
 ---
 
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
 **Status:** Approved  
-**Version:** 1.3.0  
+**Version:** 1.5.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-006): `sc-runtime-desktop`
+reports failures as `sc_error::Error`, in place of `sc_command::OpError`; a
+failure envelope carries its sc-error/1 document (REQ-CMD-0002).
 
 **MUST statements:**
 
 - `Bridge::attach_or_host` MUST host a daemon through the host closure only when no daemon answers at the endpoint.
 - `Bridge::call` MUST return the envelope JSON that `POST /ops/<op>` returns for the same input.
 - `Bridge::shutdown` MUST return only after the `run` of a daemon the bridge hosts has returned, or after it aborts the host task at `HOST_LIFECYCLE_TIMEOUT` (REQ-DSK-0006).
-- Every failure the crate reports MUST be an `sc_command::OpError`.
+- Every failure the crate reports MUST be an `sc_error::Error`.
 
 ### Rationale
 
-One crate keeps the desktop shell free of operation logic, so desktop calls return the same envelope as the browser and the MCP App (PRD-UI-07, ANC-014, ANC-018). Hosting lets a user open the desktop alone, and attaching lets it share a daemon already running. Window close must free `daemon.lock` so the next start is not refused (PRD-UI-01). One error type, `OpError`, travels to the UI as an envelope. Known limit: a daemon that holds the lock but has not bound its endpoint yet gives the hosted daemon's own `RUNTIME.LOCK_HELD` error (REQ-DSK-0002). Version 1.3.0 amends the shutdown statement to admit the stop-deadline abort of REQ-DSK-0006; the amendment reflects the existing code and decision bead run-phase-j.283.6 (architect decision under the owner's delegation of in-phase decisions).
+One crate keeps the desktop shell free of operation logic, so desktop calls return the same envelope as the browser and the MCP App (PRD-UI-07, ANC-014, ANC-018). Hosting lets a user open the desktop alone, and attaching lets it share a daemon already running. Window close must free `daemon.lock` so the next start is not refused (PRD-UI-01). One error type, `sc_error::Error`, travels to the UI as an envelope (formerly `OpError`). Known limit: a daemon that holds the lock but has not bound its endpoint yet gives the hosted daemon's own `RUNTIME.LOCK_HELD` error (REQ-DSK-0002). Version 1.3.0 amends the shutdown statement to admit the stop-deadline abort of REQ-DSK-0006; the amendment reflects the existing code and decision bead run-phase-j.283.6 (architect decision under the owner's delegation of in-phase decisions).
 
 ### Success Criteria
 
@@ -45,7 +50,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 
 - [x] An adapter test with a fixture daemon on a temporary root calls `attach_or_host`; the host closure, which owns a oneshot sender, is never called, and `call` reaches the fixture. (`attaches_to_a_running_daemon`, `crates/sc-runtime-desktop/tests/bridge.rs`)
 - [x] An adapter test with no daemon at the endpoint hosts a daemon through the closure; `call("widget.echo", ...)` equals the envelope that the fixture's client gets from `POST /ops/widget.echo`; `shutdown` returns `Ok`, and a second fixture daemon starts on the same root. (`hosts_when_none_runs`, `crates/sc-runtime-desktop/tests/bridge.rs`)
-- [ ] An adapter test whose host closure returns an error with no daemon answering gets, at top level, an `OpError` with the closure's own `code` (REQ-DSK-0002).
+- [ ] An adapter test whose host closure returns an error with no daemon answering gets, at top level, an `sc_error::Error` with the closure's own `code` (REQ-DSK-0002).
 - [x] An adapter test attaches to a fixture, stops it and asserts `call` returns a failure envelope with the code `DAEMON.NOT_RUNNING`. (`daemon_gone_is_an_envelope`, `crates/sc-runtime-desktop/tests/bridge.rs`)
 - [x] An adapter test calls `call` with an `op` containing `../health` and asserts `call` returns a failure envelope with the code `INPUT.INVALID` and the fixture receives no request. (`op_is_one_path_segment`, `crates/sc-runtime-desktop/tests/bridge.rs`)
 - [x] The ACL resolver test `sc_allow_call_capability_resolves_the_plugin_command` resolves the capability `sc:allow-call` to the command `plugin:sc|call`. (`crates/sc-runtime-desktop/tests/permissions.rs`)
@@ -71,7 +76,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 - On a signal, the embedded daemon's cron work is cancelled after the drain, not before, so in-flight requests finish first (wave-architect ruling, hex-arch-1, 20 Dec 2026).
 - `Bridge::attach_or_host` attaches when a daemon answers. `Bridge::call` builds its path with `sc_command::op_path(name: &str) -> Option<String>`, which returns `"/ops/" + name` when `name` satisfies the `OpName` charset (which excludes `/` and `%`) and `None` otherwise; `call` maps `None` to a failure envelope with the code `INPUT.INVALID` and sends no HTTP request. Path building lives with the UI-client contract in `sc-command` (Rand 18 Dec: "isn't this part of how ui clients are built?").
 - The generated desktop app grants the Tauri capability `sc:allow-call`, which maps to the command `plugin:sc|call`.
-- An unreachable daemon is returned by `call` as a failure envelope with the code `DAEMON.NOT_RUNNING`; a host closure whose future returns an `OpError`, with no daemon answering, returns that `OpError` unchanged; `DESKTOP.HOST_FAILED` covers only failures the bridge detects itself, a host panic included; a transport timeout on `call` is returned as a failure envelope with the code `DESKTOP.OUTCOME_UNKNOWN`, whose suggested action is to verify the outcome before retrying (REQ-DSK-0002).
+- An unreachable daemon is returned by `call` as a failure envelope with the code `DAEMON.NOT_RUNNING`; a host closure whose future returns an `sc_error::Error`, with no daemon answering, returns that `sc_error::Error` unchanged; `DESKTOP.HOST_FAILED` covers only failures the bridge detects itself, a host panic included; a transport timeout on `call` is returned as a failure envelope with the code `DESKTOP.OUTCOME_UNKNOWN` with class `UNAVAILABLE` and a hint to verify the outcome before retrying (REQ-DSK-0002, ADR-CMD-0004).
 - When the window closes, the plugin exits the process with status 1 if `Bridge::shutdown` fails and otherwise with the requested exit code (REQ-DSK-0003).
 - The plugin's `call` command takes `tauri::State<Bridge>`; Tauri rejects the command when no `Bridge` is managed, so the crate defines no code of its own for a missing bridge (ruling R3-F5, bead run-phase-j.246.6).
 - `Bridge::shutdown` cancels the token of a daemon the bridge hosts, and does nothing for an attached daemon.
@@ -87,38 +92,44 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 **Design Documents:**
 
 - [ui-presentations-prd.md](../plans/phase-j/ui-presentations-prd.md) (PRD-UI-07, decision D2)
-- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (the host's `OpError` passed through unchanged, and the desktop failure codes `DESKTOP.HOST_FAILED` and `DESKTOP.OUTCOME_UNKNOWN`)
+- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (the host's `sc_error::Error` passed through unchanged, and the desktop failure codes `DESKTOP.HOST_FAILED` and `DESKTOP.OUTCOME_UNKNOWN`)
 - [REQ-DSK-0003](#req-dsk-0003-desktop-plugin-exits-with-status-1-when-shutdown-fails) (the exit status after window close)
 - [REQ-DSK-0005](#req-dsk-0005-sigterm-to-the-desktop-process-stops-the-hosted-daemon) (SIGTERM to the desktop process stops the hosted daemon; split from this record, which holds four MUST statements)
+- [REQ-DSK-0007](#req-dsk-0007-sc-runtime-desktop-public-error-codes) (the public `codes` module that holds this record's codes, decision D86)
 
 ---
 
 ## REQ-DSK-0002: Desktop shell passes through the host's error and reports bridge-detected failures and a timed-out `call` with their own codes
 
 **Status:** Proposed  
-**Version:** 1.5.0  
+**Version:** 1.7.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-003, ANC-006): the bridge returns `sc_error::Error` where it returned `OpError`; codes and messages are unchanged. `OpError`'s kind and `suggested_action` are gone, so the timed-out `call` reports the class `UNAVAILABLE` (REQ-CMD-0022) and a hint.
+
+Amended 2026-12-27 (decision D86): the crate's public error-code API, the module `codes` and no root re-export of `DesktopError`, is stated in REQ-DSK-0007; this record's statements are unchanged.
+
 **MUST statements:**
 
-- When the host task panics, each `Bridge` method that waits for the host task to finish MUST return an `OpError` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` contains the panic text.
-- When the host closure's future returns an `OpError` and no daemon answers at the endpoint, `Bridge::attach_or_host` MUST return that same `OpError`, with the same `code`, as its top-level error.
-- When the host closure's future returns `Ok` before the daemon binds the endpoint, `Bridge::attach_or_host` MUST return an `OpError` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` is `host stopped before binding`.
-- When the transport times out on a `Bridge::call` request, `Bridge::call` MUST return a failure envelope whose error has the kind `Unavailable`, the code `DESKTOP.OUTCOME_UNKNOWN` and a `suggested_action` telling the caller to verify the outcome before retrying.
+- When the host task panics, each `Bridge` method that waits for the host task to finish MUST return an `sc_error::Error` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` contains the panic text.
+- When the host closure's future returns an `sc_error::Error` and no daemon answers at the endpoint, `Bridge::attach_or_host` MUST return that same `sc_error::Error`, with the same `code`, as its top-level error.
+- When the host closure's future returns `Ok` before the daemon binds the endpoint, `Bridge::attach_or_host` MUST return an `sc_error::Error` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` is `host stopped before binding`.
+- When the transport times out on a `Bridge::call` request, `Bridge::call` MUST return a failure envelope whose error has the class `UNAVAILABLE`, the code `DESKTOP.OUTCOME_UNKNOWN` and a hint telling the caller to verify the outcome before retrying.
 
 ### Rationale
 
-A panicked host is a failure only the bridge can see, so it is reported as `DESKTOP.HOST_FAILED` with the panic text in its `message`; a separate panic code added a code without a different recovery (ruling R3-F2, bead run-phase-j.246.6). A host that fails at startup reports its own typed code (for example `RUNTIME.LOCK_HELD` from the template's `StartupError`), with its own cause and recovery; returning that `OpError` unchanged at top level lets callers and tests act on the real cause instead of digging it out of a wrapper (wave-architect ruling, bead run-phase-j.10.22, finding .225, superseding run-phase-j.245). `DESKTOP.HOST_FAILED` is reserved for failures only the bridge can see: a panicked host task, a host that ended `Ok` before binding, and a host task aborted at the stop deadline `HOST_LIFECYCLE_TIMEOUT` (REQ-DSK-0006). `DESKTOP.HOST_FAILED` carries no `details` and so no `cause`: its `message` is the whole report (the join error text for a panic, `host stopped before binding`, or `host did not stop before deadline`). The bridge sets no startup deadline: the bind wait ends when the host signals the ready event (`on_bound`) or the host task ends, so a host that never binds and never exits keeps `attach_or_host` waiting; how a stuck startup is handled is an open owner decision on bead run-phase-j.258 (ruling R3-F4, bead run-phase-j.246.6). The stop deadline is REQ-DSK-0006. A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
+A panicked host is a failure only the bridge can see, so it is reported as `DESKTOP.HOST_FAILED` with the panic text in its `message`; a separate panic code added a code without a different recovery (ruling R3-F2, bead run-phase-j.246.6). A host that fails at startup reports its own typed code (for example `RUNTIME.LOCK_HELD` from the template's `StartupError`), with its own cause and recovery; returning that `sc_error::Error` unchanged at top level lets callers and tests act on the real cause instead of digging it out of a wrapper (wave-architect ruling, bead run-phase-j.10.22, finding .225, superseding run-phase-j.245). `DESKTOP.HOST_FAILED` is reserved for failures only the bridge can see: a panicked host task, a host that ended `Ok` before binding, and a host task aborted at the stop deadline `HOST_LIFECYCLE_TIMEOUT` (REQ-DSK-0006). The `message` of `DESKTOP.HOST_FAILED` is the whole report (the join error text for a panic, `host stopped before binding`, or `host did not stop before deadline`). The bridge sets no startup deadline: the bind wait ends when the host signals the ready event (`on_bound`) or the host task ends, so a host that never binds and never exits keeps `attach_or_host` waiting; how a stuck startup is handled is an open owner decision on bead run-phase-j.258 (ruling R3-F4, bead run-phase-j.246.6). The stop deadline is REQ-DSK-0006. A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [x] A bridge test whose host closure panics after binding calls `shutdown` and gets an `OpError` with code `DESKTOP.HOST_FAILED` whose `message` contains the panic text. (`panic_after_binding_returns_host_failed_with_the_panic_cause`, `crates/sc-runtime-desktop/tests/bridge.rs`)
-- [x] A bridge test whose host closure returns an `OpError` with code `RUNTIME.LOCK_HELD` and no daemon answering calls `attach_or_host` and gets a top-level `OpError` with code `RUNTIME.LOCK_HELD`, compared as a code, not a string prefix. (`host_preserves_structured_startup_error`, `crates/sc-runtime-desktop/tests/bridge.rs`)
-- [x] A bridge test whose host closure returns `Ok` before binding calls `attach_or_host` and gets an `OpError` with code `DESKTOP.HOST_FAILED` and `message` `host stopped before binding`. (`before_binding_success_and_panic_are_errors`, `crates/sc-runtime-desktop/tests/bridge.rs`)
-- [x] A unit test gives the bridge's transport-error mapping a transport error with the timed-out code and gets an error with kind `Unavailable`, code `DESKTOP.OUTCOME_UNKNOWN` and a suggested action to verify the outcome before retrying. The test uses no clock. (`transport_timeouts_report_unknown_outcome_and_verify_before_retry`, `crates/sc-runtime-desktop/src/bridge.rs`)
+- [x] A bridge test whose host closure panics after binding calls `shutdown` and gets an `sc_error::Error` with code `DESKTOP.HOST_FAILED` whose `message` contains the panic text. (`panic_after_binding_returns_host_failed_with_the_panic_cause`, `crates/sc-runtime-desktop/tests/bridge.rs`)
+- [x] A bridge test whose host closure returns an `sc_error::Error` with code `RUNTIME.LOCK_HELD` and no daemon answering calls `attach_or_host` and gets a top-level `sc_error::Error` with code `RUNTIME.LOCK_HELD`, compared as a code, not a string prefix. (`host_preserves_structured_startup_error`, `crates/sc-runtime-desktop/tests/bridge.rs`)
+- [x] A bridge test whose host closure returns `Ok` before binding calls `attach_or_host` and gets an `sc_error::Error` with code `DESKTOP.HOST_FAILED` and `message` `host stopped before binding`. (`before_binding_success_and_panic_are_errors`, `crates/sc-runtime-desktop/tests/bridge.rs`)
+- [x] A unit test gives the bridge's transport-error mapping a transport error with the timed-out code and gets an error with class `UNAVAILABLE`, code `DESKTOP.OUTCOME_UNKNOWN` and a hint to verify the outcome before retrying. The test uses no clock. (`transport_timeouts_report_unknown_outcome_and_verify_before_retry`, `crates/sc-runtime-desktop/src/bridge.rs`)
 
 ### Dependencies
 
@@ -137,8 +148,8 @@ A panicked host is a failure only the bridge can see, so it is reported as `DESK
 
 **Key Considerations:**
 
-- `joined()` in `crates/sc-runtime-desktop/src/bridge.rs` and `host_result()` map a panic (join error) of the host task to `DESKTOP.HOST_FAILED` through `host_failed(message)`, with the join error text, which holds the panic text, as the `message` and no `details`; `Bridge::shutdown` and `Bridge::attach_or_host` both join through it.
-- The host closure's future has the output `Result<(), sc_command::OpError>`; `Bridge::attach_or_host` returns the host's `OpError` as is; `host_failed` builds `DESKTOP.HOST_FAILED` only for a panicked host task, a host that ended `Ok` before binding and a host task aborted at `HOST_LIFECYCLE_TIMEOUT` (REQ-DSK-0006); the bind wait has no startup deadline (bead run-phase-j.258).
+- `joined()` in `crates/sc-runtime-desktop/src/bridge.rs` and `host_result()` map a panic (join error) of the host task to `DESKTOP.HOST_FAILED` through `host_failed(message)`, with the join error text, which holds the panic text, as the `message`; `Bridge::shutdown` and `Bridge::attach_or_host` both join through it.
+- The host closure's future has the output `Result<(), sc_error::Error>`; `Bridge::attach_or_host` returns the host's `sc_error::Error` as is; `host_failed` builds `DESKTOP.HOST_FAILED` only for a panicked host task, a host that ended `Ok` before binding and a host task aborted at `HOST_LIFECYCLE_TIMEOUT` (REQ-DSK-0006); the bind wait has no startup deadline (bead run-phase-j.258).
 - The transport timeout of a `Bridge::call` request is `sc_transport::HANDLER_TIMEOUT` plus the private desktop constant `DAEMON_RESPONSE_MARGIN`, set through `Client::with_request_timeout`, so the daemon's own `RUNTIME.REQUEST_TIMEOUT` and `RUNTIME.DRAIN_TIMEOUT` envelopes reach the UI and `DESKTOP.OUTCOME_UNKNOWN` applies only when that client timeout expires (REQ-DSK-0004).
 - The `/health` attach probe of `Bridge::attach_or_host` uses a separate transport client built with `Client::new`, which keeps the short default timeout (2 s), not the `Bridge::call` request client.
 
@@ -331,17 +342,20 @@ A daemon hosted in the desktop process keeps the process signal handling of ever
 ## REQ-DSK-0006: Desktop shell aborts a host task that misses the stop deadline
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-003): the stop-deadline error
+is an `sc_error::Error` in place of an `OpError`.
+
 **MUST statements:**
 
 - When the host task has not finished within `HOST_LIFECYCLE_TIMEOUT` of a `Bridge` method starting to wait for it, that method MUST abort the host task before it returns.
-- When a `Bridge` method aborts the host task at `HOST_LIFECYCLE_TIMEOUT`, that method MUST return an `OpError` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` is `host did not stop before deadline`.
+- When a `Bridge` method aborts the host task at `HOST_LIFECYCLE_TIMEOUT`, that method MUST return an `sc_error::Error` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` is `host did not stop before deadline`.
 
 ### Rationale
 
@@ -351,7 +365,7 @@ A host that ignores its cancellation token would otherwise keep `Bridge::shutdow
 
 **Acceptance Criteria:**
 
-- [x] A unit test on a paused clock joins a host task that ignores cancellation and gets an `OpError` with code `DESKTOP.HOST_FAILED`, and the host task is dropped before the join returns. (`shutdown_deadline_aborts_a_host_that_ignores_cancel`, `crates/sc-runtime-desktop/src/bridge.rs`)
+- [x] A unit test on a paused clock joins a host task that ignores cancellation and gets an `sc_error::Error` with code `DESKTOP.HOST_FAILED`, and the host task is dropped before the join returns. (`shutdown_deadline_aborts_a_host_that_ignores_cancel`, `crates/sc-runtime-desktop/src/bridge.rs`)
 - [ ] A test asserts that the `message` of the stop-deadline error is `host did not stop before deadline`.
 
 ### Dependencies
@@ -384,3 +398,52 @@ A host that ignores its cancellation token would otherwise keep `Bridge::shutdow
 **Design Documents:**
 
 - [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (the other `DESKTOP.HOST_FAILED` cases)
+
+---
+
+## REQ-DSK-0007: sc-runtime-desktop public error codes
+
+**Status:** Proposed
+**Version:** 1.0.0
+**Last Updated:** 2026-12-27
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The crate `sc-runtime-desktop` MUST expose a public module `codes`, generated by `sc_error::error_codes!`, that holds the code constants for `DESKTOP.HOST_FAILED`, `DESKTOP.OUTCOME_UNKNOWN` and the class `UNAVAILABLE`.
+
+**MUST NOT statements:**
+
+- The crate root of `sc-runtime-desktop` MUST NOT re-export `DesktopError`.
+
+### Rationale
+
+A consumer that receives an `sc_error::Error` from the bridge (REQ-DSK-0002) tests its code with `Error::is` against a code constant; the constants must therefore be public, under `sc_runtime_desktop::codes`, as for other crates (decision D83 item 3). The root re-export `pub use codes::DesktopError` has no consumer and duplicates the module path, so it is dropped (decision D86).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test outside the crate imports `sc_runtime_desktop::codes`, takes an `sc_error::Error` with code `DESKTOP.HOST_FAILED` from the bridge and checks it with `Error::is` against the `codes` constant for `DESKTOP.HOST_FAILED`.
+- [ ] The same test checks `DESKTOP.OUTCOME_UNKNOWN` and the class `UNAVAILABLE` through constants of `sc_runtime_desktop::codes`.
+- [ ] A search of `crates/sc-runtime-desktop/src/lib.rs` finds no `pub use` that re-exports `DesktopError`.
+
+### Dependencies
+
+**Requires:**
+
+- REQ-DSK-0002
+
+### Product Applicability
+
+**Applies To:**
+
+- the crate `sc-runtime-desktop`
+
+### Related Documents
+
+**Design Documents:**
+
+- [decisions.md](../plans/phase-m/decisions.md) (D86)
+- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (the errors whose codes this module holds)

@@ -14,7 +14,7 @@ Standard library only.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Generic, Literal, Mapping, Optional, TypeVar, Union
+from typing import Any, Generic, Literal, Mapping, NoReturn, Optional, TypeVar, Union
 
 T = TypeVar("T")
 E = TypeVar("E")
@@ -98,6 +98,18 @@ def canceled_envelope() -> dict:
             "suggested_action": "Rerun the command; nothing partial was reported as complete.",
         },
     }
+
+
+def dependency_exit(code: str, exc: ImportError, spec: str) -> NoReturn:
+    """A CLI whose module-level import failed prints the typed envelope and exits 2."""
+    import json
+    import sys
+
+    utf8_stdio()
+    print(json.dumps({"success": False, "data": None, "error": {
+        "code": code, "message": f"{type(exc).__name__}: {exc}", "recoverable": False,
+        "suggested_action": f"Run the script with uv run, or python3 -m pip install '{spec}'."}}, indent=2, sort_keys=True, ensure_ascii=False))
+    sys.exit(2)
 
 
 def run_main(main: Any) -> int:

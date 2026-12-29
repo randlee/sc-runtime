@@ -1,9 +1,9 @@
 ## REQ-RT-0010: Open streams end when shutdown begins
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ### Requirement Statement
@@ -19,7 +19,7 @@
 
 ### Rationale
 
-An open `/mcp` stream or event-stream client holds the connection, so `run` waits the full 30-second drain and then returns `RUNTIME.SERVE_FAILED` instead of `Ok(())`. A UI in a browser or chat host opens such streams. The rmcp service already ends its own streams from its token; only project event streams need the mapping.
+An open `/mcp` stream or event-stream client holds the connection, so `run` waits the full 30-second drain; at drain expiry the held handler is answered `RUNTIME.DRAIN_TIMEOUT` and `run` returns `Ok(())` ([REQ-RT-0025](../REQ-RT-0025/requirements.md), [REQ-RT-0027](../REQ-RT-0027/requirements.md)), so the client loses its stream only after the full wait. A UI in a browser or chat host opens such streams. The rmcp service already ends its own streams from its token; only project event streams need the mapping. Amended 2026-12-27 (phase-m decision D54): drain expiry answers `RUNTIME.DRAIN_TIMEOUT` and `run` returns `Ok(())`, not `RUNTIME.SERVE_FAILED`.
 
 ### Success Criteria
 

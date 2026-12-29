@@ -1,9 +1,9 @@
 # Requirement: MCP flags a failure envelope as an error result
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-This is a property of a project generated from `template/`. Split from REQ-RUN-0203 item 5 on 2026-12-19.
+This is a property of a project generated from `template/`. Split from REQ-RUN-0203 item 5 on 2026-12-19. Amended 2026-12-27 (owner, phase-m, ANC-003): the failure envelope's `error` is the sc-error/1 document, in place of the `OpError` wire form.
 
 **MUST statements:**
 
@@ -22,7 +22,7 @@ This is a property of a project generated from `template/`. Split from REQ-RUN-0
 
 ### Rationale
 
-MCP hosts that look only at the error flag of a tool result still see the failure, while agents that read the envelope get the typed `OpError`. REQ-CMD-0005 provides the conversion that sets the flag.
+MCP hosts that look only at the error flag of a tool result still see the failure, while agents that read the envelope get the sc-error/1 document. REQ-CMD-0005 provides the conversion that sets the flag.
 
 ### Success Criteria
 

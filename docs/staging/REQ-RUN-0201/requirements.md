@@ -1,9 +1,9 @@
 # Requirement: One operation, three surfaces, one service function
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.4.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -27,7 +27,7 @@ pub struct CreateWidget { pub name: String }
 
 // crates/service
 pub async fn create_widget(s: &Stores, input: CreateWidget)
-    -> Result<Widget, OpError>;
+    -> Result<Widget, sc_error::Error>;
 ```
 
 Amended 2026-12-19 (phase-j, intent A7): an operation is registered once
@@ -46,9 +46,14 @@ result. The three surfaces reach the service function as follows:
 
 The `sc_transport::Client` method names are illustrative until the
 contract sprint pins them ([REQ-TRN-0005](../../sc-transport/requirements.md)).
-`OpError` is defined in `sc-command`, so the `service` crate uses
-`sc-command`; `Stores` is defined in the `service` crate. Both facts, and
-the rest of the generated crate graph, are owned by REQ-RUN-0301.
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-005): a service function
+returns `sc_error::Error` in place of `OpError`, and the `service` crate
+depends on `sc-error` directly; `Stores` is defined in the `service` crate
+(amended 2026-12-27, phase-m decision D38: registration is in `daemon`,
+REQ-RUN-0302). Both facts, and
+the rest of the generated crate graph, are owned by REQ-RUN-0354,
+REQ-RUN-0356 and ADR-RUN-0303 (amended 2026-12-27, phase-m pass 2; this
+replaces the former owner reference REQ-RUN-0301).
 
 Which derives the struct carries, and that the same struct is the rmcp
 `Parameters<T>` input, is conditional on
@@ -100,7 +105,9 @@ and every client gets it.
 
 **Related:**
 
-- REQ-RUN-0301
+- REQ-RUN-0354
+- REQ-RUN-0356
+- ADR-RUN-0303
 - REQ-RUN-0346
 - REQ-RUN-0355
 

@@ -12,6 +12,7 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 [dependencies]
+sc-error = ">=0.2.3"
 sc-invoke = { workspace = true }
 async-trait = "0.1.89"
 monty = "=1.7.0"

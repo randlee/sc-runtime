@@ -55,8 +55,12 @@ runner.shutdown().await;
 The endpoint timeout becomes the Monty job's duration limit, including host-call
 awaits. Host functions receive the deadline and cancellation token in their host
 context. Cancellation ends a call, and dropping its future stops it at the next
-step or host call. `shutdown()` cancels calls, waits for them to stop, and refuses
-later calls with `ScriptError::ShutDown`.
+step or host call. `shutdown()` cancels in-flight calls with `INVOKE.CANCELLED`,
+waits for them to stop, and refuses later calls with `SCRIPT.SHUT_DOWN`. Monty
+timeouts and caller cancellations use `INVOKE.TIMED_OUT` and `INVOKE.CANCELLED`,
+including before invocation. The runner preserves the invoker's other `INVOKE.*`
+codes. For failures originating in the runner, use
+`ScriptError::of(&error)` to recover the variant.
 
 ## Python endpoints
 
@@ -77,3 +81,7 @@ The application's optional `connect(access, timeout)` callable opens the driver
 connection on the Python pool thread; the runner closes it after the call. With
 no callable, `conn` is `None`. Python scripts are trusted application code. A
 timed-out or cancelled Python call can keep running on its pool thread.
+
+A Python exception returns an `sc_error::Error` with code `SCRIPT.FAILED`
+and the exception text as its message. Convert it with
+`sc_error_py::ScError::from(&error)` for a Python caller.

@@ -727,7 +727,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -2455,12 +2455,13 @@ dependencies = [
 
 [[package]]
 name = "monty-invoke"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "hexide-testing",
  "monty",
  "monty-types",
+ "sc-error",
  "sc-invoke",
  "serde_json",
  "sha2 0.10.9",
@@ -3694,11 +3695,13 @@ dependencies = [
 
 [[package]]
 name = "sc-command"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "jsonschema",
  "rmcp",
+ "sc-error",
+ "sc-error-http",
  "sc-observability-types",
  "schemars 1.2.3",
  "serde",
@@ -3711,9 +3714,10 @@ dependencies = [
 
 [[package]]
 name = "sc-config"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "hexide-testing",
+ "sc-error",
  "serde",
  "serde-saphyr",
  "serde_json",
@@ -3722,23 +3726,27 @@ dependencies = [
 
 [[package]]
 name = "sc-config-py"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pyo3",
  "sc-config",
+ "sc-error",
+ "sc-error-py",
  "serde_json",
 ]
 
 [[package]]
 name = "sc-cron"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
+ "axum",
  "croner",
  "futures-util",
  "hexide-testing",
  "jiff",
  "sc-command",
+ "sc-error",
  "sc-invoke",
  "sc-observability-types",
  "sc-storage",
@@ -3750,15 +3758,19 @@ dependencies = [
 
 [[package]]
 name = "sc-cron-sqlite-tests"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "hexide-testing",
  "rusqlite",
+ "sc-command",
+ "sc-config",
  "sc-cron",
+ "sc-error",
  "sc-invoke",
  "sc-runtime-db-sqlite",
  "sc-storage",
+ "sc-transport",
  "serde_json",
  "tempfile",
  "tokio",
@@ -3766,12 +3778,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-error"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a37aff77542c390fe68c2471eed3fbcdc44b6823f55f0cd600919a114387005"
+dependencies = [
+ "sc-error-macros",
+ "serde",
+]
+
+[[package]]
+name = "sc-error-http"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49d2b02741b073c0a67147330317d7d8ef7c337b6cc56ed5b53eec9f16ac2130"
+dependencies = [
+ "http",
+ "sc-error",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8372d6c7a0a39a20760ba098461f179be6999da8f4eca38fddd5d3f96795d3e0"
+
+[[package]]
+name = "sc-error-py"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "909fc097a17a5b122ee7c487dcfb26c567ef2c1748f3221b004afca8bbd53c86"
+dependencies = [
+ "pyo3",
+ "sc-error",
+ "sc-error-http",
+ "serde_json",
+]
+
+[[package]]
 name = "sc-invoke"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "hexide-testing",
  "process-wrap",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -3837,11 +3890,11 @@ dependencies = [
 
 [[package]]
 name = "sc-record-attr"
-version = "0.8.0"
+version = "0.9.0"
 
 [[package]]
 name = "sc-runtime"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -3851,6 +3904,7 @@ dependencies = [
  "reqwest",
  "rmcp",
  "sc-command",
+ "sc-error",
  "sc-observability-types",
  "sc-transport",
  "serde",
@@ -3866,12 +3920,13 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures",
  "hexide-testing",
  "rusqlite",
+ "sc-error",
  "sc-lint-attributes 0.8.9",
  "sc-runtime-db-sqlite",
  "sc-storage",
@@ -3882,11 +3937,12 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-db-sqlx"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures-util",
  "hexide-testing",
+ "sc-error",
  "sc-record-attr",
  "sc-storage",
  "sqlx",
@@ -3895,11 +3951,12 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-desktop"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "hexide-testing",
  "sc-command",
+ "sc-error",
  "sc-runtime",
  "sc-transport",
  "serde_json",
@@ -3916,35 +3973,38 @@ dependencies = [
 
 [[package]]
 name = "sc-script"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "hexide-testing",
  "monty-invoke",
  "monty-types",
  "pyo3",
  "sc-command",
+ "sc-error",
+ "sc-error-py",
  "serde_json",
- "thiserror 2.0.21",
  "tokio",
  "tokio-util",
 ]
 
 [[package]]
 name = "sc-storage"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures",
+ "sc-error",
  "sc-record-attr",
 ]
 
 [[package]]
 name = "sc-transport"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "hexide-testing",
  "reqwest",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -4935,7 +4995,7 @@ dependencies = [
  "serde_with",
  "swift-rs",
  "thiserror 2.0.21",
- "toml 0.9.12+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "url",
  "urlpattern",
  "uuid",

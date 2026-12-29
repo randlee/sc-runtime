@@ -112,7 +112,10 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
         )
         .await
         .expect_err("invalid endpoint");
-    assert!(error.kind() == crate::RuntimeErrorKind::EndpointFailed);
+    assert!(matches!(
+        crate::RuntimeError::of(&error),
+        Some(crate::RuntimeError::EndpointFailed { .. })
+    ));
     assert_eq!(cleanup.load(Ordering::SeqCst), 1);
     assert!(!bound.load(Ordering::SeqCst));
 }
@@ -160,8 +163,12 @@ async fn parallel_cleanup_fixtures_report_distinct_actual_port_zero_endpoints() 
 async fn cleanup_fixture_preserves_primary_startup_failure_and_runs_once() {
     let cleaned = Arc::new(AtomicUsize::new(0));
     let observed = cleaned.clone();
-    let error =
-        RuntimeError::stores_failed("STORE.CAUSAL", "primary failure", "fix application", None);
+    let error = crate::tests::store_errors::make(
+        crate::tests::store_errors::TEST_STORES,
+        "primary failure",
+        "fix application",
+        None,
+    );
     let expected = error.clone();
     let result = DaemonFixture::start_with(
         crate::Daemon::builder(&app(), &(port_zero_config()))
@@ -172,7 +179,17 @@ async fn cleanup_fixture_preserves_primary_startup_failure_and_runs_once() {
         },
     )
     .await;
-    assert_eq!(result.err(), Some(expected));
+    let failure = result.err().expect("startup failure");
+    assert_eq!(failure.code(), crate::codes::STORES_FAILED);
+    assert_eq!(
+        failure
+            .source()
+            .unwrap()
+            .downcast_ref::<sc_error::Error>()
+            .unwrap()
+            .to_json(),
+        expected.to_json()
+    );
     assert_eq!(cleaned.load(Ordering::SeqCst), 1);
 }
 

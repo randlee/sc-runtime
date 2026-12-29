@@ -1,9 +1,9 @@
 //! Engine-specific sc-storage adapter.
 
 use futures_util::future::BoxFuture;
+use sc_error::Error as E;
 use sc_storage::{
-    Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
-    Transactional, Tx, Writer,
+    Dir, Filter, Op, Query, Reader, StorageRow, StorageValue as V, Transactional, Tx, Writer,
 };
 use sqlx::{MySql, MySqlConnection};
 use sqlx::{Row, ValueRef};
@@ -49,7 +49,7 @@ async fn finish_insert(
     if generated {
         Ok(vec![V::Integer(
             i64::try_from(result.last_insert_id())
-                .map_err(|_| E::invalid("generated key overflow"))?,
+                .map_err(|_| sc_storage::codes::invalid("generated key overflow"))?,
         )])
     } else {
         Ok(key)
@@ -118,13 +118,7 @@ mod sql_text_tests {
                     id: *id,
                     label: label.clone(),
                 }),
-                _ => Err(E::new(
-                    sc_storage::StorageErrorKind::Other,
-                    "TEST.SQL_ROW",
-                    "invalid SQL test row",
-                    false,
-                    "fix the test input",
-                )),
+                _ => Err(sc_storage::codes::other("invalid SQL test row")),
             }
         }
     }

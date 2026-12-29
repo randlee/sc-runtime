@@ -1,88 +1,144 @@
 pub mod sc_transport
+pub mod sc_transport::codes
+pub enum sc_transport::codes::TransportError<'a>
+pub sc_transport::codes::TransportError::Bind
+pub sc_transport::codes::TransportError::Bind::endpoint: &'a str
+pub sc_transport::codes::TransportError::DaemonNotRunning
+pub sc_transport::codes::TransportError::DaemonNotRunning::endpoint: &'a str
+pub sc_transport::codes::TransportError::EndpointBusy
+pub sc_transport::codes::TransportError::EndpointBusy::endpoint: &'a str
+pub sc_transport::codes::TransportError::InstanceRootUnavailable
+pub sc_transport::codes::TransportError::InstanceRootUnavailable::detail: &'a str
+pub sc_transport::codes::TransportError::InvalidEndpoint
+pub sc_transport::codes::TransportError::InvalidEndpoint::detail: &'a str
+pub sc_transport::codes::TransportError::InvalidName
+pub sc_transport::codes::TransportError::InvalidName::detail: &'a str
+pub sc_transport::codes::TransportError::InvalidName::name: &'a str
+pub sc_transport::codes::TransportError::MissingTcpPort
+pub sc_transport::codes::TransportError::MissingTcpPort::detail: &'a str
+pub sc_transport::codes::TransportError::NotASocket
+pub sc_transport::codes::TransportError::NotASocket::endpoint: &'a str
+pub sc_transport::codes::TransportError::Request
+pub sc_transport::codes::TransportError::Request::endpoint: &'a str
+pub sc_transport::codes::TransportError::ResponseDecode
+pub sc_transport::codes::TransportError::ResponseDecode::body_preview: &'a str
+pub sc_transport::codes::TransportError::ResponseDecode::status: u32
+pub sc_transport::codes::TransportError::TimedOut
+pub sc_transport::codes::TransportError::TimedOut::endpoint: &'a str
+pub sc_transport::codes::TransportError::UnsupportedEndpoint
+pub sc_transport::codes::TransportError::UnsupportedEndpoint::endpoint: &'a str
+impl<'a> sc_transport::codes::TransportError<'a>
+pub const fn sc_transport::codes::TransportError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_transport::codes::TransportError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl core::cmp::Eq for sc_transport::codes::TransportError<'_>
+impl<'a> core::convert::From<sc_transport::codes::TransportError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_transport::codes::TransportError<'a>) -> Self
+impl<'a> core::error::Error for sc_transport::codes::TransportError<'a>
+impl<'a> core::fmt::Display for sc_transport::codes::TransportError<'a>
+pub fn sc_transport::codes::TransportError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const sc_transport::codes::ALL: &[sc_error::row::Code]
+pub const sc_transport::codes::BIND: sc_error::row::Code
+pub const sc_transport::codes::CATALOG: sc_error::macros::Catalog
+pub const sc_transport::codes::CLASSES: &[sc_error::row::Class]
+pub const sc_transport::codes::CONFLICT: sc_error::row::Class
+pub const sc_transport::codes::DAEMON_NOT_RUNNING: sc_error::row::Code
+pub const sc_transport::codes::ENDPOINT_BUSY: sc_error::row::Code
+pub const sc_transport::codes::INSTANCE_ROOT_UNAVAILABLE: sc_error::row::Code
+pub const sc_transport::codes::INTERNAL: sc_error::row::Class
+pub const sc_transport::codes::INVALID_ENDPOINT: sc_error::row::Code
+pub const sc_transport::codes::INVALID_INPUT: sc_error::row::Class
+pub const sc_transport::codes::INVALID_NAME: sc_error::row::Code
+pub const sc_transport::codes::MISSING_TCP_PORT: sc_error::row::Code
+pub const sc_transport::codes::NOT_A_SOCKET: sc_error::row::Code
+pub const sc_transport::codes::REQUEST: sc_error::row::Code
+pub const sc_transport::codes::RESPONSE_DECODE: sc_error::row::Code
+pub const sc_transport::codes::TIMED_OUT: sc_error::row::Code
+pub const sc_transport::codes::UNAVAILABLE: sc_error::row::Class
+pub const sc_transport::codes::UNSUPPORTED_ENDPOINT: sc_error::row::Code
+pub fn sc_transport::codes::bind(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::daemon_not_running(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::endpoint_busy(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::instance_root_unavailable(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::invalid_endpoint(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::invalid_name(impl core::fmt::Display, impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::missing_tcp_port(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::not_a_socket(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::request(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::response_decode(u32, impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::timed_out(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_transport::codes::unsupported_endpoint(impl core::fmt::Display) -> sc_error::error::Error
 #[non_exhaustive] pub enum sc_transport::Endpoint
 pub sc_transport::Endpoint::Tcp(core::net::socket_addr::SocketAddr)
 pub sc_transport::Endpoint::Uds(std::path::PathBuf)
 impl core::fmt::Display for sc_transport::Endpoint
 pub fn sc_transport::Endpoint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::str::traits::FromStr for sc_transport::Endpoint
-pub type sc_transport::Endpoint::Err = sc_transport::TransportError
+pub type sc_transport::Endpoint::Err = sc_error::error::Error
 pub fn sc_transport::Endpoint::from_str(&str) -> core::result::Result<Self, Self::Err>
-#[non_exhaustive] pub enum sc_transport::TransportError
-#[non_exhaustive] pub sc_transport::TransportError::Bind
-pub sc_transport::TransportError::Bind::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::Bind::endpoint: sc_transport::Endpoint
-#[non_exhaustive] pub sc_transport::TransportError::DaemonNotRunning
-pub sc_transport::TransportError::DaemonNotRunning::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::DaemonNotRunning::code: &'static str
-pub sc_transport::TransportError::DaemonNotRunning::endpoint: sc_transport::Endpoint
-#[non_exhaustive] pub sc_transport::TransportError::EndpointBusy
-pub sc_transport::TransportError::EndpointBusy::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::EndpointBusy::endpoint: sc_transport::Endpoint
-#[non_exhaustive] pub sc_transport::TransportError::InstanceRootUnavailable
-pub sc_transport::TransportError::InstanceRootUnavailable::detail: alloc::string::String
-#[non_exhaustive] pub sc_transport::TransportError::InvalidEndpoint
-pub sc_transport::TransportError::InvalidEndpoint::detail: alloc::string::String
-pub sc_transport::TransportError::InvalidEndpoint::source: alloc::string::String
-#[non_exhaustive] pub sc_transport::TransportError::InvalidName
-pub sc_transport::TransportError::InvalidName::detail: alloc::string::String
-pub sc_transport::TransportError::InvalidName::name: alloc::string::String
-#[non_exhaustive] pub sc_transport::TransportError::MissingTcpPort
-pub sc_transport::TransportError::MissingTcpPort::code: &'static str
-pub sc_transport::TransportError::MissingTcpPort::detail: &'static str
-#[non_exhaustive] pub sc_transport::TransportError::NotASocket
-pub sc_transport::TransportError::NotASocket::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::NotASocket::endpoint: sc_transport::Endpoint
-#[non_exhaustive] pub sc_transport::TransportError::Request
-pub sc_transport::TransportError::Request::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::Request::endpoint: sc_transport::Endpoint
-#[non_exhaustive] pub sc_transport::TransportError::ResponseDecode
-pub sc_transport::TransportError::ResponseDecode::body_preview: alloc::string::String
-pub sc_transport::TransportError::ResponseDecode::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::ResponseDecode::status: u16
-#[non_exhaustive] pub sc_transport::TransportError::TimedOut
-pub sc_transport::TransportError::TimedOut::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::TimedOut::endpoint: sc_transport::Endpoint
-#[non_exhaustive] pub sc_transport::TransportError::UnsupportedEndpoint
-pub sc_transport::TransportError::UnsupportedEndpoint::cause: sc_transport::TransportCause
-pub sc_transport::TransportError::UnsupportedEndpoint::endpoint: sc_transport::Endpoint
-impl sc_transport::TransportError
-pub fn sc_transport::TransportError::code(&self) -> &'static str
-pub fn sc_transport::TransportError::detail(&self) -> alloc::string::String
-pub fn sc_transport::TransportError::fact_text(&self) -> alloc::string::String
-pub fn sc_transport::TransportError::recovery(&self) -> &'static str
-pub fn sc_transport::TransportError::subject(&self) -> alloc::string::String
-impl core::error::Error for sc_transport::TransportError
-pub fn sc_transport::TransportError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
-impl core::fmt::Display for sc_transport::TransportError
-pub fn sc_transport::TransportError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum sc_transport::TransportError<'a>
+pub sc_transport::TransportError::Bind
+pub sc_transport::TransportError::Bind::endpoint: &'a str
+pub sc_transport::TransportError::DaemonNotRunning
+pub sc_transport::TransportError::DaemonNotRunning::endpoint: &'a str
+pub sc_transport::TransportError::EndpointBusy
+pub sc_transport::TransportError::EndpointBusy::endpoint: &'a str
+pub sc_transport::TransportError::InstanceRootUnavailable
+pub sc_transport::TransportError::InstanceRootUnavailable::detail: &'a str
+pub sc_transport::TransportError::InvalidEndpoint
+pub sc_transport::TransportError::InvalidEndpoint::detail: &'a str
+pub sc_transport::TransportError::InvalidName
+pub sc_transport::TransportError::InvalidName::detail: &'a str
+pub sc_transport::TransportError::InvalidName::name: &'a str
+pub sc_transport::TransportError::MissingTcpPort
+pub sc_transport::TransportError::MissingTcpPort::detail: &'a str
+pub sc_transport::TransportError::NotASocket
+pub sc_transport::TransportError::NotASocket::endpoint: &'a str
+pub sc_transport::TransportError::Request
+pub sc_transport::TransportError::Request::endpoint: &'a str
+pub sc_transport::TransportError::ResponseDecode
+pub sc_transport::TransportError::ResponseDecode::body_preview: &'a str
+pub sc_transport::TransportError::ResponseDecode::status: u32
+pub sc_transport::TransportError::TimedOut
+pub sc_transport::TransportError::TimedOut::endpoint: &'a str
+pub sc_transport::TransportError::UnsupportedEndpoint
+pub sc_transport::TransportError::UnsupportedEndpoint::endpoint: &'a str
+impl<'a> sc_transport::codes::TransportError<'a>
+pub const fn sc_transport::codes::TransportError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_transport::codes::TransportError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl core::cmp::Eq for sc_transport::codes::TransportError<'_>
+impl<'a> core::convert::From<sc_transport::codes::TransportError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_transport::codes::TransportError<'a>) -> Self
+impl<'a> core::error::Error for sc_transport::codes::TransportError<'a>
+impl<'a> core::fmt::Display for sc_transport::codes::TransportError<'a>
+pub fn sc_transport::codes::TransportError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_transport::AppName(_)
 impl sc_transport::AppName
 pub fn sc_transport::AppName::as_str(&self) -> &str
-pub fn sc_transport::AppName::new(impl core::convert::AsRef<str>) -> core::result::Result<Self, sc_transport::TransportError>
+pub fn sc_transport::AppName::new(impl core::convert::AsRef<str>) -> core::result::Result<Self, sc_error::error::Error>
 impl core::convert::AsRef<str> for sc_transport::AppName
 pub fn sc_transport::AppName::as_ref(&self) -> &str
 impl core::convert::TryFrom<&str> for sc_transport::AppName
-pub type sc_transport::AppName::Error = sc_transport::TransportError
+pub type sc_transport::AppName::Error = sc_error::error::Error
 pub fn sc_transport::AppName::try_from(&str) -> core::result::Result<Self, Self::Error>
 impl core::convert::TryFrom<alloc::string::String> for sc_transport::AppName
-pub type sc_transport::AppName::Error = sc_transport::TransportError
+pub type sc_transport::AppName::Error = sc_error::error::Error
 pub fn sc_transport::AppName::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Display for sc_transport::AppName
 pub fn sc_transport::AppName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_transport::Client
 impl sc_transport::Client
-pub async fn sc_transport::Client::get<T: serde_core::de::DeserializeOwned>(&self, &str) -> core::result::Result<T, sc_transport::TransportError>
-pub async fn sc_transport::Client::get_with_test_expiry<T: serde_core::de::DeserializeOwned>(&self, &str, impl core::future::future::Future<Output = ()>) -> core::result::Result<T, sc_transport::TransportError>
-pub fn sc_transport::Client::new(sc_transport::Endpoint) -> core::result::Result<Self, sc_transport::TransportError>
-pub fn sc_transport::Client::new_with_test_timeouts(sc_transport::Endpoint, core::time::Duration, core::time::Duration) -> core::result::Result<Self, sc_transport::TransportError>
-pub async fn sc_transport::Client::post<T: serde_core::de::DeserializeOwned, B: serde_core::ser::Serialize>(&self, &str, &B) -> core::result::Result<T, sc_transport::TransportError>
-pub fn sc_transport::Client::with_header(self, &'static str, &str) -> core::result::Result<Self, sc_transport::TransportError>
+pub async fn sc_transport::Client::get<T: serde_core::de::DeserializeOwned>(&self, &str) -> core::result::Result<T, sc_error::error::Error>
+pub async fn sc_transport::Client::get_with_test_expiry<T: serde_core::de::DeserializeOwned>(&self, &str, impl core::future::future::Future<Output = ()>) -> core::result::Result<T, sc_error::error::Error>
+pub fn sc_transport::Client::new(sc_transport::Endpoint) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_transport::Client::new_with_test_timeouts(sc_transport::Endpoint, core::time::Duration, core::time::Duration) -> core::result::Result<Self, sc_error::error::Error>
+pub async fn sc_transport::Client::post<T: serde_core::de::DeserializeOwned, B: serde_core::ser::Serialize>(&self, &str, &B) -> core::result::Result<T, sc_error::error::Error>
+pub fn sc_transport::Client::with_header(self, &'static str, &str) -> core::result::Result<Self, sc_error::error::Error>
 pub fn sc_transport::Client::with_request_timeout(self, core::time::Duration) -> Self
 impl core::fmt::Debug for sc_transport::Client
 pub fn sc_transport::Client::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_transport::Listener
 impl sc_transport::Listener
-pub fn sc_transport::Listener::local_endpoint(&self) -> core::result::Result<sc_transport::Endpoint, sc_transport::TransportError>
+pub fn sc_transport::Listener::local_endpoint(&self) -> core::result::Result<sc_transport::Endpoint, sc_error::error::Error>
 impl axum::serve::listener::Listener for sc_transport::Listener
 pub type sc_transport::Listener::Addr = ListenerAddr
 pub type sc_transport::Listener::Io = alloc::boxed::Box<dyn ListenerStream>
@@ -100,20 +156,9 @@ pub fn sc_transport::TransportCause::fmt(&self, &mut core::fmt::Formatter<'_>) -
 pub sc_transport::TransportConfig::endpoint: core::option::Option<alloc::string::String>
 pub sc_transport::TransportConfig::instance_root: core::option::Option<std::path::PathBuf>
 pub sc_transport::TransportConfig::tcp_port: core::option::Option<u16>
-pub const sc_transport::CODE_BIND: &str
-pub const sc_transport::CODE_DAEMON_NOT_RUNNING: &str
-pub const sc_transport::CODE_ENDPOINT_BUSY: &str
-pub const sc_transport::CODE_INSTANCE_ROOT: &str
-pub const sc_transport::CODE_INVALID_ENDPOINT: &str
-pub const sc_transport::CODE_INVALID_NAME: &str
-pub const sc_transport::CODE_MISSING_TCP_PORT: &str
-pub const sc_transport::CODE_NOT_A_SOCKET: &str
-pub const sc_transport::CODE_REQUEST: &str
-pub const sc_transport::CODE_RESPONSE_DECODE: &str
-pub const sc_transport::CODE_TIMED_OUT: &str
-pub const sc_transport::CODE_UNSUPPORTED_ENDPOINT: &str
 pub const sc_transport::HANDLER_TIMEOUT: core::time::Duration
-pub async fn sc_transport::bind(&sc_transport::Endpoint) -> core::result::Result<sc_transport::Listener, sc_transport::TransportError>
-pub fn sc_transport::instance_root(&sc_transport::AppName) -> core::result::Result<std::path::PathBuf, sc_transport::TransportError>
-pub fn sc_transport::resolve_endpoint(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_transport::TransportError>
-pub fn sc_transport::resolve_endpoint_from_env(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_transport::TransportError>
+pub async fn sc_transport::bind(&sc_transport::Endpoint) -> core::result::Result<sc_transport::Listener, sc_error::error::Error>
+pub fn sc_transport::cause_text(&sc_error::error::Error) -> alloc::string::String
+pub fn sc_transport::instance_root(&sc_transport::AppName) -> core::result::Result<std::path::PathBuf, sc_error::error::Error>
+pub fn sc_transport::resolve_endpoint(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_error::error::Error>
+pub fn sc_transport::resolve_endpoint_from_env(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_error::error::Error>

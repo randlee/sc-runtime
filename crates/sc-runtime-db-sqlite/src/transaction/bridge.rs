@@ -5,7 +5,7 @@ use crate::SharedDb;
 use crate::error::closed;
 #[cfg(feature = "sync")]
 use crate::reply::{ReplySlot, Sender};
-use sc_storage::{StorageError, StorageErrorKind};
+use sc_error::Error as StorageError;
 use std::sync::{Arc, OnceLock};
 #[cfg(feature = "sync")]
 use std::{sync::mpsc as std_mpsc, time::Instant};
@@ -50,7 +50,7 @@ impl Bridge {
             .as_ref()
             .map_err(|error| {
                 crate::error::failure(
-                    StorageErrorKind::Other,
+                    sc_storage::codes::other,
                     crate::constants::CODE_OPEN,
                     error.to_string(),
                 )
@@ -142,7 +142,7 @@ impl Driver {
             Some("atm-sqlite-writer" | "sqlite-transaction-bridge")
         ) {
             return Err(crate::error::failure(
-                StorageErrorKind::Other,
+                sc_storage::codes::other,
                 "DBSQ.BLOCKING_CONTEXT",
                 "blocking transaction called from its native writer thread",
             ));
@@ -218,7 +218,7 @@ fn send<T>(sender: &tokio::sync::mpsc::Sender<T>, mut message: T) -> Result<(), 
 #[cfg(feature = "sync")]
 fn deadline() -> StorageError {
     crate::error::failure(
-        StorageErrorKind::Timeout,
+        sc_storage::codes::store_unavailable,
         crate::constants::CODE_DEADLINE_EXCEEDED,
         "blocking transaction deadline exceeded",
     )
@@ -237,9 +237,14 @@ mod tests {
             .unwrap()
             .join()
             .unwrap();
-        assert_eq!(error.code(), "DBSQ.BLOCKING_CONTEXT");
-        assert!(error.recovery().contains("separate native caller thread"));
-        assert!(!error.recovery().contains("source error"));
+        assert!(
+            error
+                .fields()
+                .details
+                .contains(&("adapter_code", "DBSQ.BLOCKING_CONTEXT".into()))
+        );
+        assert!(error.fields().hints[0].contains("separate native caller thread"));
+        assert!(!error.fields().hints[0].contains("source error"));
     }
     #[test]
     fn blocking_terminal_reply_preserves_native_commit_and_rollback_outcomes() {
@@ -286,7 +291,10 @@ mod tests {
                 assert_eq!(count, i64::from(!veto));
             });
             if veto {
-                assert_eq!(result.unwrap_err().code(), crate::constants::CODE_COMMIT);
+                assert_eq!(
+                    crate::error::diagnostic(&result.unwrap_err()),
+                    crate::constants::CODE_COMMIT
+                );
             } else {
                 result.unwrap();
             }

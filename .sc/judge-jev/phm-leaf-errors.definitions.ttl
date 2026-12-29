@@ -1,0 +1,51 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-leaf:> .
+@prefix a:  <urn:judge-jev:attachment:phm-leaf:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+# phase-m leaf-crate error amendments (D2, D13, D14): REQ-INV-0010, REQ-MINV-0008,
+# REQ-SCR-0019, REQ-CRON-0118, REQ-CRON-0119.
+
+d:error-codes-macro a jj:Definition ; jj:term "`sc_error::error_codes!`" ;
+    jj:text "The `sc_error::error_codes!` macro, with which a crate declares each of its error codes once, with its class, message and hint strings; it generates the crate's error enum." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:ecm-inv10, a:ecm-minv8 .
+a:ecm-inv10 a jj:Attachment ; jj:record r:REQ-INV-0010 .
+a:ecm-minv8 a jj:Attachment ; jj:record r:REQ-MINV-0008 .
+
+d:sc-error-py a jj:Definition ; jj:term "sc-error-py" ;
+    jj:text "The Python extension crate `crates/sc-error-py`, which provides the frozen Python class `ScError` built from an `sc_error::Error`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:sep-scr19 .
+a:sep-scr19 a jj:Attachment ; jj:record r:REQ-SCR-0019 .
+
+d:python-script-function a jj:Definition ; jj:term "Python script function" ;
+    jj:text "The `handle` function of a Python script file, which sc-script calls once for each Python script call." ;
+    jj:source "docs/sc-script/requirements.md" ; jj:attachedTo a:psf-scr19 .
+a:psf-scr19 a jj:Attachment ; jj:record r:REQ-SCR-0019 .
+
+d:script-code a jj:Definition ; jj:term "script code" ;
+    jj:text "The stable code of the `ScriptError::Script` variant, sc-script's error for a script that failed while it ran." ;
+    jj:source "docs/plans/phase-m/decisions.md" ; jj:attachedTo a:sc-scr19 .
+a:sc-scr19 a jj:Attachment ; jj:record r:REQ-SCR-0019 .
+
+d:result-output-sc-error a jj:Definition ; jj:term "Result<Output, sc_error::Error>" ;
+    jj:text "A successful invocation returns its output objects, and a failed invocation returns its error as an `sc_error::Error`." ;
+    jj:source "docs/plans/phase-m/decisions.md" ; jj:attachedTo a:ros-cron119 .
+a:ros-cron119 a jj:Attachment ; jj:record r:REQ-CRON-0119 .
+
+# Consumer-side attachments of existing definitions.
+a:invokeerror-inv10 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:38> ; jj:record r:REQ-INV-0010 .
+a:invokeerror-minv8 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:38> ; jj:record r:REQ-MINV-0008 .
+a:invokeerror-scr19 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:38> ; jj:record r:REQ-SCR-0019 .
+a:scinvoke-inv10 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record r:REQ-INV-0010 .
+a:scinvoke-scr19 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record r:REQ-SCR-0019 .
+a:montyinvoke-minv8 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:2> ; jj:record r:REQ-MINV-0008 .
+a:montyinvoker-minv8 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record r:REQ-MINV-0008 .
+a:scscript-scr19 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0019 .
+a:montycall-scr19 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-pyembed:monty-script-call> ; jj:record r:REQ-SCR-0019 .
+a:scerror-scr19 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-py-scerror-name> ; jj:record r:REQ-SCR-0019 .
+a:doc-cron118 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0002:sc-error-1-document> ; jj:record r:REQ-CRON-0118 .
+a:lasterror-cron118 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:58> ; jj:record r:REQ-CRON-0118 .
+a:runop-cron118 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record r:REQ-CRON-0118 .
+a:runop-cron119 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record r:REQ-CRON-0119 .
+a:onresult-cron119 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record r:REQ-CRON-0119 .
+a:lasterror-cron119 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:58> ; jj:record r:REQ-CRON-0119 .

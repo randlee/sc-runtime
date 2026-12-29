@@ -1,0 +1,560 @@
+=== template
+template/crates/store-mysql/src/lib.rs:5://! [`OpenConfig`], [`StoreError`], and [`WidgetRow`] for one-store `service`.
+template/crates/store-mysql/src/lib.rs:35:pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
+template/crates/store-mysql/src/lib.rs:73:    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/store-mysql/src/lib.rs:77:    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+template/crates/store-mysql/src/lib.rs:83:                .map_err(StoreError::from)?;
+template/crates/store-mysql/src/lib.rs:91:    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+template/crates/store-mysql/src/lib.rs:98:                    return Err(StoreError::new(
+template/crates/store-mysql/src/lib.rs:99:                        StoreCode::Query,
+template/crates/store-mysql/src/lib.rs:120:            .map_err(StoreError::from)
+template/crates/store-mysql/src/lib.rs:139:/// # async fn demo() -> Result<(), store_mysql::StoreError> {
+template/crates/store-mysql/src/lib.rs:150:/// Returns [`StoreCode::Connection`] when `url` is not a MySQL URL or a pool
+template/crates/store-mysql/src/lib.rs:151:/// cannot be opened, [`StoreCode::Unavailable`] when the pool or engine is
+template/crates/store-mysql/src/lib.rs:152:/// temporarily unavailable, and [`StoreCode::Migration`] when a migration fails.
+template/crates/store-mysql/src/lib.rs:153:pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
+template/crates/store-mysql/src/lib.rs:164:/// Returns [`StoreCode::Query`] when the insert fails, the name exceeds the
+template/crates/store-mysql/src/lib.rs:166:/// [`StoreCode::Conflict`] when a constraint rejects it, and
+template/crates/store-mysql/src/lib.rs:167:/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+template/crates/store-mysql/src/lib.rs:168:pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
+template/crates/store-mysql/src/lib.rs:179:/// Returns [`StoreCode::Query`] when the query fails and
+template/crates/store-mysql/src/lib.rs:180:/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+template/crates/store-mysql/src/lib.rs:184:) -> Result<Option<WidgetRow>, StoreError> {
+template/crates/store-mysql/src/lib.rs:193:pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+template/crates/store-mysql/src/lib.rs:196:        .map_err(StoreError::from)
+template/crates/store-mysql/src/lib.rs:203:/// Returns [`StoreCode::Query`] when the probe statement fails, and
+template/crates/store-mysql/src/lib.rs:204:/// [`StoreCode::Unavailable`] when the pool times out.
+template/crates/store-mysql/src/lib.rs:205:pub async fn probe(store: &Store) -> Result<(), StoreError> {
+template/crates/store-mysql/src/lib.rs:209:        .map_err(StoreError::from)
+template/crates/store-mysql/src/lib.rs:217:    /// Returns [`StoreCode::Query`] when `id` is longer than
+template/crates/store-mysql/src/lib.rs:219:    fn check_column_limits(id: &str, name: &str) -> Result<(), StoreError> {
+template/crates/store-mysql/src/lib.rs:222:            return Err(StoreError::new(
+template/crates/store-mysql/src/lib.rs:223:                StoreCode::Query,
+template/crates/store-mysql/src/lib.rs:230:            return Err(StoreError::new(
+template/crates/store-mysql/src/lib.rs:231:                StoreCode::Query,
+template/crates/store-mysql/src/lib.rs:241:    fn require_mysql_url(url: &str) -> Result<(), StoreError> {
+template/crates/store-mysql/src/lib.rs:245:            Err(StoreError::new(
+template/crates/store-mysql/src/lib.rs:246:                StoreCode::Connection,
+template/crates/store-mysql/src/lib.rs:267:    /// # async fn demo() -> Result<(), store_mysql::StoreError> {
+template/crates/store-mysql/src/lib.rs:278:    /// Returns [`StoreCode::Connection`] when `url` is not a MySQL URL or a pool
+template/crates/store-mysql/src/lib.rs:279:    /// cannot be opened, [`StoreCode::Unavailable`] when a pool acquire times out,
+template/crates/store-mysql/src/lib.rs:282:    /// 2006, or 2013), and [`StoreCode::Migration`] when a migration fails.
+template/crates/store-mysql/src/lib.rs:283:    async fn connect(config: &OpenConfig) -> Result<Store, StoreError> {
+template/crates/store-mysql/src/lib.rs:285:            return Err(StoreError::new(
+template/crates/store-mysql/src/lib.rs:286:                StoreCode::Connection,
+template/crates/store-mysql/src/lib.rs:297:                StoreError::new(
+template/crates/store-mysql/src/lib.rs:298:                    StoreCode::Connection,
+template/crates/store-mysql/src/lib.rs:306:                StoreError::new(
+template/crates/store-mysql/src/lib.rs:307:                    StoreCode::Migration,
+template/crates/store-mysql/src/lib.rs:326:    /// Returns [`StoreCode::Query`] when the insert fails, the name exceeds the
+template/crates/store-mysql/src/lib.rs:328:    /// [`StoreCode::Conflict`] when a constraint rejects it, and
+template/crates/store-mysql/src/lib.rs:329:    /// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+template/crates/store-mysql/src/lib.rs:330:    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, StoreError> {
+template/crates/store-mysql/src/lib.rs:338:            .map_err(StoreError::from)?;
+template/crates/store-mysql/src/lib.rs:349:    /// Returns [`StoreCode::Query`] when the query fails and
+template/crates/store-mysql/src/lib.rs:350:    /// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+template/crates/store-mysql/src/lib.rs:351:    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
+template/crates/store-mysql/src/lib.rs:354:            .map_err(StoreError::from)
+template/crates/store-mysql/src/lib.rs:361:    /// Returns [`StoreCode::Query`] when the query fails.
+template/crates/store-mysql/src/lib.rs:363:    async fn count_widgets(&self) -> Result<u64, StoreError> {
+template/crates/store-mysql/src/lib.rs:366:            .map_err(StoreError::from)?;
+template/crates/store-mysql/src/lib.rs:530:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+template/crates/store-mysql/src/lib.rs:689:        assert_eq!(err.code, StoreCode::Query);
+template/crates/store-mysql/src/lib.rs:696:        assert_eq!(err.code, StoreCode::Query);
+template/crates/store-mysql/src/lib.rs:713:        assert_eq!(err.code, StoreCode::Query);
+template/crates/store-mysql/src/lib.rs:743:            assert_eq!(err.code, StoreCode::Connection);
+template/crates/store-mysql/src/lib.rs:755:        assert_eq!(err.code, StoreCode::Connection);
+template/crates/store-mysql/src/lib.rs:768:        assert_eq!(err.code, StoreCode::Connection);
+template/crates/store-adaptor/tests/adaptor.rs:6:    EngineMembership, EngineStore, MAX_PAIRING_ROWS, Membership, OpenConfig, RowRecord, StoreCode,
+template/crates/store-adaptor/tests/adaptor.rs:7:    StoreError, TableName, check_read_limit, check_write_limit,
+template/crates/store-adaptor/tests/adaptor.rs:26:    fail_read: Option<(StoreCode, &'static str)>,
+template/crates/store-adaptor/tests/adaptor.rs:27:    fail_write: Option<(StoreCode, &'static str)>,
+template/crates/store-adaptor/tests/adaptor.rs:41:    fn failing_read(code: StoreCode, message: &'static str) -> Self {
+template/crates/store-adaptor/tests/adaptor.rs:47:    fn failing_write(rows: Vec<RowRecord>, code: StoreCode, message: &'static str) -> Self {
+template/crates/store-adaptor/tests/adaptor.rs:74:    async fn open(_cfg: &OpenConfig) -> Result<Self, StoreError> {
+template/crates/store-adaptor/tests/adaptor.rs:81:    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+template/crates/store-adaptor/tests/adaptor.rs:83:            Err(StoreError::new(code, message))
+template/crates/store-adaptor/tests/adaptor.rs:103:    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+template/crates/store-adaptor/tests/adaptor.rs:105:            Err(StoreError::new(code, message))
+template/crates/store-adaptor/tests/adaptor.rs:109:            Err(StoreError::new(
+template/crates/store-adaptor/tests/adaptor.rs:110:                StoreCode::Query,
+template/crates/store-adaptor/tests/adaptor.rs:321:        assert_eq!(err.code, StoreCode::NotFound);
+template/crates/store-adaptor/tests/adaptor.rs:337:    let source = MemoryStore::failing_read(StoreCode::NotFound, "unknown table extra");
+template/crates/store-adaptor/tests/adaptor.rs:348:    assert_eq!(err.code, StoreCode::NotFound);
+template/crates/store-adaptor/tests/adaptor.rs:353:        MemoryStore::failing_write(Vec::new(), StoreCode::Unavailable, "pool acquire timed out");
+template/crates/store-adaptor/tests/adaptor.rs:363:    assert_eq!(err.code, StoreCode::Unavailable);
+template/crates/store-adaptor/tests/adaptor.rs:392:    assert_eq!(error.code, StoreCode::Query);
+template/crates/store-adaptor/tests/adaptor.rs:438:    let host = MemoryStore::failing_read(StoreCode::Query, "should not be read");
+template/crates/store-adaptor/tests/adaptor.rs:439:    let remote = MemoryStore::failing_write(Vec::new(), StoreCode::Query, "should not be written");
+template/crates/store-adaptor/tests/adaptor.rs:445:        assert_eq!(err.code, StoreCode::NotFound);
+template/crates/store-adaptor/tests/adaptor.rs:567:            return Err(StoreError::new(
+template/crates/store-adaptor/tests/adaptor.rs:568:                StoreCode::Query,
+template/crates/store-adaptor/tests/adaptor.rs:577:    assert_eq!(error.code, StoreCode::Query);
+template/crates/store-adaptor/tests/adaptor.rs:599:        Err(StoreError::new(
+template/crates/store-adaptor/tests/adaptor.rs:600:            StoreCode::Connection,
+template/crates/store-adaptor/tests/adaptor.rs:611:    assert_eq!(error.code, StoreCode::Connection);
+template/crates/store-adaptor/src/lib.rs:13://! file fails closed with [`schema::StoreCode::Membership`]. Sprint `b-8`
+template/crates/store-adaptor/src/lib.rs:24://! does not return [`schema::StoreCode::Conflict`]. A watermark, or
+template/crates/store-adaptor/src/lib.rs:33://! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
+template/crates/store-adaptor/src/lib.rs:43://! #     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/store-adaptor/src/lib.rs:51://! #     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+template/crates/store-adaptor/src/lib.rs:67://! #     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+template/crates/store-adaptor/src/lib.rs:101://! # async fn main() -> Result<(), StoreError> {
+template/crates/store-adaptor/src/shared.rs:3:use schema::{EngineStore, Membership, RowRecord, StoreCode, StoreError, TableName};
+template/crates/store-adaptor/src/shared.rs:43:    /// Returns [`StoreCode::Membership`] when `remote_engine` is not a
+template/crates/store-adaptor/src/shared.rs:45:    /// [`StoreError::remediation`] for the `membership.toml` rule.
+template/crates/store-adaptor/src/shared.rs:73:    ) -> Result<Self, StoreError> {
+template/crates/store-adaptor/src/shared.rs:75:            return Err(StoreError::new(
+template/crates/store-adaptor/src/shared.rs:76:                StoreCode::Membership,
+template/crates/store-adaptor/src/shared.rs:104:    /// Returns [`StoreCode::NotFound`] when `table` is sqlite-only or
+template/crates/store-adaptor/src/shared.rs:106:    /// [`StoreError::remediation`] for what to do next: choose a table both
+template/crates/store-adaptor/src/shared.rs:108:    pub fn ensure_shared_table(&self, table: impl AsRef<str>) -> Result<(), StoreError> {
+template/crates/store-adaptor/src/shared.rs:111:            return Err(StoreError::new(
+template/crates/store-adaptor/src/shared.rs:112:                StoreCode::NotFound,
+template/crates/store-adaptor/src/shared.rs:119:            return Err(StoreError::new(
+template/crates/store-adaptor/src/shared.rs:120:                StoreCode::NotFound,
+template/crates/store-adaptor/src/shared.rs:204:/// Returns [`StoreCode::NotFound`] from [`TableFlags::ensure_shared_table`]
+template/crates/store-adaptor/src/shared.rs:212:/// use schema::StoreCode;
+template/crates/store-adaptor/src/shared.rs:222:/// assert_eq!(err.code, StoreCode::NotFound);
+template/crates/store-adaptor/src/shared.rs:231:) -> Result<(), StoreError>
+template/crates/store-adaptor/src/shared.rs:298:pub async fn delete_paired<R, S>(remote: R, sqlite: S) -> Result<bool, StoreError>
+template/crates/store-adaptor/src/shared.rs:300:    R: std::future::Future<Output = Result<bool, StoreError>>,
+template/crates/store-adaptor/src/shared.rs:301:    S: std::future::Future<Output = Result<bool, StoreError>>,
+template/crates/store-adaptor/src/membership.rs:21:/// Returns [`schema::StoreError`] when `membership.toml` is not a valid
+template/crates/store-adaptor/src/membership.rs:23:/// [`schema::StoreCode::Membership`]. Call [`schema::StoreError::remediation`]
+template/crates/store-adaptor/src/membership.rs:25:pub fn layout_flags() -> Result<TableFlags, schema::StoreError> {
+template/crates/desktop/src/main.rs:1:use std::process::ExitCode;
+template/crates/desktop/src/main.rs:7:fn main() -> ExitCode {
+template/crates/desktop/src/main.rs:23:        return ExitCode::FAILURE;
+template/crates/desktop/src/main.rs:25:    ExitCode::SUCCESS
+template/crates/desktop/src/main.rs:39:                .suggested_action()
+template/crates/cli/tests/transport_json.rs:204:    assert!(body.get("suggested_action").is_some());
+template/crates/cli/tests/transport_json.rs:209:            body["suggested_action"],
+template/crates/cli/tests/transport_json.rs:214:        assert!(body["suggested_action"].is_null());
+template/crates/cli/tests/widget_mcp.rs:146:        rest_missing["error"]["suggested_action"],
+template/crates/cli/tests/widget_mcp.rs:172:        rest_blank["error"]["suggested_action"],
+template/crates/cli/tests/widget.rs:60:        assert!(rest_blank["error"]["suggested_action"].is_string());
+template/crates/cli/tests/widget.rs:119:    assert_eq!(code, std::process::ExitCode::from(1));
+template/crates/cli/tests/widget.rs:125:        body["error"]["suggested_action"],
+template/crates/cli/tests/widget.rs:313:    assert!(body["error"]["suggested_action"].is_string());
+template/crates/cli/tests/support/report_only.rs:10:    let operation = OpError::from_transport_strings(
+template/crates/cli/tests/support/report_only.rs:44:        Ok(Reply::Report(ExitCode::from(1), report))
+template/crates/cli/tests/support/report_only.rs:52:    assert_eq!(code, ExitCode::from(1));
+template/crates/cli/tests/support/report_only.rs:60:    assert_eq!(body["error"]["suggested_action"], action);
+template/crates/cli/src/main.rs:3:use std::process::ExitCode;
+template/crates/cli/src/main.rs:6:async fn main() -> ExitCode {
+template/crates/cli/src/main.rs:32:            ExitCode::from(error.exit_code)
+template/crates/cli/src/lib.rs:11:use std::process::ExitCode;
+template/crates/cli/src/lib.rs:18:use sc_command::{Envelope, ErrorKind, OpError};
+template/crates/cli/src/lib.rs:104:            clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+template/crates/cli/src/lib.rs:116:        if err.kind() == clap::error::ErrorKind::ValueValidation {
+template/crates/cli/src/lib.rs:315:pub fn map_transport(error: &TransportError) -> OpError {
+template/crates/cli/src/lib.rs:323:    OpError::from_transport_strings(code, &endpoint, &cause, action.as_deref())
+template/crates/cli/src/lib.rs:332:pub async fn execute(operation: Operation) -> (ExitCode, String) {
+template/crates/cli/src/lib.rs:335:        .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
+template/crates/cli/src/lib.rs:339:pub async fn run(operation: Operation) -> ExitCode {
+template/crates/cli/src/lib.rs:349:            ExitCode::from(1)
+template/crates/cli/src/lib.rs:366:) -> Result<(ExitCode, String), sc_config::ConfigError> {
+template/crates/cli/src/lib.rs:376:                ExitCode::from(1)
+template/crates/cli/src/lib.rs:378:                ExitCode::SUCCESS
+template/crates/cli/src/lib.rs:386:fn transport_report(error: &TransportError, json: bool) -> (ExitCode, String) {
+template/crates/cli/src/lib.rs:393:    (ExitCode::from(1), text)
+template/crates/cli/src/lib.rs:408:    pub code: ExitCode,
+template/crates/cli/src/lib.rs:438:                code: ExitCode::SUCCESS,
+template/crates/cli/src/lib.rs:513:            code: ExitCode::from(1),
+template/crates/cli/src/lib.rs:537:fn exec_operation(error: &DaemonExecError) -> OpError {
+template/crates/cli/src/lib.rs:538:    OpError::from_code(ErrorKind::Unavailable, error.code, DAEMON_EXEC_MESSAGE)
+template/crates/cli/src/lib.rs:545:    Report(ExitCode, String),
+template/crates/cli/src/lib.rs:639:        assert_eq!(report.code, ExitCode::from(1));
+template/crates/cli/src/lib.rs:651:        assert_eq!(body["error"]["suggested_action"], DAEMON_EXEC_RECOVERY);
+template/crates/cli/src/lib.rs:699:            std::io::Error::new(std::io::ErrorKind::PermissionDenied, "permission denied");
+template/crates/schema/tests/pairing.rs:6:    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreCode,
+template/crates/schema/tests/pairing.rs:7:    StoreError, TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
+template/crates/schema/tests/pairing.rs:122:    let err = StoreError {
+template/crates/schema/tests/pairing.rs:123:        code: StoreCode::Query,
+template/crates/schema/tests/pairing.rs:130:    let retry = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
+template/crates/schema/tests/pairing.rs:169:    assert_eq!(err.code, StoreCode::Query);
+template/crates/schema/tests/pairing.rs:175:    assert_eq!(err.code, StoreCode::Query);
+template/crates/schema/tests/pairing.rs:178:    assert_eq!(err.code, StoreCode::Query);
+template/crates/schema/tests/pairing.rs:269:    fn open(engine: &'static str, cfg: &OpenConfig) -> Result<Self, StoreError> {
+template/crates/schema/tests/pairing.rs:275:            _ => return Err(StoreError::new(StoreCode::Connection, "unknown target")),
+template/crates/schema/tests/pairing.rs:278:            return Err(StoreError::new(
+template/crates/schema/tests/pairing.rs:279:                StoreCode::Connection,
+template/crates/schema/tests/pairing.rs:290:    fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+template/crates/schema/tests/pairing.rs:303:    fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+template/crates/schema/tests/pairing.rs:306:            return Err(StoreError::new(
+template/crates/schema/tests/pairing.rs:307:                StoreCode::Query,
+template/crates/schema/tests/pairing.rs:326:    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/schema/tests/pairing.rs:334:    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+template/crates/schema/tests/pairing.rs:343:    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+template/crates/schema/tests/pairing.rs:352:    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/schema/tests/pairing.rs:360:    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+template/crates/schema/tests/pairing.rs:369:    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+template/crates/schema/tests/pairing.rs:422:    assert_eq!(err.code, StoreCode::Connection);
+template/crates/schema/tests/pairing.rs:440:    assert_eq!(err.code, StoreCode::Query);
+template/crates/schema/tests/pairing.rs:467:    assert_eq!(err.code, StoreCode::Query);
+template/crates/schema/tests/pairing.rs:493:    assert_eq!(error.code, StoreCode::NotFound);
+template/crates/schema/tests/common/membership_toml.rs:8:use schema::{EngineMembership, Membership, StoreCode, StoreError};
+template/crates/schema/tests/common/membership_toml.rs:14:/// Returns [`StoreCode::Membership`] when `text` is not the membership document
+template/crates/schema/tests/common/membership_toml.rs:17:pub(crate) fn membership_from_toml(text: &str) -> Result<Membership, StoreError> {
+template/crates/schema/tests/common/membership_toml.rs:19:        StoreError::new(
+template/crates/schema/tests/common/membership_toml.rs:20:            StoreCode::Membership,
+template/crates/schema/tests/common/membership_toml.rs:30:        .map_err(|err| StoreError::new(StoreCode::Membership, format!("membership.toml: {err}")))
+template/crates/schema/tests/support/engine_store_contract.rs:1:use schema::{EngineStore, OpenConfig, RowRecord, StoreCode, TableName};
+template/crates/schema/tests/support/engine_store_contract.rs:70:    assert_eq!(error.code, StoreCode::Query);
+template/crates/schema/tests/support/engine_store_contract.rs:86:    assert_eq!(error.code, StoreCode::NotFound);
+template/crates/schema/tests/support/engine_store_contract.rs:91:    assert_eq!(error.code, StoreCode::NotFound);
+template/crates/schema/tests/support/engine_store_contract.rs:104:    assert_eq!(error.code, StoreCode::Query);
+template/crates/schema/tests/support/engine_store_contract.rs:123:    assert_eq!(error.code, StoreCode::Query);
+template/crates/schema/src/lib.rs:8://! [`EngineStore`], [`StoreError`], and [`OpenConfig`] are consumer-owned
+template/crates/schema/src/lib.rs:23://! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
+template/crates/schema/src/lib.rs:32://!     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/schema/src/lib.rs:40://!     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+template/crates/schema/src/lib.rs:54://!     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+template/crates/schema/src/lib.rs:185:pub enum StoreCode {
+template/crates/schema/src/lib.rs:202:impl StoreCode {
+template/crates/schema/src/lib.rs:240:/// The engine maps its driver error into [`StoreCode`] and `message` before
+template/crates/schema/src/lib.rs:249:/// use schema::{StoreCode, StoreError};
+template/crates/schema/src/lib.rs:251:/// let err = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
+template/crates/schema/src/lib.rs:257:pub struct StoreError {
+template/crates/schema/src/lib.rs:259:    pub code: StoreCode,
+template/crates/schema/src/lib.rs:264:impl StoreError {
+template/crates/schema/src/lib.rs:267:    pub fn new(code: StoreCode, message: impl Into<String>) -> Self {
+template/crates/schema/src/lib.rs:275:impl From<sc_storage::StorageError> for StoreError {
+template/crates/schema/src/lib.rs:281:fn map_storage_error(error: sc_storage::StorageError) -> StoreError {
+template/crates/schema/src/lib.rs:282:    use sc_storage::StorageErrorKind as Kind;
+template/crates/schema/src/lib.rs:285:        Kind::Constraint => StoreCode::Conflict,
+template/crates/schema/src/lib.rs:286:        Kind::Conflict if error.retryable() => StoreCode::Unavailable,
+template/crates/schema/src/lib.rs:287:        Kind::Conflict => StoreCode::Conflict,
+template/crates/schema/src/lib.rs:288:        Kind::Timeout | Kind::Closed | Kind::Unavailable => StoreCode::Unavailable,
+template/crates/schema/src/lib.rs:289:        _ => StoreCode::Query,
+template/crates/schema/src/lib.rs:291:    StoreError::new(code, error.to_string())
+template/crates/schema/src/lib.rs:294:impl std::fmt::Display for StoreError {
+template/crates/schema/src/lib.rs:300:impl std::error::Error for StoreError {}
+template/crates/schema/src/lib.rs:319:    /// Returns [`StoreCode::NotFound`] when `name` is empty or contains `.`.
+template/crates/schema/src/lib.rs:321:    pub fn new(name: impl AsRef<str>) -> Result<Self, StoreError> {
+template/crates/schema/src/lib.rs:324:            return Err(StoreError::new(
+template/crates/schema/src/lib.rs:325:                StoreCode::NotFound,
+template/crates/schema/src/lib.rs:343:    /// Returns [`StoreCode::NotFound`] for a different table.
+template/crates/schema/src/lib.rs:344:    pub fn require_widgets(&self) -> Result<(), StoreError> {
+template/crates/schema/src/lib.rs:348:            Err(StoreError::new(
+template/crates/schema/src/lib.rs:349:                StoreCode::NotFound,
+template/crates/schema/src/lib.rs:533:/// Returns [`StoreCode::Query`] if the payload exceeds the limit.
+template/crates/schema/src/lib.rs:534:fn widget_record(payload: Vec<u8>) -> Result<RowRecord, StoreError> {
+template/crates/schema/src/lib.rs:536:        return Err(StoreError::new(
+template/crates/schema/src/lib.rs:537:            StoreCode::Query,
+template/crates/schema/src/lib.rs:553:/// Returns [`StoreCode::Query`] if encoding or the payload limit fails.
+template/crates/schema/src/lib.rs:554:pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord, StoreError> {
+template/crates/schema/src/lib.rs:559:    .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))?;
+template/crates/schema/src/lib.rs:566:/// Returns [`StoreCode::Query`] when the payload is invalid.
+template/crates/schema/src/lib.rs:567:pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, StoreError> {
+template/crates/schema/src/lib.rs:569:        .map_err(|error| StoreError::new(StoreCode::Query, error.to_string()))
+template/crates/schema/src/lib.rs:576:/// Returns [`StoreCode::Query`] when `rows` is longer than [`MAX_PAIRING_ROWS`]
+template/crates/schema/src/lib.rs:578:pub fn check_write_limit(rows: &[RowRecord]) -> Result<(), StoreError> {
+template/crates/schema/src/lib.rs:580:        return Err(StoreError::new(
+template/crates/schema/src/lib.rs:581:            StoreCode::Query,
+template/crates/schema/src/lib.rs:590:            return Err(StoreError::new(
+template/crates/schema/src/lib.rs:591:                StoreCode::Query,
+template/crates/schema/src/lib.rs:608:/// Returns [`StoreCode::Query`] when `rows` is greater than [`MAX_PAIRING_ROWS`].
+template/crates/schema/src/lib.rs:609:pub fn check_read_limit(table: &TableName, rows: usize) -> Result<(), StoreError> {
+template/crates/schema/src/lib.rs:611:        return Err(StoreError::new(
+template/crates/schema/src/lib.rs:612:            StoreCode::Query,
+template/crates/schema/src/lib.rs:633:    /// driver setup can return [`StoreCode::Connection`]; pool acquire timeouts
+template/crates/schema/src/lib.rs:634:    /// return [`StoreCode::Unavailable`], and migrations can return [`StoreCode::Migration`].
+template/crates/schema/src/lib.rs:635:    fn open(cfg: &OpenConfig) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send
+template/crates/schema/src/lib.rs:645:    /// Returns [`StoreError`] with [`StoreCode::NotFound`] when this engine
+template/crates/schema/src/lib.rs:646:    /// does not store `table`, and [`StoreCode::Query`] when the read fails
+template/crates/schema/src/lib.rs:651:    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send;
+template/crates/schema/src/lib.rs:662:    /// return [`StoreCode::Conflict`]. Identities absent from the batch stay.
+template/crates/schema/src/lib.rs:664:    /// row itself fails, still returns [`StoreCode::Conflict`].
+template/crates/schema/src/lib.rs:668:    /// Returns [`StoreError`] with [`StoreCode::Query`] when a row cannot be
+template/crates/schema/src/lib.rs:669:    /// written or a limit is exceeded, [`StoreCode::Conflict`] when a
+template/crates/schema/src/lib.rs:670:    /// constraint rejects a row, and [`StoreCode::NotFound`] when this engine
+template/crates/schema/src/lib.rs:676:    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send;
+template/crates/schema/src/lib.rs:681:    use super::{MAX_ROW_PAYLOAD_BYTES, StoreCode, widget_record};
+template/crates/schema/src/lib.rs:686:        assert_eq!(error.code, StoreCode::Query);
+template/crates/store-sqlite/src/lib.rs:7:use sc_storage::StorageErrorKind;
+template/crates/store-sqlite/src/lib.rs:18:pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
+template/crates/store-sqlite/src/lib.rs:38:    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/store-sqlite/src/lib.rs:41:    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+template/crates/store-sqlite/src/lib.rs:45:    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+template/crates/store-sqlite/src/lib.rs:53:pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
+template/crates/store-sqlite/src/lib.rs:57:pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
+template/crates/store-sqlite/src/lib.rs:64:        .map_err(StoreError::from)?;
+template/crates/store-sqlite/src/lib.rs:72:) -> Result<Option<WidgetRow>, StoreError> {
+template/crates/store-sqlite/src/lib.rs:75:        .map_err(StoreError::from)
+template/crates/store-sqlite/src/lib.rs:79:pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+template/crates/store-sqlite/src/lib.rs:82:        .map_err(StoreError::from)
+template/crates/store-sqlite/src/lib.rs:86:pub async fn probe(store: &Store) -> Result<(), StoreError> {
+template/crates/store-sqlite/src/lib.rs:90:        .map_err(StoreError::from)
+template/crates/store-sqlite/src/lib.rs:98:    async fn connect(config: &OpenConfig) -> Result<Self, StoreError> {
+template/crates/store-sqlite/src/lib.rs:100:            return Err(StoreError::new(
+template/crates/store-sqlite/src/lib.rs:101:                StoreCode::Connection,
+template/crates/store-sqlite/src/lib.rs:107:                StoreError::from(
+template/crates/store-sqlite/src/lib.rs:121:            .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?;
+template/crates/store-sqlite/src/lib.rs:126:            .map_err(|error| StoreError::new(StoreCode::Migration, error.to_string()))?;
+template/crates/store-sqlite/src/lib.rs:130:            .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?;
+template/crates/store-sqlite/src/lib.rs:141:        .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?
+template/crates/store-sqlite/src/lib.rs:142:        .map_err(StoreError::from)?;
+template/crates/store-sqlite/src/lib.rs:149:    async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
+template/crates/store-sqlite/src/lib.rs:155:            .map_err(StoreError::from)?;
+template/crates/store-sqlite/src/lib.rs:161:    async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
+template/crates/store-sqlite/src/lib.rs:166:                    return Err(StoreError::new(
+template/crates/store-sqlite/src/lib.rs:167:                        StoreCode::Query,
+template/crates/store-sqlite/src/lib.rs:185:            .map_err(StoreError::from)
+template/crates/store-sqlite/src/lib.rs:188:    async fn count_widgets(&self) -> Result<i64, StoreError> {
+template/crates/store-sqlite/src/lib.rs:192:            .map_err(StoreError::from)
+template/crates/store-sqlite/src/lib.rs:195:    async fn journal_mode(&self) -> Result<String, StoreError> {
+template/crates/store-sqlite/src/lib.rs:197:            .map_err(|e| StoreError::new(StoreCode::Query, e.to_string()))?;
+template/crates/store-sqlite/src/lib.rs:199:            .map_err(|e| StoreError::new(StoreCode::Query, e.to_string()))
+template/crates/store-sqlite/src/lib.rs:321:        assert_eq!(error.code, StoreCode::Query);
+template/crates/store-sqlite/src/lib.rs:327:            (StorageErrorKind::Constraint, false, StoreCode::Conflict),
+template/crates/store-sqlite/src/lib.rs:328:            (StorageErrorKind::Timeout, false, StoreCode::Unavailable),
+template/crates/store-sqlite/src/lib.rs:329:            (StorageErrorKind::Conflict, true, StoreCode::Unavailable),
+template/crates/store-sqlite/src/lib.rs:338:            assert_eq!(StoreError::from(cause).code, expected);
+template/crates/store-sqlite/src/lib.rs:350:        assert_eq!(cause.kind(), StorageErrorKind::Other);
+template/crates/store-sqlite/src/lib.rs:355:        assert_eq!(err.code, StoreCode::Query);
+template/crates/daemon/tests/api_snapshots.rs:74:                "ErrorKind" | "OpError" | "ReadyBody" | "TupleUnit"
+template/crates/daemon/tests/application_storage.rs:6:    Reader, StorageError, StorageErrorKind, StorageRow, StorageValue, Transactional, Tx, Writer,
+template/crates/daemon/tests/application_storage.rs:31:                StorageErrorKind::Other,
+template/crates/daemon/tests/application_storage.rs:68:                    StorageErrorKind::Other,
+template/crates/daemon/tests/application_storage.rs:78:    assert_eq!(error.kind(), StorageErrorKind::Other);
+template/crates/daemon/tests/script_layouts/sqlite.rs:15:                    kind: monty_invoke::ErrorKind::Panicked,
+template/crates/daemon/tests/bridge_parity.rs:33:                    Err(sc_command::OpError::from_code(
+template/crates/daemon/tests/bridge_parity.rs:34:                        sc_command::ErrorKind::Internal,
+template/crates/daemon/src/cron.rs:8:use sc_command::{ErrorKind, OpError};
+template/crates/daemon/src/cron.rs:10:use sc_invoke::{Env, ErrorKind as InvokeErrorKind, InvokeError, Invoker, Invokers, Job, JobKind};
+template/crates/daemon/src/cron.rs:65:                        kind: InvokeErrorKind::InvalidSpec,
+template/crates/daemon/src/cron.rs:129:pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, OpError> {
+template/crates/daemon/src/cron.rs:148:pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, OpError> {
+template/crates/daemon/src/cron.rs:158:pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+template/crates/daemon/src/cron.rs:162:pub(crate) async fn enable(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+template/crates/daemon/src/cron.rs:168:pub(crate) async fn disable(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+template/crates/daemon/src/cron.rs:174:pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutput, OpError> {
+template/crates/daemon/src/cron.rs:198:                InvokeErrorKind::InvalidSpec => "invalid_spec",
+template/crates/daemon/src/cron.rs:199:                InvokeErrorKind::UnknownKind => "unknown_kind",
+template/crates/daemon/src/cron.rs:200:                InvokeErrorKind::DuplicateKind => "duplicate_kind",
+template/crates/daemon/src/cron.rs:201:                InvokeErrorKind::SpawnFailed => "spawn_failed",
+template/crates/daemon/src/cron.rs:202:                InvokeErrorKind::Exited { .. } => "exited",
+template/crates/daemon/src/cron.rs:203:                InvokeErrorKind::BadOutput { .. } => "bad_output",
+template/crates/daemon/src/cron.rs:204:                InvokeErrorKind::Panicked => "panicked",
+template/crates/daemon/src/cron.rs:205:                InvokeErrorKind::TimedOut => "timed_out",
+template/crates/daemon/src/cron.rs:206:                InvokeErrorKind::Cancelled => "cancelled",
+template/crates/daemon/src/cron.rs:214:fn map_error(error: CronError) -> OpError {
+template/crates/daemon/src/cron.rs:216:        CronError::InvalidCron(_) => OpError::from_code(
+template/crates/daemon/src/cron.rs:217:            ErrorKind::InvalidInput,
+template/crates/daemon/src/cron.rs:223:                InvokeErrorKind::InvalidSpec | InvokeErrorKind::UnknownKind => {
+template/crates/daemon/src/cron.rs:224:                    (ErrorKind::InvalidInput, "CRON.INVALID_JOB")
+template/crates/daemon/src/cron.rs:226:                _ => (ErrorKind::Internal, "CRON.JOB_FAILED"),
+template/crates/daemon/src/cron.rs:228:            OpError::from_code(kind, code, error.to_string())
+template/crates/daemon/src/cron.rs:230:        CronError::NotFound(_) => OpError::from_code(
+template/crates/daemon/src/cron.rs:231:            ErrorKind::NotFound,
+template/crates/daemon/src/cron.rs:236:            OpError::from_code(ErrorKind::Internal, "CRON.STORAGE", error.to_string())
+template/crates/daemon/src/cron.rs:238:        CronError::LimitReached { limit } => OpError::from_code(
+template/crates/daemon/src/cron.rs:239:            ErrorKind::Conflict,
+template/crates/daemon/src/cron.rs:259:    struct FailingInvoker(sc_invoke::ErrorKind);
+template/crates/daemon/src/cron.rs:267:            if self.0 == sc_invoke::ErrorKind::InvalidSpec {
+template/crates/daemon/src/cron.rs:314:            use sc_invoke::{ErrorKind as Kind, Invokers};
+template/crates/daemon/src/cron.rs:560:        assert_eq!(error.kind, sc_invoke::ErrorKind::InvalidSpec);
+template/crates/daemon/src/cron.rs:671:            (InvokeErrorKind::InvalidSpec, "invalid_spec"),
+template/crates/daemon/src/cron.rs:672:            (InvokeErrorKind::UnknownKind, "unknown_kind"),
+template/crates/daemon/src/cron.rs:673:            (InvokeErrorKind::DuplicateKind, "duplicate_kind"),
+template/crates/daemon/src/cron.rs:674:            (InvokeErrorKind::SpawnFailed, "spawn_failed"),
+template/crates/daemon/src/cron.rs:675:            (InvokeErrorKind::Exited { code: Some(7) }, "exited"),
+template/crates/daemon/src/cron.rs:676:            (InvokeErrorKind::Exited { code: None }, "exited"),
+template/crates/daemon/src/cron.rs:677:            (InvokeErrorKind::BadOutput { item: 3 }, "bad_output"),
+template/crates/daemon/src/cron.rs:678:            (InvokeErrorKind::Panicked, "panicked"),
+template/crates/daemon/src/cron.rs:679:            (InvokeErrorKind::TimedOut, "timed_out"),
+template/crates/daemon/src/cron.rs:680:            (InvokeErrorKind::Cancelled, "cancelled"),
+template/crates/daemon/src/lib.rs:50:/// Maps a service store-open error into [`sc_runtime::RuntimeErrorKind::StoresFailed`].
+template/crates/daemon/src/scripts.rs:3:use sc_command::{OpError, Ops, Surfaces, observability::SharedCanonicalLog};
+template/crates/daemon/src/scripts.rs:18:) -> Result<AppObjects, OpError> {
+template/crates/daemon/src/scripts.rs:30:fn directory(config: &serde_json::Value) -> Result<PathBuf, OpError> {
+template/crates/daemon/src/scripts.rs:49:pub fn build(app: AppObjects) -> Result<Scripts, OpError> {
+template/crates/daemon/src/scripts.rs:65:fn config_error(message: &str) -> OpError {
+template/crates/daemon/src/scripts.rs:66:    OpError::from_code(sc_command::ErrorKind::Internal, "SCRIPT.CONFIG", message)
+template/crates/daemon/src/scripts.rs:69:fn startup_error(error: impl std::fmt::Display) -> OpError {
+template/crates/daemon/src/scripts.rs:70:    OpError::from_code(
+template/crates/daemon/src/scripts.rs:71:        sc_command::ErrorKind::Internal,
+template/crates/daemon/src/scripts.rs:78:fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, OpError> {
+template/crates/daemon/src/scripts.rs:127:                        return Err(OpError::from_code(
+template/crates/daemon/src/scripts.rs:128:                            sc_command::ErrorKind::Internal,
+template/crates/daemon/src/ops.rs:5:use sc_command::{Built, ErrorKind, OpError, Ops, Surfaces};
+template/crates/daemon/src/ops.rs:21:) -> Result<Built<crate::Server>, OpError> {
+template/crates/daemon/src/ops.rs:35:pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), OpError> {
+template/crates/daemon/src/ops.rs:74:                        return Err(OpError::from_code(
+template/crates/daemon/src/ops.rs:75:                            ErrorKind::Internal,
+template/crates/daemon/src/ops.rs:91:) -> Result<Built<crate::Server>, OpError> {
+template/crates/daemon/src/composition.rs:59:impl From<StartupError> for sc_command::OpError {
+template/crates/daemon/src/composition.rs:62:            Self::from_code(sc_command::ErrorKind::Unavailable, error.code, error.cause)
+template/crates/daemon/src/composition.rs:489:fn operations_failed(error: sc_command::OpError) -> sc_runtime::RuntimeError {
+template/crates/daemon/src/composition.rs:603:        let operation: sc_command::OpError = error.into();
+template/crates/daemon/src/composition.rs:751:        let operation: sc_command::OpError = error.into();
+template/crates/daemon/src/composition.rs:754:        assert_eq!(operation.suggested_action(), Some("stop the other daemon"));
+template/crates/daemon/src/main.rs:11:use std::process::ExitCode;
+template/crates/daemon/src/main.rs:26:async fn main() -> ExitCode {
+template/crates/daemon/src/main.rs:33:        Ok(()) => ExitCode::SUCCESS,
+template/crates/daemon/src/main.rs:36:            ExitCode::from(1)
+template/crates/daemon/src/main.rs:41:fn usage(err: clap::Error) -> ExitCode {
+template/crates/daemon/src/main.rs:44:        clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+template/crates/daemon/src/main.rs:47:        return ExitCode::from(u8::try_from(err.exit_code()).unwrap_or(0));
+template/crates/daemon/src/main.rs:58:    ExitCode::from(2)
+template/crates/api-types/src/lib.rs:141:impl From<WidgetNameError> for sc_command::OpError {
+template/crates/api-types/src/lib.rs:288:pub fn input_error(cause: &str) -> sc_command::OpError {
+template/crates/api-types/src/lib.rs:289:    sc_command::OpError::from_code(
+template/crates/api-types/src/lib.rs:290:        sc_command::ErrorKind::InvalidInput,
+template/crates/store-postgres/src/lib.rs:38:pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
+template/crates/store-postgres/src/lib.rs:64:    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+template/crates/store-postgres/src/lib.rs:68:    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+template/crates/store-postgres/src/lib.rs:74:                .map_err(StoreError::from)?;
+template/crates/store-postgres/src/lib.rs:82:    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+template/crates/store-postgres/src/lib.rs:89:                    return Err(StoreError::new(
+template/crates/store-postgres/src/lib.rs:90:                        StoreCode::Query,
+template/crates/store-postgres/src/lib.rs:108:            .map_err(StoreError::from)
+template/crates/store-postgres/src/lib.rs:124:/// # async fn demo() -> Result<(), store_postgres::StoreError> {
+template/crates/store-postgres/src/lib.rs:135:/// Returns [`StoreCode::Connection`] when `url` is not a Postgres URL or a
+template/crates/store-postgres/src/lib.rs:136:/// pool cannot be opened, [`StoreCode::Unavailable`] when the pool or engine is
+template/crates/store-postgres/src/lib.rs:137:/// temporarily unavailable, and [`StoreCode::Migration`] when a migration fails.
+template/crates/store-postgres/src/lib.rs:138:pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
+template/crates/store-postgres/src/lib.rs:149:/// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
+template/crates/store-postgres/src/lib.rs:150:/// when a constraint rejects it, and [`StoreCode::Unavailable`] when the pool
+template/crates/store-postgres/src/lib.rs:152:pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
+template/crates/store-postgres/src/lib.rs:163:/// Returns [`StoreCode::Query`] when the query fails, and
+template/crates/store-postgres/src/lib.rs:164:/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+template/crates/store-postgres/src/lib.rs:168:) -> Result<Option<WidgetRow>, StoreError> {
+template/crates/store-postgres/src/lib.rs:177:pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+template/crates/store-postgres/src/lib.rs:180:        .map_err(StoreError::from)
+template/crates/store-postgres/src/lib.rs:187:/// Returns [`StoreCode::Query`] when the probe statement fails, and
+template/crates/store-postgres/src/lib.rs:188:/// [`StoreCode::Unavailable`] when the pool times out.
+template/crates/store-postgres/src/lib.rs:189:pub async fn probe(store: &Store) -> Result<(), StoreError> {
+template/crates/store-postgres/src/lib.rs:193:        .map_err(StoreError::from)
+template/crates/store-postgres/src/lib.rs:197:    fn require_postgres_url(url: &str) -> Result<(), StoreError> {
+template/crates/store-postgres/src/lib.rs:201:            Err(StoreError::new(
+template/crates/store-postgres/src/lib.rs:202:                StoreCode::Connection,
+template/crates/store-postgres/src/lib.rs:220:    /// # async fn demo() -> Result<(), store_postgres::StoreError> {
+template/crates/store-postgres/src/lib.rs:231:    /// Returns [`StoreCode::Connection`] when `url` is not a Postgres URL or a
+template/crates/store-postgres/src/lib.rs:232:    /// pool cannot be opened, [`StoreCode::Unavailable`] when a pool acquire
+template/crates/store-postgres/src/lib.rs:235:    /// [`StoreCode::Migration`] when a migration fails.
+template/crates/store-postgres/src/lib.rs:236:    async fn connect(config: &OpenConfig) -> Result<Store, StoreError> {
+template/crates/store-postgres/src/lib.rs:238:            return Err(StoreError::new(
+template/crates/store-postgres/src/lib.rs:239:                StoreCode::Connection,
+template/crates/store-postgres/src/lib.rs:250:                StoreError::new(
+template/crates/store-postgres/src/lib.rs:251:                    StoreCode::Connection,
+template/crates/store-postgres/src/lib.rs:259:                StoreError::new(
+template/crates/store-postgres/src/lib.rs:260:                    StoreCode::Migration,
+template/crates/store-postgres/src/lib.rs:279:    /// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
+template/crates/store-postgres/src/lib.rs:280:    /// when a constraint rejects it, and [`StoreCode::Unavailable`] when the pool
+template/crates/store-postgres/src/lib.rs:282:    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, StoreError> {
+template/crates/store-postgres/src/lib.rs:289:            .map_err(StoreError::from)?;
+template/crates/store-postgres/src/lib.rs:300:    /// Returns [`StoreCode::Query`] when the query fails, and
+template/crates/store-postgres/src/lib.rs:301:    /// [`StoreCode::Unavailable`] when the pool times out, the pool is closed,
+template/crates/store-postgres/src/lib.rs:304:    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
+template/crates/store-postgres/src/lib.rs:307:            .map_err(StoreError::from)
+template/crates/store-postgres/src/lib.rs:314:    /// Returns [`StoreCode::Query`] when the query fails.
+template/crates/store-postgres/src/lib.rs:316:    async fn count_widgets(&self) -> Result<u64, StoreError> {
+template/crates/store-postgres/src/lib.rs:319:            .map_err(StoreError::from)?;
+template/crates/store-postgres/src/lib.rs:585:        assert_eq!(err.code, StoreCode::Query);
+template/crates/store-postgres/src/lib.rs:615:            assert_eq!(err.code, StoreCode::Connection);
+template/crates/store-postgres/src/lib.rs:629:            assert_eq!(err.code, StoreCode::Connection, "{url}");
+template/crates/store-postgres/src/lib.rs:643:        assert_eq!(err.code, StoreCode::Connection);
+template/crates/service/src/scripts.rs:3:use monty_invoke::{AsyncHostFn, ErrorKind, InvokeError, MontyInvoker};
+template/crates/service/src/scripts.rs:4:use sc_command::{OpError, observability::SharedCanonicalLog};
+template/crates/service/src/scripts.rs:53:    ) -> Result<ScriptExampleResp, OpError> {
+template/crates/service/src/scripts.rs:122:        kind: ErrorKind::Panicked,
+template/crates/service/src/scripts.rs:129:        kind: ErrorKind::InvalidSpec,
+template/crates/service/src/scripts.rs:167:fn op_error(error: impl std::fmt::Display) -> OpError {
+template/crates/service/src/scripts.rs:168:    OpError::from_code(
+template/crates/service/src/scripts.rs:169:        sc_command::ErrorKind::Internal,
+template/crates/service/src/scripts.rs:227:        assert_eq!(error.kind, ErrorKind::InvalidSpec);
+template/crates/service/src/layouts/store_map.rs:1:// Maps `schema::StoreError` into the service error types.
+template/crates/service/src/layouts/store_map.rs:8:fn store_code_name(code: schema::StoreCode) -> &'static str {
+template/crates/service/src/layouts/store_map.rs:10:        schema::StoreCode::Connection => "STORE.CONNECTION",
+template/crates/service/src/layouts/store_map.rs:11:        schema::StoreCode::Query => "STORE.QUERY",
+template/crates/service/src/layouts/store_map.rs:12:        schema::StoreCode::Migration => "STORE.MIGRATION",
+template/crates/service/src/layouts/store_map.rs:13:        schema::StoreCode::NotFound => "STORE.NOT_FOUND",
+template/crates/service/src/layouts/store_map.rs:14:        schema::StoreCode::Conflict => "STORE.CONFLICT",
+template/crates/service/src/layouts/store_map.rs:15:        schema::StoreCode::Unavailable => "STORE.UNAVAILABLE",
+template/crates/service/src/layouts/store_map.rs:16:        schema::StoreCode::Membership => "STORE.MEMBERSHIP",
+template/crates/service/src/layouts/store_map.rs:21:fn store_kind(code: schema::StoreCode) -> ErrorKind {
+template/crates/service/src/layouts/store_map.rs:23:        schema::StoreCode::NotFound => ErrorKind::NotFound,
+template/crates/service/src/layouts/store_map.rs:24:        schema::StoreCode::Conflict => ErrorKind::Conflict,
+template/crates/service/src/layouts/store_map.rs:25:        schema::StoreCode::Unavailable | schema::StoreCode::Connection => ErrorKind::Unavailable,
+template/crates/service/src/layouts/store_map.rs:26:        _ => ErrorKind::Internal,
+template/crates/service/src/layouts/store_map.rs:30:fn open_error(err: schema::StoreError) -> StoreOpenError {
+template/crates/service/src/layouts/store_map.rs:42:fn store_query(err: schema::StoreError) -> OpError {
+template/crates/service/src/layouts/store_map.rs:47:    OpError::from_code(kind, code, err.message)
+template/crates/service/src/layouts/store_map.rs:55:fn text_row(row: schema::WidgetRow) -> Result<RowText, OpError> {
+template/crates/service/src/layouts/store_map.rs:58:            ErrorKind::Internal,
+template/crates/service/src/layouts/store_map.rs:66:            ErrorKind::Internal,
+template/crates/service/src/layouts/common.rs:6:use sc_command::{ErrorKind, OpError};
+template/crates/service/src/layouts/common.rs:67:/// Returns the store's mapped [`OpError`] when a probe fails.
+template/crates/service/src/layouts/common.rs:68:pub async fn ready(stores: &Stores) -> Result<(), OpError> {
+template/crates/service/src/layouts/common.rs:78:pub async fn create_widget(stores: &Stores, input: CreateWidget) -> Result<Widget, OpError> {
+template/crates/service/src/layouts/common.rs:90:pub async fn get_widget(stores: &Stores, input: GetWidget) -> Result<Widget, OpError> {
+template/crates/service/src/layouts/common.rs:95:            ErrorKind::NotFound,
+template/crates/service/src/layouts/common.rs:109:pub async fn delete_row(stores: &Stores, table: &str, id: &str) -> Result<DeletedRow, OpError> {
+template/crates/service/src/layouts/common.rs:112:            ErrorKind::NotFound,
+template/crates/service/src/layouts/common.rs:127:pub async fn delete_widget(stores: &Stores, input: DeleteWidget) -> Result<DeletedRow, OpError> {
+template/crates/service/src/layouts/common.rs:131:async fn delete_widget_id(stores: &Stores, id: WidgetId) -> Result<DeletedRow, OpError> {
+template/crates/service/src/layouts/common.rs:141:fn missing_row() -> OpError {
+template/crates/service/src/layouts/common.rs:143:        ErrorKind::NotFound,
+template/crates/service/src/layouts/common.rs:157:fn widget_error(kind: ErrorKind, code: &'static str, cause: &str, action: &str) -> OpError {
+template/crates/service/src/layouts/common.rs:158:    OpError::from_code(kind, code, cause)
+template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:9:fn membership_error(err: schema::StoreError) -> StoreOpenError {
+template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:59:    async fn check_connectivity(&self) -> Result<(), OpError> {
+template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:68:    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:72:    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:82:    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:96:) -> Result<RowText, OpError> {
+template/crates/service/src/layouts/sqlite/{{db}}.rs:34:    async fn check_connectivity(&self) -> Result<(), OpError> {
+template/crates/service/src/layouts/sqlite/{{db}}.rs:38:    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+template/crates/service/src/layouts/sqlite/{{db}}.rs:45:    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+template/crates/service/src/layouts/sqlite/{{db}}.rs:55:    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+template/crates/service/src/layouts/none/{{db}}.rs:37:    async fn check_connectivity(&self) -> Result<(), OpError> {
+template/crates/service/src/layouts/none/{{db}}.rs:42:    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+template/crates/service/src/layouts/none/{{db}}.rs:48:                ErrorKind::Internal,
+template/crates/service/src/layouts/none/{{db}}.rs:56:                ErrorKind::Internal,
+template/crates/service/src/layouts/none/{{db}}.rs:70:    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+template/crates/service/src/layouts/none/{{db}}.rs:77:                ErrorKind::Internal,
+template/crates/service/src/layouts/none/{{db}}.rs:85:                ErrorKind::Internal,
+template/crates/service/src/layouts/none/{{db}}.rs:94:    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+template/crates/service/src/layouts/remote/{{db}}.rs:27:    async fn check_connectivity(&self) -> Result<(), OpError> {
+template/crates/service/src/layouts/remote/{{db}}.rs:31:    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+template/crates/service/src/layouts/remote/{{db}}.rs:38:    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+template/crates/service/src/layouts/remote/{{db}}.rs:48:    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+=== template Cargo.toml
+template/Cargo.toml
+template/crates/store-mysql/Cargo.toml
+template/crates/store-adaptor/Cargo.toml
+template/crates/desktop/Cargo.toml
+template/crates/cli/Cargo.toml
+template/crates/schema/Cargo.toml
+template/crates/store-sqlite/Cargo.toml
+template/crates/daemon/Cargo.toml
+template/crates/api-types/Cargo.toml
+template/crates/store-adaptor-sqlite-mysql/Cargo.toml
+template/crates/store-postgres/Cargo.toml
+template/crates/service/Cargo.toml
+template/crates/store-adaptor-sqlite-postgres/Cargo.toml
+=== sc-runtime-ui
+packages/sc-runtime-ui/src/client.ts:4:  OpError,
+packages/sc-runtime-ui/src/client.ts:7:export type { OpError };
+packages/sc-runtime-ui/src/client.ts:18:  kind: OpError["kind"],
+packages/sc-runtime-ui/src/client.ts:26:    error: { kind, code, message, details: null, suggested_action: null },
+packages/sc-runtime-ui/src/index.ts:1:export type { Envelope, OpError, AppClient } from "./client.js";
+packages/sc-runtime-ui/src/generated/envelope.ts:15:      error: components["schemas"]["OpError"];
+packages/sc-runtime-ui/src/generated/envelope.ts:28:    ErrorKind:
+packages/sc-runtime-ui/src/generated/envelope.ts:34:    OpError: {
+packages/sc-runtime-ui/src/generated/envelope.ts:43:      kind: components["schemas"]["ErrorKind"];
+packages/sc-runtime-ui/src/generated/envelope.ts:45:      suggested_action: string | null;
+packages/sc-runtime-ui/src/generated/envelope.ts:57:export type ErrorKind = components["schemas"]["ErrorKind"];
+packages/sc-runtime-ui/src/generated/envelope.ts:58:export type OpError = components["schemas"]["OpError"];
+packages/sc-runtime-ui/test/http.test.ts:22:    suggested_action: null,
+packages/sc-runtime-ui/test/http.test.ts:34:    suggested_action: null,
+packages/sc-runtime-ui/test/http.test.ts:63:        suggested_action: null,
+packages/sc-runtime-ui/test/tauri.test.ts:22:    suggested_action: null,
+packages/sc-runtime-ui/test/tauri.test.ts:34:    suggested_action: null,
+packages/sc-runtime-ui/test/mcp.test.ts:22:    suggested_action: null,
+packages/sc-runtime-ui/test/mcp.test.ts:34:    suggested_action: null,
+packages/sc-runtime-ui/test/mcp.test.ts:61:      suggested_action: null,
+packages/sc-runtime-ui/test/fake.test.ts:29:      suggested_action: null,

@@ -34,24 +34,45 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 ## REQ-CRON-0005: One error enum
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.6.0
 **Created:** 2026-10-25  
-**Last Updated:** 2026-12-06  
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai  
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): `CronError` is the enum `sc-cron`
+declares with `sc_error::error_codes!`. It no longer wraps
+`sc_invoke::InvokeError` or `sc_storage::StorageError`: the `Invoke` and
+`Storage` variants and their `From` implementations are removed, and an
+`sc-invoke` or `sc-storage` error passes on as `sc_error::Error` through `?`.
+The remaining variants carry the same values as named fields: `InvalidCron`
+the cron expression, `ScheduleNotFound` the schedule id, `LimitReached` the `limit`.
+
+Amended 2026-12-27 (decision D84): the `sc_error::error_codes!` invocation in
+`crates/sc-cron/src/codes.rs` declares these wire codes. `ARGUMENT` redeclares
+sc-error's standard class under the same name; sc-cron declares no class named
+`INVALID_INPUT`.
+
+Amended 2026-12-27 (decision D89): `CRON.NOT_FOUND` uses class `NOT_FOUND`,
+the same wire name as sc-command's status-table entry, so it maps to HTTP 404;
+sc-cron declares no class named `SCHEDULE_MISSING`.
+
+Amended 2026-12-27 (decision D89 amendment): the variant `NotFound` is renamed
+`ScheduleNotFound`; the wire code `CRON.NOT_FOUND` and class `NOT_FOUND` are unchanged.
+
+| Wire code | Field | Class | Severity | Message | Hint |
+|---|---|---|---|---|---|
+| `CRON.INVALID_CRON` | `expression` | `ARGUMENT` (sc-error standard) | Error | ``invalid cron expression `{expression}` `` | Correct the cron expression. |
+| `CRON.NOT_FOUND` | `id: i64` | `NOT_FOUND`: "The requested resource does not exist." | Error | `schedule {id} not found` | Use an existing schedule id. |
+| `CRON.LIMIT_REACHED` | `limit: u64` | `CONFLICT`: "The operation conflicts with the current state; it may succeed if retried later." | Error | `schedule limit {limit} reached` | Remove a schedule before adding another. |
+
 **MUST statements:**
 
-- Each fallible public sc-cron method MUST return `CronError` as its error type.
-- `CronError` MUST have the variant `InvalidCron(String)`.
-- `CronError` MUST have the variant `Invoke(sc_invoke::InvokeError)`.
-- `CronError` MUST have the variant `NotFound(ScheduleId)`.
-- `CronError` MUST have the variant `Storage(sc_storage::StorageError)`.
-- `CronError` MUST have the variant `LimitReached { limit: u64 }`.
-- `CronError` MUST have no variant other than these five.
-- `CronError` MUST implement `From<sc_storage::StorageError>` producing the `Storage` variant.
-- `CronError` MUST implement `From<sc_invoke::InvokeError>` producing the `Invoke` variant.
+- Each fallible public sc-cron method MUST return `Result<_, CronError>` or `Result<_, sc_error::Error>`.
+- `CronError` MUST be the enum that the `sc_error::error_codes!` invocation of sc-cron declares.
+- `CronError` MUST have exactly the variants `InvalidCron`, `ScheduleNotFound` and `LimitReached`.
+- An sc-cron method that receives an `sc-invoke` or `sc-storage` error MUST return it as `sc_error::Error` through `?`.
 
 ### Rationale
 
@@ -61,8 +82,10 @@ sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD re
 
 **Acceptance Criteria:**
 
-- [ ] The `CronError` declaration lists exactly the five variants above.
-- [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>`.
+- [ ] The `sc_error::error_codes!` declaration of `CronError` lists exactly the rows `INVALID_CRON` (cron expression), `NOT_FOUND` (schedule id) and `LIMIT_REACHED` (`limit: u64`), and `crates/sc-cron/src` has no hand-written `enum CronError`.
+- [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>` or `Result<_, sc_error::Error>`.
+- [ ] `crates/sc-cron/src` contains no `impl From<sc_invoke::InvokeError>`, no `impl From<sc_storage::StorageError>` and no `map_err` from either type; a test makes the invoker fail and asserts the returned `sc_error::Error` has the `sc-invoke` code.
+- [ ] `crates/sc-cron/src/codes.rs` declares each wire code with the class, severity, message and hint in the table above, and declares no class named `INVALID_INPUT` and no class named `SCHEDULE_MISSING`.
 
 ## Phase C approved target contract (planned, not implemented)
 
@@ -156,16 +179,20 @@ Split from REQ-CRON-0102 on 2026-12-10 so that each record holds at most four st
 ## REQ-CRON-0103: add rejects a job no registered invoker accepts
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): `CronError` no longer wraps
+sc-invoke errors ([REQ-CRON-0005](requirements.md)), so the unknown-kind
+failure is an `sc_error::Error` instead of `Invoke(UnknownKind)`.
+
 **MUST statements:**
 
-- When no invoker is registered for the job's kind, `add` MUST return `Invoke(UnknownKind)`.
+- When no invoker is registered for the job's kind, `add` MUST return an `sc_error::Error` carrying the sc-invoke `UnknownKind` code.
 - When no invoker is registered for the job's kind, `add` MUST write no row.
 - When invoker validation fails, `add` MUST return the invoker's `validate` error.
 - When invoker validation fails, `add` MUST write no row.
@@ -178,26 +205,28 @@ A schedule that cannot run is refused when it is added, not when it is due.
 
 **Acceptance Criteria:**
 
-- [ ] With only `ProcessInvoker` registered, adding a `monty` job returns `UnknownKind`.
+- [ ] With only `ProcessInvoker` registered, adding a `monty` job returns an `sc_error::Error` carrying the sc-invoke `UnknownKind` code, and `list` returns no row for it.
 
 ## REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (decision D89 amendment): `NotFound` is renamed `ScheduleNotFound`.
 
 **MUST statements:**
 
 - `list` MUST return every schedule.
 - `list` MUST order the returned schedules by `name`.
 - `remove` MUST delete the schedule with the supplied id if it exists.
-- For an unknown id, `remove` MUST return `NotFound`.
+- For an unknown id, `remove` MUST return `ScheduleNotFound`.
 - `set_enabled` MUST set `enabled` on the schedule with the supplied id if it exists.
-- For an unknown id, `set_enabled` MUST return `NotFound`.
+- For an unknown id, `set_enabled` MUST return `ScheduleNotFound`.
 
 ### Rationale
 
@@ -345,18 +374,20 @@ After a restart, a schedule that missed one or more times runs once (phase-h PRD
 ## REQ-CRON-0107: trigger runs a schedule now
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R2): `CronError::Invoke` is removed (REQ-CRON-0005); an invocation error passes on as `sc_error::Error` through `?`.
 
 **MUST statements:**
 
 - `trigger` MUST execute the selected schedule using the run operation specified by REQ-CRON-0108.
 - If the invocation succeeds, `trigger` MUST return the invocation's `Output`.
-- If the invocation fails, `trigger` MUST wrap the invocation error in `CronError::Invoke`.
+- If the invocation fails, `trigger` MUST return the invocation error as `sc_error::Error` through `?`.
 
 **MUST NOT statements:**
 
@@ -372,30 +403,24 @@ An operator can run a schedule on demand without moving its schedule. Triggered 
 
 - [ ] `trigger` on an `echo {}` job returns `[{}]` and sets `last_run_at`.
 
-## REQ-CRON-0108: One run operation records each result and gives it to the app
+## REQ-CRON-0108: One run operation serves due and triggered runs
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 1.0.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R2): `CronError::Storage` is removed (REQ-CRON-0005); a failed run-state write passes on as `sc_error::Error` through `?`.
+
+Split 2026-12-27 (ruling pyr, phase-m): recording the run state moved to REQ-CRON-0118, handing the result to the app to REQ-CRON-0119, and a failed write and hook output to REQ-CRON-0120.
 
 **MUST statements:**
 
 - The scheduler MUST use a single run operation for both due runs and manually triggered runs.
 - The run operation MUST obtain the environment specified in REQ-CRON-0109.
-- When the run completes, the run operation MUST write `last_run_at` as the completion time.
-- After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
-- After each successful run, the run operation MUST set the schedule row's `last_error` to none.
-- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
-- When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
-- `trigger` MUST return `CronError::Storage` if writing either run-state field fails.
-
-**MUST NOT statements:**
-
-- sc-cron MUST NOT persist the output lines returned by a hook.
 
 ### Rationale
 
@@ -405,8 +430,95 @@ Cron does not store hook output; it passes it to the app, which parses the lines
 
 **Acceptance Criteria:**
 
-- [ ] A failing job leaves `last_error.kind = Exited` and the app receives the same error.
-- [ ] With a test adapter that fails the result write, `trigger` returns `CronError::Storage` and the app still receives the run result.
+- [ ] A due run and a `trigger` call of the same schedule both run through the one run operation and receive the REQ-CRON-0109 environment.
+
+## REQ-CRON-0118: The run operation records each run's completion
+
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m). Amended 2026-12-27 (owner, phase-m, decision D14): `last_error` stores the sc-error/1 document of the run error.
+
+**MUST statements:**
+
+- When the run completes, the run operation MUST write `last_run_at` as the completion time.
+- After each failed run, the run operation MUST set the schedule row's `last_error` to the sc-error/1 document of the run error.
+- After each successful run, the run operation MUST set the schedule row's `last_error` to none.
+
+### Rationale
+
+Completion (`last_run_at`, `last_error`) is recorded separately from the occurrence (`next_due_at`, REQ-CRON-0105), which the run operation does not touch.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A failing process job leaves `last_error` holding an sc-error/1 document whose `code` is the code of `InvokeError::Exited`; a following successful run clears `last_error` and updates `last_run_at`.
+
+## REQ-CRON-0119: The run operation gives each result to the app
+
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m). Amended 2026-12-27 (owner, phase-m, decision D2): the run's error reaches the app as `sc_error::Error`.
+
+**MUST statements:**
+
+- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, sc_error::Error>`.
+- When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
+
+### Rationale
+
+Cron does not store hook output; it passes it to the app, which parses the lines as actions (phase-h PRD section 2, Cron output).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A failing job delivers the same error to the app that REQ-CRON-0118 records.
+- [ ] With a test adapter that fails the result write, the app still receives the run result.
+
+## REQ-CRON-0120: A failed run-state write reaches the caller; hook output is not kept
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
+
+**MUST statements:**
+
+- `trigger` MUST return the storage error as `sc_error::Error` if writing either run-state field fails.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT persist the output lines returned by a hook.
+
+### Rationale
+
+`CronError::Storage` is removed (REQ-CRON-0005, ANC-002), so the storage error passes on through `?`. Hook output belongs to the app (phase-h PRD section 2, Cron output).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With a test adapter that fails the result write, `trigger` returns an `sc_error::Error` carrying the adapter's storage code.
+- [ ] After a run, the schedule row holds no hook output lines.
+
 
 ## REQ-CRON-0109: Each run gets the environment the app builds
 
@@ -441,9 +553,9 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -452,7 +564,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 - At `LogLevel::All` with a log receiver supplied, sc-cron MUST emit exactly one log event for each run.
 - Each event emitted at `LogLevel::All` MUST contain the schedule id.
-- Each event emitted at `LogLevel::All` MUST contain the outcome kind.
+- Each event emitted at `LogLevel::All` MUST contain the outcome kind: the text `Ok` when the run succeeded, and otherwise the wire code of the run's `sc_error::Error` (`error.code().wire()`, for example `INVOKE.TIMED_OUT` or `CRON.INVALID_CRON`). Amended 2026-12-27 (decision D84).
 - Each event emitted at `LogLevel::All` MUST contain the run duration.
 - Each event emitted at `LogLevel::All` MUST contain the output lines returned by the hook.
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
@@ -481,6 +593,7 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 - [ ] A recording receiver sees 1 event for one failure at `Errors`, and that event contains the run error.
 - [ ] At `All`, a run whose hook returns two lines produces an event that contains both lines.
 - [ ] A recording receiver sees 0 events at `Off`.
+- [ ] At `All`, a successful run produces an event whose outcome kind is `Ok`, and a failing run produces an event whose outcome kind is its error's wire code (`error.code().wire()`).
 - [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 
 ## REQ-CRON-0111: Shutdown cancels and joins within a bounded grace
@@ -563,3 +676,44 @@ Version 0.6.0 replaced the previous chrono timestamp type with `jiff::Timestamp`
 ### Implementation Notes
 
 Implemented at `crates/sc-cron/src/lib.rs`: `pub type Timestamp = jiff::Timestamp;`.
+
+## NFR-CRON-0003: sc-cron's crates.io dependencies
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Source: architect decision D36 (phase-m, 2026-12-27); the list is the `[dependencies]` table of `crates/sc-cron/Cargo.toml` plus `sc-error`, whose version requirement is owned by [REQ-RUN-0708](../requirements.md). The workspace crates `sc-cron` depends on, and its forbidden edges, are owned by [REQ-RUN-0005](../requirements.md).
+
+| Crate | Version requirement | Features |
+|---|---|---|
+| `async-trait` | `>=0.1` | default |
+| `jiff` | `1` | `serde` |
+| `croner` | `5` | `default-features = false`, `jiff` |
+| `serde` | `>=1` | `derive` |
+| `serde_json` | `>=1` | default |
+| `tokio` | `>=1` | `macros`, `rt`, `sync`, `time` |
+| `tokio-util` | `>=0.7` | `rt` |
+| `sc-observability-types` | `>=1.5.0` | default |
+| `sc-error` | `>=0.2.0` | default |
+
+**MUST statements:**
+
+- The crates.io entries of the `[dependencies]` table of `crates/sc-cron/Cargo.toml` MUST be exactly the crates of the table above.
+- Each of these entries MUST have the version requirement that the table above lists for it.
+- Each of these entries MUST enable exactly the features that the table above lists for it.
+
+### Rationale
+
+REQ-RUN-0005 owns the edges between workspace crates and leaves each crate's third-party list to that crate's own requirement; this item is that list for `sc-cron`. A fixed list keeps a new dependency from entering the scheduler without a record change.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-cron/Cargo.toml`: the `[dependencies]` entries other than `sc-invoke`, `sc-storage` and `sc-command` are exactly the crates of the table, each with the listed version requirement and features.
+- [ ] `cargo metadata --format-version 1 --no-deps` reports, for `sc-cron`'s normal dependencies from crates.io, exactly the crates and `req` values of the table.

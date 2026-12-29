@@ -1,0 +1,83 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-script",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-1 7ecd271 -- crates/sc-script boundaries/sc-script",
+  "frozen_head": "7ecd271",
+  "crates": [],
+  "net_line_delta": -9,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "crates/sc-script/src/error.rs:18",
+      "summary": "REQ-SCR-0019's table lists only Script, ShutDown, Busy and Timeout. SCRIPT.CANCELLED and SCRIPT.SOURCE are public wire codes (exported via ScriptError and README) with no record row, code, class or 'used when'. Undocumented public behaviour.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-script/src/monty.rs:89",
+      "summary": "The record says a failing Monty call MUST carry the InvokeError code, and the table scopes SCRIPT.TIMEOUT to Python calls. The Monty runner emits SCRIPT.TIMEOUT (lines 89, 107, 112), SCRIPT.CANCELLED (86, 102) and SCRIPT.SOURCE (69-70) itself, while in-invoker timeouts and cancels return INVOKE.TIMED_OUT and INVOKE.CANCELLED. A single Monty call can therefore end with either of two codes for the same condition, depending only on timing. Tests confirm the split (monty_runner.rs asserts INVOKE.TIMED_OUT in one case, deadline_tests asserts SCRIPT.TIMEOUT in another). That breaks the record's goal of 'one code set'.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "crates/sc-script/src/python/mod.rs:166",
+      "summary": "SCRIPT.FAILED (class INTERNAL) is recorded only for 'a Python script function raised an exception'. It is also returned for caller input errors (non-object input, line 166), configuration errors ('thread count exceeds...', line 41; 'endpoint is not a Python script', line 81; 'MontyRunner requires a Monty endpoint', monty.rs:62), thread-spawn failure, a NUL byte in the source, and non-JSON output. Caller-input errors classed INTERNAL mislead retry and branching logic. This is undocumented public behaviour.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "crates/sc-script/src/error.rs:21",
+      "summary": "A missing or unreadable script file is classed UNAVAILABLE ('retrying later may succeed'), but the hint tells the operator to fix the path. That is a configuration or not-found failure, not a transient one. No record or decision sets this class (D37 covers only Script, Busy, Timeout and ShutDown).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "nit",
+      "location": "crates/sc-script/src/error.rs:3",
+      "summary": "The same class names and descriptions are copied word for word into sc-command, sc-config, sc-invoke, sc-runtime-desktop, sc-runtime and sc-script codes. Each copy can drift independently, and they are compared by value at runtime.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "nit",
+      "location": "crates/sc-script/src/monty.rs:69",
+      "summary": "The same SOURCE mapping is written twice, once for the JoinError and once for the io::Error. A JoinError is a panic or cancellation of the blocking task, not a failure to load the source, so labelling it SCRIPT.SOURCE also misclassifies it.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F7",
+      "severity": "nit",
+      "location": "crates/sc-script/src/python/mod.rs:151",
+      "summary": "This is a one-line private alias for the generated constructor. monty.rs calls error::script().with_message directly, so the two runners build the same error two different ways.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F8",
+      "severity": "important",
+      "location": "crates/sc-script/README.md:59",
+      "summary": "The README does not say that a call in flight during shutdown() now returns INVOKE.CANCELLED rather than SHUT_DOWN. The old code mapped it to ShutDown, and the test now asserts `e.code() == monty_invoke::codes::CANCELLED`. It also does not say which conditions yield SCRIPT.TIMEOUT/CANCELLED rather than INVOKE.* (F2). This is a behaviour change consumers can see, and REQ-SCR-0014 and the README are silent on it.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F9",
+      "severity": "question",
+      "location": "crates/sc-script/tests/python_runner.rs:459",
+      "summary": "REQ-SCR-0019 requires the message to be exactly the exception text. Close and connect failures are converted by the same `exception` closure but are only checked with contains(). The exact-text check covers only handle() (exception_text_survives_python_error_conversion). The str() fallback branch (`Err(_) => script_error(error)`) is untested. Acceptable as-is: the required acceptance test exists.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "9 findings"
+}

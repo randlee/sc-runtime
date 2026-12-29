@@ -34,7 +34,7 @@ Consumers are often **agents and automation**, not only human developers.
 | Pillar | Framework obligation | Project freedom |
 | --- | --- | --- |
 | **JSON CLI** | Clap commands talk HTTP to the daemon; responses use the shared envelope and typed errors. | Command names, payloads, and business rules. |
-| **Actionable errors (mandatory)** | Every cross-boundary failure exposes stable codes, causes, and **recovery/remediation** (`OpError`, leaf error inventories, transport `ErrorCode`). Agents must be able to act on failures without reading source. | Domain-specific error variants inside project code. |
+| **Actionable errors (mandatory)** | Every cross-boundary failure exposes stable codes, causes, and **recovery/remediation** (`sc_error::Error` codes declared with `error_codes!`, rendered as the sc-error/1 document). Agents must be able to act on failures without reading source. | Domain-specific error variants inside project code. |
 | **MCP “a plug-in away”** | Same service functions serve REST and MCP; `sc-command` server feature converts envelopes; MCP mounts on the shared Axum router. | Which tools exist and what they call. |
 | **Data: local first, cloud path** | Template ships **SQLite** via sqlx in a dedicated store crate; Postgres (or other backends) is an **additional store crate**, not a rewrite of the framework. | Schemas, migrations, and which store each route uses. |
 | **Minimal surface** | No command registry, no codegen framework, no portable query layer, no opinions on frontend or deployment. Standard crates used the documented way. | All application-layer structure. |

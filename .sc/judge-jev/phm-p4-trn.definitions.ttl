@@ -1,0 +1,13 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-p4trn:> .
+
+# phase-m pass 4: REQ-TRN-0019 (D40), record-only terms
+d:caller-code a jj:Definition ; jj:term "Caller code" ; jj:text "Source code under `crates/sc-command`, `crates/sc-runtime-desktop` or `template/`." ;
+    jj:source "docs/plans/phase-m/decisions.md#D40" ; jj:attachedTo d:a-caller-19 .
+d:a-caller-19 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0019> .
+d:down-daemon a jj:Definition ; jj:term "down daemon" ; jj:text "The failure in which the `sc-transport` client cannot connect to the daemon's endpoint, reported as `TransportError::DaemonNotRunning` with the code `DAEMON.NOT_RUNNING`." ;
+    jj:source "docs/sc-transport/requirements.md#REQ-TRN-0006" ; jj:attachedTo d:a-down-19 .
+d:a-down-19 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0019> .
+d:generated-code a jj:Definition ; jj:term "generated code" ; jj:text "The code value that `sc-transport`'s `sc_error::error_codes!` invocation generates for a `TransportError` variant, as opposed to a string literal written in the caller." ;
+    jj:source "docs/sc-transport/requirements.md#REQ-TRN-0006" ; jj:attachedTo d:a-gen-19 .
+d:a-gen-19 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0019> .

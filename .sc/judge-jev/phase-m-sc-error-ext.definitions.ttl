@@ -1,0 +1,57 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-se:> .
+@prefix a:  <urn:judge-jev:attachment:phm-se:> .
+
+d:sc-error-error a jj:Definition ; jj:term "`sc_error::Error`" ; jj:text "The error type of the `sc-error` crate; each value has a class, a message and an ordered list of hints." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:sc-error-error-req-seh-0002, a:sc-error-error-req-seh-0003, a:sc-error-error-req-seh-0004, a:sc-error-error-req-sec-0002, a:sc-error-error-req-sec-0003 .
+a:sc-error-error-req-seh-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0002> .
+a:sc-error-error-req-seh-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0003> .
+a:sc-error-error-req-seh-0004 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0004> .
+a:sc-error-error-req-sec-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0002> .
+a:sc-error-error-req-sec-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0003> .
+
+d:class a jj:Definition ; jj:term "class" ; jj:text "The `sc_error::Class` of an `sc_error::Error`, a named category such as `ARGUMENT`, `USAGE`, `IO` or `INTERNAL`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:class-req-seh-0002, a:class-req-sec-0002 .
+a:class-req-seh-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0002> .
+a:class-req-sec-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0002> .
+
+d:status-table a jj:Definition ; jj:term "class-to-status table" ; jj:text "The table, supplied by the caller as data, that pairs a class with an HTTP status code." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:status-table-req-seh-0002 .
+a:status-table-req-seh-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0002> .
+
+d:default-status-table a jj:Definition ; jj:term "default class-to-status table" ; jj:text "The class-to-status table the crate provides for callers that supply none." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:default-status-table-req-seh-0002 .
+a:default-status-table-req-seh-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0002> .
+
+d:exit-table a jj:Definition ; jj:term "class-to-exit-code table" ; jj:text "The table, supplied by the caller as data, that pairs a class with a process exit code." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:exit-table-req-sec-0002 .
+a:exit-table-req-sec-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0002> .
+
+d:default-exit-table a jj:Definition ; jj:term "default class-to-exit-code table" ; jj:text "The class-to-exit-code table the crate provides for callers that supply none." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:default-exit-table-req-sec-0002 .
+a:default-exit-table-req-sec-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0002> .
+
+d:to-json a jj:Definition ; jj:term "`Error::to_json`" ; jj:text "The `sc_error::Error` method that returns the error's sc-error/1 JSON document as a string." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:to-json-req-seh-0003, a:to-json-req-sec-0003 .
+a:to-json-req-seh-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0003> .
+a:to-json-req-sec-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0003> .
+
+d:hint a jj:Definition ; jj:term "hint" ; jj:text "One corrective-advice string of an `sc_error::Error`, in the order the error lists them." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:hint-req-sec-0003 .
+a:hint-req-sec-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0003> .
+
+d:text-rendering a jj:Definition ; jj:term "text rendering" ; jj:text "The stderr output form the caller selects to get the error as plain lines of text." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:text-rendering-req-sec-0003 .
+a:text-rendering-req-sec-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0003> .
+
+d:json-rendering a jj:Definition ; jj:term "JSON rendering" ; jj:text "The stderr output form the caller selects to get the error as its sc-error/1 JSON document." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:json-rendering-req-sec-0003 .
+a:json-rendering-req-sec-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0003> .
+
+d:runtime-crate a jj:Definition ; jj:term "sc-runtime crate" ; jj:text "A crate that is a member of the sc-runtime Cargo workspace or is published from sc-runtime, other than the sc-error extension crates." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:runtime-crate-req-seh-0001 .
+a:runtime-crate-req-seh-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEH-0001> .
+
+d:normal-dependency a jj:Definition ; jj:term "normal dependency" ; jj:text "An entry in a Cargo manifest's `[dependencies]` table, as opposed to `[dev-dependencies]` or `[build-dependencies]`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:normal-dependency-req-sec-0001 .
+a:normal-dependency-req-sec-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEC-0001> .

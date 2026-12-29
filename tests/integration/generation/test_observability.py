@@ -23,11 +23,15 @@ from pathlib import Path, PureWindowsPath
 try:
     from tests.integration.generation.owned_process import (
         FAILURE_GUARD,
-        run as run_owned,
+        run_generated as run_owned,
         tool_environment,
     )
 except ModuleNotFoundError:
-    from owned_process import FAILURE_GUARD, run as run_owned, tool_environment
+    from owned_process import (
+        FAILURE_GUARD,
+        run_generated as run_owned,
+        tool_environment,
+    )
 
 
 def owned_check_output(args, **kwargs):
@@ -843,7 +847,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "python3",
                 "scripts/check_benchmark_tag.py",
                 "--tag",
-                "benchmark-v0.8.0",
+                "benchmark-v0.9.0",
             ],
         )
         rendered_checks = tomllib.loads(

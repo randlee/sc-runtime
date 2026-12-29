@@ -32,3 +32,17 @@
   reason: Template code becomes the consumer's own code after generation and is edited there. check_crate_budgets.py budgets only workspace crates and npm packages; budgeting rendered template crates would need new tooling that nothing else uses.
   source: pyr in-phase decision on phase-l aggressive finding F13 (2026-12-25), reported to oversight
   deletion_condition: Remove when a template crate gets a budget in a plan.toml.
+- id: X6
+  applies_to: crates/sc-command/src/sc_error_schema.rs
+  rule: no non-test unwrap/expect/panic
+  statement: One expect is allowed when parsing sc_error::ERROR_SCHEMA.
+  reason: The bytes are a compile-time dependency constant checked by canonical_error_schema_is_valid_and_identifies_v1, and the schema traits are infallible.
+  source: run-phase-m.56
+  deletion_condition: Remove when sc-error exposes a parsed schema.
+- id: X7
+  applies_to: crates/sc-command/src/envelope.rs
+  rule: no non-test unwrap/expect/panic
+  statement: One expect is allowed when converting the constructed wire schema to utoipa's Object.
+  reason: all_handwritten_openapi_wire_schemas_convert_without_fallback checks each wire component; the schema trait is infallible, and a broken conversion must fail generation instead of publishing a Null placeholder.
+  source: hex-arch-1 ruling on run-phase-m.80 F3, 2026-12-27
+  deletion_condition: Remove when the schema trait can return a conversion error or utoipa provides an infallible typed conversion.

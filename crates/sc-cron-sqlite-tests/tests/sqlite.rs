@@ -1,6 +1,7 @@
 use sc_cron::{Clock, Cron, CronApp, CronError, NewSchedule, Schedule, Timestamp};
-use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Invokers, Job, JobKind, Output};
-use sc_storage::StorageError;
+use sc_error::Error as InvokeError;
+use sc_error::Error as StorageError;
+use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, Output, codes};
 use std::{sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 
@@ -38,10 +39,7 @@ impl Invoker for TestInvoker {
         _: CancellationToken,
     ) -> Result<Output, InvokeError> {
         if job.spec == serde_json::json!("fail") {
-            Err(InvokeError {
-                kind: ErrorKind::Exited { code: Some(3) },
-                message: "failed".into(),
-            })
+            Err(codes::exited(3, "failed"))
         } else {
             Ok(vec![input.clone()])
         }
@@ -95,15 +93,15 @@ async fn roundtrip<S: sc_storage::Writer<Schedule> + sc_storage::Transactional +
     cron.remove(&id).await.unwrap();
     assert!(matches!(
         cron.remove(&id).await,
-        Err(CronError::NotFound(_))
+        Err(error) if matches!(CronError::of(&error), Some(CronError::ScheduleNotFound { .. }))
     ));
     assert!(matches!(
         cron.set_enabled(&id, true).await,
-        Err(CronError::NotFound(_))
+        Err(error) if matches!(CronError::of(&error), Some(CronError::ScheduleNotFound { .. }))
     ));
     assert!(matches!(
         cron.trigger(&id).await,
-        Err(CronError::NotFound(_))
+        Err(error) if matches!(CronError::of(&error), Some(CronError::ScheduleNotFound { .. }))
     ));
 }
 
@@ -145,12 +143,17 @@ async fn real_sqlite_limit_and_completion_survive_reopen() {
         let c = Cron::new(open(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone()).with_max_schedules(std::num::NonZeroU64::new(1).unwrap());
         let (first, second) = tokio::join!(c.add(new("one", "fail")), c.add(new("two", "fail")));
         let id = match (first, second) {
-            (Ok(id), Err(CronError::LimitReached { limit: 1 })) | (Err(CronError::LimitReached { limit: 1 }), Ok(id)) => id,
+            (Ok(id), Err(error)) if CronError::of(&error) == Some(CronError::LimitReached { limit: 1 }) => id,
+            (Err(error), Ok(id)) if CronError::of(&error) == Some(CronError::LimitReached { limit: 1 }) => id,
             other => panic!("exactly one insert must fit: {other:?}"),
         };
         c.set_enabled(&id, false).await.unwrap();
-        assert!(matches!(c.add(new("disabled-counts", "ok")).await, Err(CronError::LimitReached { limit: 1 })));
-        let Err(CronError::Invoke(error)) = c.trigger(&id).await else { panic!("expected invoke error"); };
+        assert!(matches!(
+            c.add(new("disabled-counts", "ok")).await,
+            Err(error) if CronError::of(&error) == Some(CronError::LimitReached { limit: 1 })
+        ));
+        let Err(error) = c.trigger(&id).await else { panic!("expected invoke error"); };
+        assert!(sc_invoke::InvokeError::of(&error).is_some());
         let due = c.list().await.unwrap()[0].next_due_at;
         drop(c);
         let reopened = Cron::new(open(), r.registry, r.app).with_clock(r.clock.clone());
@@ -160,7 +163,7 @@ async fn real_sqlite_limit_and_completion_survive_reopen() {
         assert!(!rows[0].enabled);
         assert_eq!(rows[0].next_due_at, due);
         assert_eq!(rows[0].last_run_at, Some(r.clock.now()));
-        assert_eq!(serde_json::to_value(&rows[0].last_error).unwrap(), serde_json::json!(error));
+        assert_eq!(rows[0].last_error.as_ref().unwrap(), &serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
         reopened.remove(&id).await.unwrap();
         assert!(reopened.add(new("replacement", "ok")).await.unwrap().get() > id.get());
     }).await;

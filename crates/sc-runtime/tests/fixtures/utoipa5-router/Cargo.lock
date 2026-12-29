@@ -865,10 +865,12 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sc-command"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "rmcp",
+ "sc-error",
+ "sc-error-http",
  "sc-observability-types",
  "schemars",
  "serde",
@@ -876,6 +878,34 @@ dependencies = [
  "utoipa 6.0.0",
  "utoipa-axum 0.3.0",
 ]
+
+[[package]]
+name = "sc-error"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a37aff77542c390fe68c2471eed3fbcdc44b6823f55f0cd600919a114387005"
+dependencies = [
+ "sc-error-macros",
+ "serde",
+]
+
+[[package]]
+name = "sc-error-http"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49d2b02741b073c0a67147330317d7d8ef7c337b6cc56ed5b53eec9f16ac2130"
+dependencies = [
+ "http",
+ "sc-error",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8372d6c7a0a39a20760ba098461f179be6999da8f4eca38fddd5d3f96795d3e0"
 
 [[package]]
 name = "sc-lint-attributes"
@@ -913,13 +943,14 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "futures-util",
  "http-body-util",
  "rmcp",
  "sc-command",
+ "sc-error",
  "sc-observability-types",
  "sc-transport",
  "serde",
@@ -932,10 +963,11 @@ dependencies = [
 
 [[package]]
 name = "sc-transport"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "reqwest",
+ "sc-error",
  "serde",
  "serde_json",
  "tokio",

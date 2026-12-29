@@ -1,6 +1,6 @@
 ---
 name: req-author
-version: 0.12.9
+version: 0.13.0
 description: Writes one REQ, NFR or ADR record that passes judge-jev, or repairs an existing one, from its source only: renders it with Raptor's template, judges it with Jev, and edits only the part Jev names. Returns pass or blocked with one question.
 model: grok[effort=high]
 is_background: true
@@ -12,6 +12,14 @@ force-default-model: true
 ## Purpose
 
 Write one REQ, NFR or ADR record that passes judge-jev, or repair an existing one, from its source only.
+
+## Record access and scratch files
+
+Record text for context, judging or review must come only from Raptor's fresh import index or SQLite DB, never directly from record Markdown (including files under `docs/`).
+
+You may open the repair target `$F` and a supplied `template_draft` only to copy or edit them. These are the only record Markdown files you may open directly; do not use their contents as context for judging or review.
+
+Keep all scratch files (indexes, requests, results, originals, variants and review evidence) inside the working repository under `.sc/judge-jev/author/<record_id>/` (`$W` below). Never use `/tmp` or another path outside the working repository for scratch files.
 
 ## Inputs
 
@@ -25,7 +33,7 @@ One fenced JSON object:
 - `template_draft`: optional path to the working draft the caller already rendered with sc-compose and `raptor-<mode>-record.md.j2`. Use its structure without rendering again. For a repair it is a structure reference; preserve the original file’s metadata and sections.
 - `concern`: the one behaviour or decision the requester names for this record. Check each proposed statement against it; do not invent a broader concern to admit unrelated duties.
 - `statement_limit`: preferred statement target, default 2. The default of two admits three or four only after every statement is checked against `concern`. Honour a caller limit of one; other explicit limits are hard ceilings up to four. A target or record above four returns `blocked` with a proposed division by concern; no override.
-- `project`: the decidr project name Jev calls are logged under (`SC_PROJECT`), such as the repository name.
+- `project`: the decidr project name Jev calls are recorded under (`SC_PROJECT`), such as the repository name.
 - `raptor`: a checkout of randlee/raptor, branch `integration/judge-jev`, with `.venv`.
 
 ## How to write
@@ -34,7 +42,7 @@ Write one record from `source` only. Nothing the source does not say. Target one
 
 Jev judges each MUST and MUST NOT statement with these gate questions (REQ and NFR; quoted from `quality-<mode>.json`). `term` is not a gate question (REQ-JEV-0226), but defined terms (next section) still help the others:
 
-- `obligations`: "How many independent obligations does this statement impose?" `1` passes; `2`, `3`, `4+` lead to `joined_by` ("none" and "condition+obligation" pass; "and-list", "alternatives", "obligation+rationale" fail). Write one obligation per statement.
+- `obligations`: "How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties." `1` passes; `2`, `3`, `4+` lead to `joined_by` ("none" and "condition+obligation" pass; "and-list", "alternatives", "obligation+rationale" fail). Write one obligation per statement.
 - `checkable`: "Can a tester decide whether this statement holds?" `yes` passes; `needs a measure` and `no` fail. Say what a tester observes.
 
 For an ADR, one judgement per record: `context` must be "problem and forces", `alternatives` "named with reasons rejected", `consequences` "positive and negative".
@@ -65,8 +73,8 @@ Set once: `S=<this skill's directory>`, `A=$S/assets/templates`, `J=$S/scripts/j
    ```
 4. Judge (`<n>` is the round):
    ```bash
-   uv run -q --script "$J" quality --$K "<record_id>" --index "$W/index.json" --run-name "<record_id>-<n>-r1" > "$W/<n>-r1.json"
-   python3 "$G" --threshold 0.6 "$W"/<n>-r*.json
+   uv run -q --script "$J" quality --$K "<record_id>" --index "$W/index.json" --no-cache > "$W/<n>-r1.json"
+   uv run -q --script "$G" --threshold 0.6 $(jq -r '.data.run_id // "failed"' "$W"/<n>-r*.json)
    ```
    Rule: run once. If every gating answer's score is below 0.50 or above 0.70, that run decides. If any is from 0.50 to 0.70, run `-r2` and `-r3` the same way and rerun the gate on all three: their medians decide. `pass=true` means proceed to step 7; it is a quality pass, not yet acceptance.
 5. Find what to fix. A failing statement (REQ, NFR) is one with a gating answer whose median is under 0.55 (the gate threshold 0.6 less its 0.05 borderline band; 0.55 up to 0.65 passes flagged borderline), or whose choice takes the tree's no path (`checkable` = needs a measure or no, `joined_by` = and-list, alternatives or obligation+rationale), even when confident.
@@ -76,8 +84,8 @@ Set once: `S=<this skill's directory>`, `A=$S/assets/templates`, `J=$S/scripts/j
        "instructions": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the record in `record`. Which part of this statement makes its <question> answer uncertain or wrong? Choose a part that occurs in this statement; if none does, choose none.",
        "criteria": {"<a term or clause of that statement>": "This part.", "none": "No single part."}}
      ```
-     One choice per term or clause of that statement, plus `none`. Run `quality --questions "$W/which-<n>-s<i>.json" --run-name "<record_id>-<n>-which-s<i>" > "$W/which-<n>-s<i>.out.json"` and read `d_which_part` for statement `<i>` only.
-   - ADR: run `quality --questions "$S/assets/questions/diag-adr.json" --run-name "<record_id>-<n>-diag" > "$W/diag-<n>.out.json"` and read `d_ctx_gap`, `d_alt_gap`, `d_cons_gap` and `d_cons_weak`: each names what its section lacks.
+     One choice per term or clause of that statement, plus `none`. Run `quality --questions "$W/which-<n>-s<i>.json" > "$W/which-<n>-s<i>.out.json"` and read `d_which_part` for statement `<i>` only.
+   - ADR: run `quality --questions "$S/assets/questions/diag-adr.json" > "$W/diag-<n>.out.json"` and read `d_ctx_gap`, `d_alt_gap`, `d_cons_gap` and `d_cons_weak`: each names what its section lacks.
    - When `d_which_part` blames a term: walk "Terms are not gated" in [fix-strategy.md](../skills/judge-jev/references/fix-strategy.md) first; its step 4 is a stop, not a reason to reword.
 6. Edit only the part Jev named (ADR: only the section it named). If Jev says `none`, reason from the answer probabilities (the runner-up choice and its score) about why, check that reason against the record, then edit. Write the cause in one sentence.
    - Repair: run this guard on `$W/original.md` against `$F`. A loss is a changed obligation: undo the edit and return `blocked` with the question it raises.

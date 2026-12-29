@@ -1,6 +1,6 @@
 //! JSON boundary adapted from sc-cron/src/monty_host.rs at f7712de.
+use crate::Error;
 use monty_types::{MontyObject, ObjectRef};
-use sc_invoke::{ErrorKind, InvokeError};
 use serde_json::{Map, Number, Value};
 
 pub(crate) fn into_monty(value: &Value) -> MontyObject {
@@ -25,8 +25,8 @@ pub(crate) fn into_monty(value: &Value) -> MontyObject {
         ),
     }
 }
-pub(crate) fn into_json(value: ObjectRef<'_>) -> Result<Value, InvokeError> {
-    let invalid = || super::error(ErrorKind::BadOutput { item: 0 }, "Monty value is not JSON");
+pub(crate) fn into_json(value: ObjectRef<'_>) -> Result<Value, Error> {
+    let invalid = || crate::bad_output(0, "Monty value is not JSON");
     match value.type_name() {
         "NoneType" => Ok(Value::Null),
         "bool" => Ok(Value::Bool(value.as_bool().ok_or_else(invalid)?)),

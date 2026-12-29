@@ -4,7 +4,7 @@ owner_crate_path = "sc_storage"
 name = "sc-storage"
 
 [public]
-facade = "StorageValue, StorageRow, StorageError, StorageErrorKind, Filter, Op, Dir, Query, Reader, Writer, Tx, Transactional, SqlReader, SqlWriter, sync, conformance"
+facade = "StorageValue, StorageRow, StorageError, codes, retry_conflict, MAX_CONFLICT_ATTEMPTS, Filter, Op, Dir, Query, Reader, Writer, Tx, Transactional, SqlReader, SqlWriter, sync, conformance"
 
 [implementation]
 type = "library"
@@ -18,7 +18,7 @@ roots = []
 [dependencies]
 allowed_dependents = ["sc-runtime-db-sqlite", "sc-runtime-db-sqlx", "sc-cron"]
 allowed_dev_dependents = ["sc-cron-sqlite-tests"]
-allowed_dependencies = ["async-trait", "futures", "sc-lint-attributes", "sc-record-attr"]
+allowed_dependencies = ["async-trait", "futures", "sc-error", "sc-lint-attributes", "sc-record-attr"]
 allowed_dev_dependencies = []
 forbidden_edges = [
   "sc-storage -> sc-cron",

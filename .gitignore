@@ -44,3 +44,5 @@ __pycache__/
 docs/plans/*/anchor-runs/
 .sc/judge-jev/runs/
 .atm-bd/python
+.sc/judge-jev/author/**/index*.json
+.sc/judge-jev/author/

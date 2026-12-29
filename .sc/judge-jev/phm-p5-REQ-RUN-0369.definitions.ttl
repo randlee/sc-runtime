@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:crate-in-this-repository-0369 a jj:Definition ; jj:term "crate in this repository" ; jj:text "A Rust crate whose source folder is in the sc-runtime repository: a workspace member or an sc-error extension crate such as `sc-error-cli`." ;
+    jj:source "docs/plans/phase-m/decisions.md D42" ; jj:attachedTo a:crate-in-this-repository-0369 .
+a:crate-in-this-repository-0369 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0369> .

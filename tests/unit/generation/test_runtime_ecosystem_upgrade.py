@@ -39,7 +39,7 @@ OWNED = load_file(
 
 def run_cargo(command, **options):
     try:
-        return OWNED.run(command, **options)
+        return OWNED.run_generated(command, **options)
     except subprocess.TimeoutExpired as error:
         for stream, data in ((sys.stdout, error.stdout), (sys.stderr, error.stderr)):
             if data:

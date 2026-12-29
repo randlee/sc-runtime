@@ -5,7 +5,8 @@ use crate::{
     error::{prepare_error, writer_error},
 };
 use rusqlite::{Connection, params_from_iter};
-use sc_storage::{Filter, StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_error::Error as StorageError;
+use sc_storage::{Filter, StorageRow, StorageValue};
 
 #[derive(Clone)]
 pub(crate) struct RowType {
@@ -158,7 +159,7 @@ impl ReadOp {
             if error.sqlite_error_code()
                 == Some(rusqlite::ErrorCode::AuthorizationForStatementDenied)
             {
-                StorageError::invalid(
+                sc_storage::codes::invalid(
                     "raw SQL refuses transaction, savepoint, attach and detach statements, \
                      pragmas with an argument (writes, table_info(x)) and pragma_*() table functions",
                 )
@@ -167,7 +168,7 @@ impl ReadOp {
             }
         })?;
         if self.readonly && !statement.readonly() {
-            return Err(StorageError::invalid(
+            return Err(sc_storage::codes::invalid(
                 "SqlReader requires a read-only statement",
             ));
         }
@@ -219,11 +220,11 @@ pub(crate) fn execute(
 ) -> Result<WriteOpResult, StorageError> {
     let changed = op.execute(connection)?;
     if matches!(op, WriteOp::Write { .. }) && changed != 1 {
-        return Err(StorageError::new(
-            StorageErrorKind::Constraint,
+        return Err(crate::error::context(
+            sc_storage::codes::constraint(
+                "row was not stored; its unique key conflicts under a different comparison",
+            ),
             crate::constants::CODE_SQLITE,
-            "row was not stored; its unique key conflicts under a different comparison",
-            false,
             "Use a binary primary or unique key for the row's declared key columns.",
         ));
     }
@@ -251,11 +252,9 @@ fn delete(
             .and_then(|mut statement| statement.exists(params_from_iter(params)))
             .map_err(writer_error)?;
         if remains {
-            return Err(StorageError::new(
-                StorageErrorKind::Constraint,
+            return Err(crate::error::context(
+                sc_storage::codes::constraint("row was not deleted; its full key still exists"),
                 crate::constants::CODE_SQLITE,
-                "row was not deleted; its full key still exists",
-                false,
                 "Inspect DELETE triggers and table constraints that refused this operation.",
             ));
         }
@@ -280,9 +279,9 @@ mod read_only_test {
         let op =
             super::ReadOp::raw("DELETE FROM items RETURNING id".into(), vec![]).read_only(true);
         let error = op.execute(&connection).unwrap_err();
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
-        assert_eq!(error.code(), "STO.INVALID");
-        assert!(!error.retryable());
+        assert_eq!(error.code(), sc_storage::codes::INVALID);
+        assert_eq!(error.code().wire(), "STO.INVALID");
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         assert_eq!(
             connection
                 .query_row("SELECT COUNT(*) FROM items", [], |row| row.get::<_, i64>(0))

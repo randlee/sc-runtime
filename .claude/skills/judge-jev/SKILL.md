@@ -2,7 +2,7 @@
 name: judge-jev
 description: Judge, score or fix REQ, NFR and ADR records with TypeSafe's Jev through Raptor. Use for testability, vague wording, record quality or term definitions, and to write, author, draft, revise, reword or repair a record (route writing and fixes to req-author). Also use for requests to check whether a prompt, skill, agent, task template or code meets its records; that compliance mode is unavailable in this release and the skill reports that limit. Not for parsing records or general code review.
 metadata:
-  version: "0.12.9"
+  version: "0.13.0"
 ---
 
 # judge-jev
@@ -122,9 +122,9 @@ Use req-author for record writing and fixes. In the blocked fallback only, you a
 - Never delete a record or a statement to make a record pass.
 - Never answer for Jev. A failed call is rerun once, then reported with its code and verbatim message; it is never a verdict.
 - Never report a judged failure without Jev's reasons: quote each failing or weak answer's per-run choice, confidence, criterion, runner-up, probability and criterion (including `Fix:`), and the `d_*` answers. Mark missing fields unavailable; never guess the word.
-- A record passes only when three identical runs give at least two `yes` verdicts and every gate-answer median is at least `T` - 0.05 (default `T` 0.6; a median from `T` - 0.05 up to `T` + 0.05 passes flagged `borderline` for a human look; `scripts/jev_gate.py`).
+- A record passes only when three identical runs (`quality --no-cache`, so that each asks Jev) give at least two `yes` verdicts and every gate-answer median is at least `T` - 0.05 (default `T` 0.6; a median from `T` - 0.05 up to `T` + 0.05 passes flagged `borderline` for a human look; `scripts/jev_gate.py`).
 - Accept a written or revised record only after the cross-record review is complete and all conflict, overlap and gap findings are resolved.
 - An accepted record is frozen: do not judge it again unless its text changes.
-- Keep the run files and `.sc/judge-jev/accepted.jsonl`. The log is `~/.sc-agent/logs/judge-jev.log.jsonl` and contains whole requests and record text. Pruning follows the sc-observability retention policy.
+- Keep the run files and `.sc/judge-jev/accepted.jsonl`. Every live run, with its whole requests and record text, is in the session database `sessions.sqlite3` in `$SC_AGENT_HOME` (default `~/.sc-agent`).
 
 Jev request format, limits and every error code: `references/jev-api.md`.

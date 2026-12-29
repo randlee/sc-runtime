@@ -1,24 +1,24 @@
 //! Response envelope `{version, ok, data, error}`.
 
-use serde::de::{self, DeserializeOwned};
+use serde::de::{self, DeserializeOwned, MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
+use std::fmt::{self, Display};
 
 use crate::ENVELOPE_VERSION;
 #[cfg(feature = "schema")]
 use crate::constants::ENVELOPE_KEYS;
-use crate::error::OpErrorWire;
-use crate::error::discriminant;
-use crate::error::{MapOnly, OpError, required_nullable};
+use sc_error::Error;
+pub use sc_error_http::ErrorDocument;
 
 /// sc-ai-cli response envelope.
 ///
 /// Success carries `data` and writes `error` as JSON `null`. Failure carries
-/// [`OpError`] and writes `data` as JSON `null`. Constructors stamp
+/// an [`ErrorDocument`] and writes `data` as JSON `null`. Constructors stamp
 /// [`ENVELOPE_VERSION`]. Deserialization keeps the `version` string from the
 /// input. An `ok` flag that disagrees with the other field, or an object that
 /// does not have exactly the four keys, is rejected with
-/// [`crate::DISCRIMINANT_CODE`] in the error.
+/// [`crate::codes::ENVELOPE_DISCRIMINANT`] in the error.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Envelope<T> {
     /// `ok` is true and `data` is `T`.
@@ -33,7 +33,7 @@ pub enum Envelope<T> {
         /// Contract version read or written for this value.
         version: String,
         /// Operation error.
-        error: OpError,
+        error: Box<ErrorDocument>,
     },
 }
 
@@ -49,10 +49,10 @@ impl<T> Envelope<T> {
 
     /// Builds a failure envelope at [`ENVELOPE_VERSION`].
     #[must_use]
-    pub fn failure(error: OpError) -> Self {
+    pub fn failure(error: ErrorDocument) -> Self {
         Self::Failure {
             version: ENVELOPE_VERSION.to_owned(),
-            error,
+            error: Box::new(error),
         }
     }
 
@@ -81,14 +81,14 @@ impl<T> Envelope<T> {
 
     /// Returns the error when this value is the failure case.
     #[must_use]
-    pub fn error(&self) -> Option<&OpError> {
+    pub fn error(&self) -> Option<&ErrorDocument> {
         match self {
-            Self::Failure { error, .. } => Some(error),
+            Self::Failure { error, .. } => Some(error.as_ref()),
             Self::Success { .. } => None,
         }
     }
 
-    /// Consumes the envelope and returns the success payload or the operation error.
+    /// Consumes the envelope and returns the success payload or its error document.
     ///
     /// `version` is not part of the result. A caller that still needs the
     /// contract version reads [`version`](Self::version) before calling this
@@ -97,7 +97,7 @@ impl<T> Envelope<T> {
     /// # Errors
     ///
     /// Returns `Err` when the envelope is the failure case. The error is the
-    /// [`OpError`] the envelope carried.
+    /// [`ErrorDocument`] the envelope carried.
     ///
     /// # Examples
     ///
@@ -107,7 +107,7 @@ impl<T> Envelope<T> {
     /// let envelope = Envelope::success("ready");
     /// assert_eq!(envelope.into_result(), Ok("ready"));
     /// ```
-    pub fn into_result(self) -> Result<T, OpError> {
+    pub fn into_result(self) -> Result<T, Box<ErrorDocument>> {
         match self {
             Self::Success { data, .. } => Ok(data),
             Self::Failure { error, .. } => Err(error),
@@ -115,11 +115,11 @@ impl<T> Envelope<T> {
     }
 }
 
-impl<T> From<Result<T, OpError>> for Envelope<T> {
-    fn from(result: Result<T, OpError>) -> Self {
+impl<T> From<Result<T, Error>> for Envelope<T> {
+    fn from(result: Result<T, Error>) -> Self {
         match result {
             Ok(data) => Self::success(data),
-            Err(error) => Self::failure(error),
+            Err(error) => Self::failure(ErrorDocument::from(&error)),
         }
     }
 }
@@ -129,7 +129,31 @@ struct EnvelopeRef<'a, T> {
     version: &'a str,
     ok: bool,
     data: Option<&'a T>,
-    error: Option<&'a OpError>,
+    error: Option<&'a ErrorDocument>,
+}
+
+// Serde structs also accept positional sequences. Require maps at both
+// object boundaries while retaining duplicate-field checks on raw JSON.
+struct MapOnly<T>(T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for MapVisitor<T> {
+            type Value = MapOnly<T>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                T::deserialize(MapAccessDeserializer::new(map)).map(MapOnly)
+            }
+        }
+
+        deserializer.deserialize_map(MapVisitor(std::marker::PhantomData))
+    }
 }
 
 #[derive(Deserialize)]
@@ -139,7 +163,7 @@ struct EnvelopeWire {
     ok: bool,
     data: Value,
     #[serde(deserialize_with = "required_nullable")]
-    error: Option<MapOnly<OpErrorWire>>,
+    error: Option<MapOnly<ErrorDocument>>,
 }
 
 impl<T: Serialize> Serialize for Envelope<T> {
@@ -155,7 +179,7 @@ impl<T: Serialize> Serialize for Envelope<T> {
                 version,
                 ok: false,
                 data: None,
-                error: Some(error),
+                error: Some(error.as_ref()),
             },
         };
         wire.serialize(serializer)
@@ -164,9 +188,8 @@ impl<T: Serialize> Serialize for Envelope<T> {
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let wire = MapOnly::<EnvelopeWire>::deserialize(deserializer)
+        let MapOnly(wire) = MapOnly::<EnvelopeWire>::deserialize(deserializer)
             .map_err(|error| de::Error::custom(discriminant(error)))?;
-        let wire = wire.0;
         if wire.ok {
             if wire.error.is_some() {
                 return Err(de::Error::custom(discriminant(
@@ -184,15 +207,28 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
                     "ok is false and data is not null",
                 )));
             }
-            let error = wire
+            let MapOnly(error) = wire
                 .error
                 .ok_or_else(|| de::Error::custom(discriminant("ok is false and error is null")))?;
             Ok(Self::Failure {
                 version: wire.version,
-                error: OpError::from_wire(error.0),
+                error: Box::new(error),
             })
         }
     }
+}
+
+fn discriminant(detail: impl Display) -> String {
+    let error = crate::codes::envelope_discriminant(detail.to_string());
+    format!("{}: {error}", error.code().wire())
+}
+
+fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
 }
 
 #[cfg(feature = "schema")]
@@ -216,7 +252,9 @@ impl<T: schemars::JsonSchema> schemars::JsonSchema for Envelope<T> {
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         let cases = envelope_cases(
             generator.subschema_for::<T>().to_value(),
-            generator.subschema_for::<OpError>().to_value(),
+            generator
+                .subschema_for::<crate::sc_error_schema::ScError>()
+                .to_value(),
         );
         serde_json::Map::from_iter([("oneOf".into(), Value::Array(cases.into()))]).into()
     }
@@ -240,14 +278,8 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
 
 #[cfg(feature = "schema")]
 pub(crate) fn openapi_object(schema: serde_json::Value) -> utoipa::openapi::schema::Object {
-    use utoipa::openapi::schema::{ObjectBuilder, Type};
-
-    serde_json::from_value(schema).unwrap_or_else(|error| {
-        ObjectBuilder::new()
-            .schema_type(Type::Null)
-            .description(Some(format!("Invalid sc-command wire schema: {error}")))
-            .build()
-    })
+    serde_json::from_value(schema)
+        .expect("static wire schemas are checked by all_handwritten_openapi_wire_schemas_convert_without_fallback")
 }
 
 #[cfg(feature = "schema")]
@@ -266,7 +298,7 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
 
         let [mut success, failure] = envelope_cases(
             serde_json::json!({"type": "null"}),
-            serde_json::json!({"$ref": "#/components/schemas/OpError"}),
+            serde_json::json!({"$ref": "#/components/schemas/ScError"}),
         )
         .map(openapi_object);
         // Keep arbitrary payload components as their native utoipa types.
@@ -275,8 +307,7 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
             (T::name().into_owned(), T::schema()),
             (format!("EnvelopeSuccess_{}", T::name()), success.into()),
             ("EnvelopeFailure".into(), failure.into()),
-            ("OpError".into(), OpError::schema()),
-            ("ErrorKind".into(), crate::ErrorKind::schema()),
+            ("ScError".into(), crate::sc_error_schema::ScError::schema()),
         ]);
         T::schemas(schemas);
     }
@@ -287,25 +318,46 @@ mod typed_projection_schema {
     use super::Envelope;
     use utoipa::OpenApi;
 
-    #[derive(utoipa::ToSchema)]
+    #[derive(utoipa::ToSchema, serde::Serialize)]
     struct Body {
         value: String,
     }
 
     #[utoipa::path(post, path = "/typed", responses((status = 200, body = Envelope<Body>)))]
-    fn typed_route() {}
+    fn typed_route(value: &str) -> Envelope<Body> {
+        Envelope::from(Ok(Body {
+            value: value.into(),
+        }))
+    }
 
     #[derive(utoipa::OpenApi)]
     #[openapi(paths(typed_route))]
     struct Api;
 
+    // REQ-CMD-0013, NFR-CMD-0010
+    #[test]
+    fn typed_envelope_schema_validates_both_serialized_results() {
+        let spec = serde_json::to_value(Api::openapi()).unwrap();
+        let reference = spec["paths"]["/typed"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].as_str().unwrap();
+        assert!(reference.contains("Envelope_Body"), "{reference}");
+        let schema = serde_json::json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$ref": reference,
+            "components": spec["components"]
+        });
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        let failure = Err(crate::codes::input_invalid("bad input"));
+        for envelope in [typed_route("typed"), Envelope::from(failure)] {
+            let wire = serde_json::to_value(envelope).unwrap();
+            validator.validate(&wire).unwrap();
+        }
+        assert!(!validator.is_valid(&serde_json::json!({
+            "version":"1", "ok":true, "data":{"value":42}, "error":null
+        })));
+    }
+
     #[test]
     fn actual_typed_path_preserves_generic_envelope_payload_schema() {
-        typed_route();
-        let body = Body {
-            value: "typed".into(),
-        };
-        assert_eq!(body.value, "typed");
         let specification = serde_json::to_value(Api::openapi()).expect("OpenAPI");
         let response = &specification["paths"]["/typed"]["post"]["responses"]["200"];
         assert!(response.to_string().contains("Envelope_Body"));
@@ -338,8 +390,8 @@ mod typed_projection_schema {
 
 #[cfg(all(test, feature = "schema"))]
 mod tests {
-    use crate::constants::{ENVELOPE_KEYS, OP_ERROR_KEYS};
-    use crate::{Envelope, OpError};
+    use crate::Envelope;
+    use crate::constants::ENVELOPE_KEYS;
     use utoipa::{PartialSchema, ToSchema};
 
     #[test]
@@ -350,8 +402,7 @@ mod tests {
             .into_iter()
             .collect::<std::collections::BTreeMap<_, _>>();
         for (name, expected_type) in [
-            ("ErrorKind", "string"),
-            ("OpError", "object"),
+            ("ScError", "object"),
             ("EnvelopeSuccess_String", "object"),
             ("EnvelopeFailure", "object"),
         ] {
@@ -365,9 +416,13 @@ mod tests {
 
     #[test]
     fn schema_required_lists_match_decoder_keys() {
-        let error_json = serde_json::to_value(schemars::schema_for!(OpError)).unwrap();
-        let error_openapi = serde_json::to_value(OpError::schema()).unwrap();
-        let error_keys = serde_json::json!(OP_ERROR_KEYS);
+        let error_json =
+            serde_json::to_value(schemars::schema_for!(crate::sc_error_schema::ScError)).unwrap();
+        let error_openapi =
+            serde_json::to_value(crate::sc_error_schema::ScError::schema()).unwrap();
+        let error_keys = serde_json::json!([
+            "schema", "code", "class", "severity", "message", "details", "hints", "cause"
+        ]);
         assert_eq!(error_json["required"], error_keys);
         assert_eq!(error_openapi["required"], error_keys);
 

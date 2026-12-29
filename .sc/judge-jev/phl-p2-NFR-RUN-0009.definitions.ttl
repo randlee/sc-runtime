@@ -2,8 +2,8 @@
 @prefix d:  <urn:judge-jev:definition:> .
 @prefix a:  <urn:judge-jev:attachment:> .
 
-# NFR-RUN-0009 (phase-l amendment, record-only terms)
-d:nfr-run-0009-scoped a jj:Definition ; jj:term "scoped library crate" ; jj:text "One of the library crates `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron` and `sc-script`, which NFR-RUN-0009 covers." ;
+# NFR-RUN-0009 (phase-m amendment 2026-12-27, record-only terms)
+d:nfr-run-0009-scoped a jj:Definition ; jj:term "published sc-runtime crate" ; jj:text "One of the crates sc-runtime publishes to crates.io: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`." ;
     jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-scoped .
 a:nfr-run-0009-scoped a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
 d:nfr-run-0009-banned a jj:Definition ; jj:term "banned panic construct" ; jj:text "Any of `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!` or `[]` indexing that can panic, outside test code; a comment saying why it cannot fail is no exception." ;
@@ -12,7 +12,7 @@ a:nfr-run-0009-banned a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NF
 d:nfr-run-0009-opaque a jj:Definition ; jj:term "opaque error type" ; jj:text "An error type that erases the concrete error, such as `anyhow::Error` or `Box<dyn std::error::Error>`." ;
     jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-opaque .
 a:nfr-run-0009-opaque a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
-d:nfr-run-0009-table a jj:Definition ; jj:term "error-enum table" ; jj:text "The table in NFR-RUN-0009 that names one error enum per scoped library crate, such as `ConfigError` for `sc-config` and `ScriptError` for `sc-script`." ;
+d:nfr-run-0009-table a jj:Definition ; jj:term "generated error enum" ; jj:text "The one enum a crate declares with its single `sc_error::error_codes!` macro invocation (crate `sc-error`); each variant is one error code, and the enum converts into `sc_error::Error` through `?`." ;
     jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-table .
 a:nfr-run-0009-table a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
 d:nfr-run-0009-svc a jj:Definition ; jj:term "service function" ; jj:text "A consumer function that implements one operation and that the daemon calls for a REST, MCP or CLI request." ;

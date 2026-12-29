@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use serde::de::DeserializeOwned;
 
 use crate::app_name::AppName;
-use crate::error::ConfigError;
 use crate::layers::Layers;
 use crate::sources::{EnvSource, FileSource};
 
@@ -61,10 +60,10 @@ impl Loader {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError`] when the default file is missing, a file cannot
+    /// Returns [`sc_error::Error`] when the default file is missing, a file cannot
     /// be read or parsed, an override cannot be applied, a prefix-matching
     /// variable is not Unicode, or the merged document does not match `T`.
-    pub(crate) fn load<T: DeserializeOwned>(&self) -> Result<T, ConfigError> {
+    pub(crate) fn load<T: DeserializeOwned>(&self) -> Result<T, sc_error::Error> {
         self.layers().load()
     }
 }
@@ -77,9 +76,9 @@ impl Loader {
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError`] when a required file is missing, a file cannot
+/// Returns [`sc_error::Error`] when a required file is missing, a file cannot
 /// be read or parsed, an override is invalid, or the merged value does not
-/// match `T`. Also returns [`ConfigError::Read`] when the current directory
+/// match `T`. Also returns [`crate::ConfigError::Read`] when the current directory
 /// cannot be read.
 ///
 /// # Examples
@@ -90,13 +89,11 @@ impl Loader {
 /// let app = AppName::new("my-app")?;
 /// let value: serde_json::Value = load(app)?;
 /// # let _ = value;
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
-pub fn load<T: DeserializeOwned>(app: AppName) -> Result<T, ConfigError> {
-    let current = std::env::current_dir().map_err(|source| ConfigError::Read {
-        path: PathBuf::from("."),
-        source,
-    })?;
+pub fn load<T: DeserializeOwned>(app: AppName) -> Result<T, sc_error::Error> {
+    let current =
+        std::env::current_dir().map_err(|source| crate::codes::read(".").with_source(source))?;
     let environment = std::env::vars_os().collect();
     Loader::new(app, current.join("config"), environment).load()
 }

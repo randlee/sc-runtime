@@ -1,0 +1,32 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-p3:> .
+@prefix a:  <urn:judge-jev:attachment:phm-p3:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+# phase-m records pass 3 (D13, D28, D32, D33): REQ-SCR-0007, REQ-SCR-0019,
+# REQ-MINV-0007, REQ-SEH-0006, REQ-SEC-0004, REQ-SEP-0004, REQ-SET-0004.
+
+d:script-error a jj:Definition ; jj:term "`ScriptError`" ;
+    jj:text "The error enum that sc-script declares with `sc_error::error_codes!`; each variant is one `SCRIPT.*` code with its class." ;
+    jj:source "docs/sc-script/requirements.md" ; jj:attachedTo a:se-scr7, a:se-scr19 .
+a:se-scr7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+a:se-scr19 a jj:Attachment ; jj:record r:REQ-SCR-0019 .
+
+d:script-error-of a jj:Definition ; jj:term "`ScriptError::of`" ;
+    jj:text "The generated function that returns the `ScriptError` variant whose code an `sc_error::Error` carries, or none when the code is not a `ScriptError` code." ;
+    jj:source "docs/sc-script/requirements.md" ; jj:attachedTo a:seo-scr7, a:seo-scr19 .
+a:seo-scr7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+a:seo-scr19 a jj:Attachment ; jj:record r:REQ-SCR-0019 .
+
+d:invoke-error-of a jj:Definition ; jj:term "`InvokeError::of`" ;
+    jj:text "The generated function that returns the sc-invoke `InvokeError` variant whose code an `sc_error::Error` carries, or none when the code is not an `InvokeError` code." ;
+    jj:source "docs/sc-invoke/requirements.md" ; jj:attachedTo a:ieo-minv7 .
+a:ieo-minv7 a jj:Attachment ; jj:record r:REQ-MINV-0007 .
+
+d:sc-error-ext-workflow a jj:Definition ; jj:term "`.github/workflows/sc-error-ext.yml`" ;
+    jj:text "The GitHub Actions workflow file that runs on each pull request and runs the tests of each sc-error extension module, one job per module." ;
+    jj:source "docs/plans/phase-m/decisions.md" ; jj:attachedTo a:wf-seh6, a:wf-sec4, a:wf-sep4, a:wf-set4 .
+a:wf-seh6 a jj:Attachment ; jj:record r:REQ-SEH-0006 .
+a:wf-sec4 a jj:Attachment ; jj:record r:REQ-SEC-0004 .
+a:wf-sep4 a jj:Attachment ; jj:record r:REQ-SEP-0004 .
+a:wf-set4 a jj:Attachment ; jj:record r:REQ-SET-0004 .

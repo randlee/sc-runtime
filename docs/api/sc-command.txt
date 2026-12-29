@@ -1,4 +1,38 @@
 pub mod sc_command
+pub use sc_command::ErrorDocument
+pub mod sc_command::codes
+pub enum sc_command::codes::CommandError<'a>
+pub sc_command::codes::CommandError::EnvelopeDiscriminant
+pub sc_command::codes::CommandError::EnvelopeDiscriminant::detail: &'a str
+pub sc_command::codes::CommandError::EnvelopeSerialization
+pub sc_command::codes::CommandError::InputInvalid
+pub sc_command::codes::CommandError::InputInvalid::detail: &'a str
+pub sc_command::codes::CommandError::OpsDuplicateName
+pub sc_command::codes::CommandError::OpsDuplicateName::name: &'a str
+impl<'a> sc_command::codes::CommandError<'a>
+pub const fn sc_command::codes::CommandError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_command::codes::CommandError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_command::codes::CommandError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_command::codes::CommandError<'a>) -> Self
+impl<'a> core::error::Error for sc_command::codes::CommandError<'a>
+impl<'a> core::fmt::Display for sc_command::codes::CommandError<'a>
+pub fn sc_command::codes::CommandError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const sc_command::codes::ALL: &[sc_error::row::Code]
+pub const sc_command::codes::CATALOG: sc_error::macros::Catalog
+pub const sc_command::codes::CLASSES: &[sc_error::row::Class]
+pub const sc_command::codes::CONFLICT: sc_error::row::Class
+pub const sc_command::codes::ENVELOPE_DISCRIMINANT: sc_error::row::Code
+pub const sc_command::codes::ENVELOPE_SERIALIZATION: sc_error::row::Code
+pub const sc_command::codes::INPUT_INVALID: sc_error::row::Code
+pub const sc_command::codes::INTERNAL: sc_error::row::Class
+pub const sc_command::codes::INVALID_INPUT: sc_error::row::Class
+pub const sc_command::codes::NOT_FOUND: sc_error::row::Class
+pub const sc_command::codes::OPS_DUPLICATE_NAME: sc_error::row::Code
+pub const sc_command::codes::UNAVAILABLE: sc_error::row::Class
+pub fn sc_command::codes::envelope_discriminant(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_command::codes::envelope_serialization() -> sc_error::error::Error
+pub fn sc_command::codes::input_invalid(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_command::codes::ops_duplicate_name(impl core::fmt::Display) -> sc_error::error::Error
 pub mod sc_command::mcp_app
 pub struct sc_command::mcp_app::ViewUri(_)
 impl sc_command::mcp_app::ViewUri
@@ -51,18 +85,34 @@ pub sc_command::AccessMode::ReadOnly
 pub sc_command::AccessMode::ReadWrite
 impl sc_command::AccessMode
 pub const fn sc_command::AccessMode::as_str(self) -> &'static str
+pub enum sc_command::CommandError<'a>
+pub sc_command::CommandError::EnvelopeDiscriminant
+pub sc_command::CommandError::EnvelopeDiscriminant::detail: &'a str
+pub sc_command::CommandError::EnvelopeSerialization
+pub sc_command::CommandError::InputInvalid
+pub sc_command::CommandError::InputInvalid::detail: &'a str
+pub sc_command::CommandError::OpsDuplicateName
+pub sc_command::CommandError::OpsDuplicateName::name: &'a str
+impl<'a> sc_command::codes::CommandError<'a>
+pub const fn sc_command::codes::CommandError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_command::codes::CommandError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_command::codes::CommandError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_command::codes::CommandError<'a>) -> Self
+impl<'a> core::error::Error for sc_command::codes::CommandError<'a>
+impl<'a> core::fmt::Display for sc_command::codes::CommandError<'a>
+pub fn sc_command::codes::CommandError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum sc_command::Envelope<T>
 pub sc_command::Envelope::Failure
-pub sc_command::Envelope::Failure::error: sc_command::OpError
+pub sc_command::Envelope::Failure::error: alloc::boxed::Box<sc_error_http::document::ErrorDocument>
 pub sc_command::Envelope::Failure::version: alloc::string::String
 pub sc_command::Envelope::Success
 pub sc_command::Envelope::Success::data: T
 pub sc_command::Envelope::Success::version: alloc::string::String
 impl<T> sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::data(&self) -> core::option::Option<&T>
-pub fn sc_command::Envelope<T>::error(&self) -> core::option::Option<&sc_command::OpError>
-pub fn sc_command::Envelope<T>::failure(sc_command::OpError) -> Self
-pub fn sc_command::Envelope<T>::into_result(self) -> core::result::Result<T, sc_command::OpError>
+pub fn sc_command::Envelope<T>::error(&self) -> core::option::Option<&sc_error_http::document::ErrorDocument>
+pub fn sc_command::Envelope<T>::failure(sc_error_http::document::ErrorDocument) -> Self
+pub fn sc_command::Envelope<T>::into_result(self) -> core::result::Result<T, alloc::boxed::Box<sc_error_http::document::ErrorDocument>>
 pub fn sc_command::Envelope<T>::is_ok(&self) -> bool
 pub fn sc_command::Envelope<T>::success(T) -> Self
 pub fn sc_command::Envelope<T>::version(&self) -> &str
@@ -71,6 +121,8 @@ pub fn sc_command::Envelope<T>::deserialize<D: serde_core::de::Deserializer<'de>
 impl<T: schemars::JsonSchema> schemars::JsonSchema for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::json_schema(&mut schemars::generate::SchemaGenerator) -> schemars::schema::Schema
 pub fn sc_command::Envelope<T>::schema_name() -> alloc::borrow::Cow<'static, str>
+impl<T: serde_core::ser::Serialize> axum_core::response::into_response::IntoResponse for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::into_response(self) -> axum_core::response::Response
 impl<T: serde_core::ser::Serialize> serde_core::ser::Serialize for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<T: utoipa::ToSchema> utoipa::ToSchema for sc_command::Envelope<T>
@@ -78,64 +130,20 @@ pub fn sc_command::Envelope<T>::name() -> alloc::borrow::Cow<'static, str>
 pub fn sc_command::Envelope<T>::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
 impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
-impl<T> axum_core::response::into_response::IntoResponse for sc_command::Envelope<T> where T: serde_core::ser::Serialize
-pub fn sc_command::Envelope<T>::into_response(self) -> axum_core::response::Response
-impl<T> core::convert::From<core::result::Result<T, sc_command::OpError>> for sc_command::Envelope<T>
-pub fn sc_command::Envelope<T>::from(core::result::Result<T, sc_command::OpError>) -> Self
-#[non_exhaustive] pub enum sc_command::ErrorKind
-pub sc_command::ErrorKind::Conflict
-pub sc_command::ErrorKind::Internal
-pub sc_command::ErrorKind::InvalidInput
-pub sc_command::ErrorKind::NotFound
-pub sc_command::ErrorKind::Unavailable
-impl sc_command::ErrorKind
-pub const fn sc_command::ErrorKind::http_status_code(self) -> u16
-impl core::fmt::Display for sc_command::ErrorKind
-pub fn sc_command::ErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl schemars::JsonSchema for sc_command::ErrorKind
-pub fn sc_command::ErrorKind::json_schema(&mut schemars::generate::SchemaGenerator) -> schemars::schema::Schema
-pub fn sc_command::ErrorKind::schema_name() -> alloc::borrow::Cow<'static, str>
-impl utoipa::PartialSchema for sc_command::ErrorKind
-pub fn sc_command::ErrorKind::schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
-impl utoipa::ToSchema for sc_command::ErrorKind
+impl<T> core::convert::From<core::result::Result<T, sc_error::error::Error>> for sc_command::Envelope<T>
+pub fn sc_command::Envelope<T>::from(core::result::Result<T, sc_error::error::Error>) -> Self
 pub struct sc_command::Built<S>
 pub sc_command::Built::http: utoipa_axum::router::OpenApiRouter
 pub sc_command::Built::tools: rmcp::handler::server::router::tool::ToolRouter<S>
-pub struct sc_command::OpError
-pub sc_command::OpError::code: sc_observability_types::primitives::ErrorCode
-pub sc_command::OpError::details: core::option::Option<alloc::boxed::Box<serde_json::value::Value>>
-pub sc_command::OpError::kind: sc_command::ErrorKind
-pub sc_command::OpError::message: alloc::string::String
-pub sc_command::OpError::remediation: core::option::Option<sc_observability_types::diagnostic::Remediation>
-impl sc_command::OpError
-pub fn sc_command::OpError::from_code(sc_command::ErrorKind, &'static str, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn sc_command::OpError::from_transport_strings(&str, &str, &str, core::option::Option<&str>) -> Self
-pub fn sc_command::OpError::new(sc_command::ErrorKind, sc_observability_types::primitives::ErrorCode, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn sc_command::OpError::suggested_action(&self) -> core::option::Option<&str>
-pub fn sc_command::OpError::with_details(self, serde_json::value::Value) -> Self
-pub fn sc_command::OpError::with_suggestion(self, impl core::convert::Into<alloc::string::String>) -> Self
-impl core::error::Error for sc_command::OpError
-impl core::fmt::Display for sc_command::OpError
-pub fn sc_command::OpError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl schemars::JsonSchema for sc_command::OpError
-pub fn sc_command::OpError::json_schema(&mut schemars::generate::SchemaGenerator) -> schemars::schema::Schema
-pub fn sc_command::OpError::schema_name() -> alloc::borrow::Cow<'static, str>
-impl serde_core::ser::Serialize for sc_command::OpError
-pub fn sc_command::OpError::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-impl utoipa::PartialSchema for sc_command::OpError
-pub fn sc_command::OpError::schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
-impl utoipa::ToSchema for sc_command::OpError
-impl<'de> serde_core::de::Deserialize<'de> for sc_command::OpError
-pub fn sc_command::OpError::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct sc_command::OpName(_)
 impl sc_command::OpName
 pub const fn sc_command::OpName::as_str(self) -> &'static str
 pub const fn sc_command::OpName::new(&'static str) -> core::option::Option<Self>
 pub struct sc_command::Ops<S>
 impl<S: core::marker::Send + core::marker::Sync + 'static> sc_command::Ops<S>
-pub fn sc_command::Ops<S>::add<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_command::OpError>> + core::marker::Send + 'static
-pub fn sc_command::Ops<S>::add_with_access<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, sc_command::AccessMode, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_command::OpError>> + core::marker::Send + 'static
-pub fn sc_command::Ops<S>::build(self) -> core::result::Result<sc_command::Built<S>, sc_command::OpError>
+pub fn sc_command::Ops<S>::add<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_error::error::Error>> + core::marker::Send + 'static
+pub fn sc_command::Ops<S>::add_with_access<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, sc_command::AccessMode, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_error::error::Error>> + core::marker::Send + 'static
+pub fn sc_command::Ops<S>::build(self) -> core::result::Result<sc_command::Built<S>, sc_error::error::Error>
 pub fn sc_command::Ops<S>::new() -> Self
 impl<S: core::marker::Send + core::marker::Sync + 'static> core::default::Default for sc_command::Ops<S>
 pub fn sc_command::Ops<S>::default() -> Self
@@ -146,15 +154,11 @@ impl sc_command::Surfaces
 pub const sc_command::Surfaces::ALL: Self
 pub const fn sc_command::Surfaces::without_http(self) -> Self
 pub const fn sc_command::Surfaces::without_mcp(self) -> Self
-pub const sc_command::CODE_INPUT_INVALID: &str
-pub const sc_command::DISCRIMINANT_CODE: &str
-pub const sc_command::DUPLICATE_NAME_CODE: &str
 pub const sc_command::ENVELOPE_VERSION: &str
-pub const sc_command::SERIALIZATION_CODE: &str
 pub trait sc_command::IntoMcp: sc_command::server::seal::Seal + core::marker::Sized
 pub fn sc_command::IntoMcp::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
-impl<T> sc_command::IntoMcp for core::result::Result<T, sc_command::OpError> where T: serde_core::ser::Serialize
-pub fn core::result::Result<T, sc_command::OpError>::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
+impl<T: serde_core::ser::Serialize> sc_command::IntoMcp for core::result::Result<T, sc_error::error::Error>
+pub fn core::result::Result<T, sc_error::error::Error>::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
 pub fn sc_command::op_path(&str) -> core::option::Option<alloc::string::String>
 pub fn sc_command::tool_name(&sc_command::OpName) -> alloc::string::String
 pub type sc_command::McpError = rmcp::model::ErrorData

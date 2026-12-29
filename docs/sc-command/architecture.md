@@ -1,9 +1,9 @@
 # `sc-command` Architecture
 
-**ID Range:** ADR-CMD-0001 through ADR-CMD-0003  
+**ID Range:** ADR-CMD-0001 through ADR-CMD-0004
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-10-23  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -26,10 +26,9 @@ handler.
 | Item | Feature | Purpose |
 |---|---|---|
 | `Envelope<T>` | default | `{version, ok, data, error}`; version string `"1"` on constructors |
-| `OpError`, `ErrorKind` | default | typed error; `Display` and `std::error::Error` on `OpError`; wire `suggested_action` is a string or `null` |
-| `OpError::from_transport_strings` | default | plain strings plus the caller's suggestion; no `sc-transport` dependency |
-| `Envelope::into_result` | default | `Result<T, OpError>` from an envelope |
-| `From<Result<T, OpError>> for Envelope<T>` | default | `.into()` in handlers |
+| `ErrorDocument` (from `sc-error-http`) | default | the failure value: the sc-error/1 document, parsed or built from `sc_error::Error` (ADR-CMD-0004) |
+| `Envelope::into_result` | default | `Result<T, Box<ErrorDocument>>` from an envelope (D72) |
+| `From<Result<T, sc_error::Error>> for Envelope<T>` | default | `.into()` in handlers |
 | `impl IntoResponse for Envelope<T>` | `server` | REST edge |
 | `IntoMcp::into_mcp` | `server` | MCP edge; sealed; static dispatch only |
 
@@ -45,8 +44,11 @@ capability-gated future cleanup. Event/error value identity remains upstream.
 
 2026-12-20 amendment: RBQA-F003 names its actual mechanism (`deny_unknown_fields` wire structs read through `MapOnly<T>`); obligations unchanged.
 
-**Status:** Active  
-**Version:** 1.1.0  
+Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): superseded by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document). A failed operation carries the sc-error/1 document in place of the `OpError` wire form; the text below is kept as history.
+
+**Status:** Superseded
+**Superseded By:** ADR-CMD-0004
+**Version:** 1.2.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, sections "The crates" and "API surface"; applies [ADR-RUN-0004](../architecture.md)  
 
@@ -276,9 +278,13 @@ CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
 handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
+Amended 2026-12-27 (phase-m, architect decision D11): the former "v0.1 does not add an `sc-command` error enum" is replaced; `sc-command` declares its own codes with `sc_error::error_codes!`.
+
+Amended 2026-12-27 by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document) (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the edge conversions take `Result<T, sc_error::Error>` in place of `Result<T, OpError>`.
+
 **Status:** Active  
-**Version:** 1.6.0
-**Last Updated:** 2026-12-24
+**Version:** 1.8.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.21): the `Ops` exception may hold the name-uniqueness set beside the builders; 2026-12-23 in phase-l (architect ruling R6: operation access mode); 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45 and task run-phase-l.66: `Ops::add_with_access` and `AccessMode`, also excepted by [ADR-RUN-0001](../architecture.md) point 4)
@@ -287,7 +293,7 @@ Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.
 
 Every REST handler and every MCP tool in a generated daemon must answer with
 the response envelope `Envelope<T>` (JSON keys `version`, `ok`, `data`,
-`error`). Service functions return `Result<T, OpError>`. Something has to
+`error`). Service functions return `Result<T, sc_error::Error>`. Something has to
 turn that result into an axum response and into an rmcp tool result.
 
 A framework could do this by supplying its own handler type, extractor,
@@ -307,9 +313,9 @@ own and standard types, and nothing else:
 
 | Conversion | Feature | Used as |
 |---|---|---|
-| `impl<T> From<Result<T, OpError>> for Envelope<T>` | default | `result.into()` as the last expression of an axum handler that returns `Envelope<T>` |
+| `impl<T> From<Result<T, sc_error::Error>> for Envelope<T>` | default | `result.into()` as the last expression of an axum handler that returns `Envelope<T>` |
 | `impl<T: Serialize> axum::response::IntoResponse for Envelope<T>` | `server` | applied by axum to the handler's return value |
-| extension trait `IntoMcp`, method `into_mcp()`, implemented only for `Result<T, OpError>` where `T: Serialize`, sealed by a private supertrait, taking `self` by value. Dispatch is static. `dyn IntoMcp` is not a supported API. | `server` | `result.into_mcp()` as the last expression of an rmcp `#[tool]` function |
+| extension trait `IntoMcp`, method `into_mcp()`, implemented only for `Result<T, sc_error::Error>` where `T: Serialize`, sealed by a private supertrait, taking `self` by value. Dispatch is static. `dyn IntoMcp` is not a supported API. | `server` | `result.into_mcp()` as the last expression of an rmcp `#[tool]` function |
 
 Handlers are ordinary axum handlers registered with `utoipa-axum`; tools are
 ordinary rmcp `#[tool]` functions.
@@ -319,10 +325,14 @@ contracts, their signatures are dictated by axum and rmcp:
 `IntoResponse::into_response` is infallible, and `IntoMcp::into_mcp` returns
 `Result<CallToolResult, McpError>` with rmcp 3.7's `rmcp::ErrorData` (the
 name tools import as `McpError`). These two signatures are the recorded
-exception to the repository rule that a fallible public function returns a
-typed error enum owned by its crate ([ADR-RUN-0006](../architecture.md),
+exception to the repository rule that a fallible public function returns the
+error type its crate declares ([ADR-RUN-0006](../architecture.md),
 [NFR-RUN-0009](../requirements.md)); that rule applies to errors a crate
-itself originates. v0.1 does not add an `sc-command` error enum. Serialization
+itself originates. Since phase-m `sc-command` declares its own error codes
+with `sc_error::error_codes!` and returns them as `sc_error::Error` values
+(decision D11); it supplies its own five-entry class-to-status table
+([REQ-CMD-0022](requirements.md)) to `sc-error-http`. Calling
+`error_codes!` defines no macro in `sc-command`. Serialization
 failure uses those two recorded signatures.
 
 `sc-command` MUST NOT define: a handler type or trait; an axum extractor
@@ -365,7 +375,7 @@ keeping the three surfaces in step is left to lint tooling.
 
 Enforced by: `arch-qa` architecture review of `crates/sc-command/src`
 against the MUST NOT list in the Decision: no `proc-macro = true` in
-`crates/sc-command/Cargo.toml`; no `macro_rules!`; no `impl` of
+`crates/sc-command/Cargo.toml`; no `macro_rules!` (a call of `sc_error::error_codes!` is not a definition); no `impl` of
 `FromRequest`, `FromRequestParts`, `Layer`, `Service` or `Handler`; no
 struct with a field of an axum or rmcp type. The same review applies the
 repository rule against wrappers and macro systems
@@ -386,7 +396,7 @@ repository rule against wrappers and macro systems
 
 Phase C extends the existing feature separation with optional independent
 schema, using probe-frozen schemars/Utoipa identities for owner-local schema
-traits on canonical Envelope<T>/OpError/ErrorKind. Schema enables neither
+traits on canonical Envelope<T> (the error component is `ScError`, ADR-CMD-0004). Schema enables neither
 server nor scheduler, and defaults select neither feature. The manually owned
 Envelope schema matches its existing custom success/failure serialization;
 no wrapper DTO or generic response schema is introduced. C-1 owns only the
@@ -399,8 +409,11 @@ and independent of `server`; it exposes std-only recorder/rejector doubles.
 The public canonical port/Noop is unconditional. Exact bridge types pin is
 `=1.5.0`; verify isolated default/test-util/cron consumers do not activate server.
 
+Amended 2026-12-27 by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document) (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the CLI parses `ErrorDocument` in place of `OpError`, the default dependencies gain `sc-error` and `sc-error-http`, and the schema covers `Envelope<T>` with the `ScError` component.
+
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.3.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "Repository layout"; applies [ADR-RUN-0003](../architecture.md)  
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.115 and run-phase-j.116; ruling C on run-phase-j.4, 2026-12-19): `server` also enables `schema` and `dep:utoipa-axum`; rmcp moves to the 3.13 series  
@@ -409,7 +422,7 @@ Amended: 2026-12-20 by the owner (Rand, run-phase-j.115 and run-phase-j.116; rul
 
 Two programs use `sc-command`. The daemon needs the envelope types plus the
 conversions into an axum response and an rmcp tool result, which require
-axum and rmcp. The CLI needs only `Envelope<T>` and `OpError`, to parse the
+axum and rmcp. The CLI needs only `Envelope<T>` and `ErrorDocument`, to parse the
 daemon's answer and print it for `--json`; a CLI binary must link none of
 axum, rmcp or sqlx, because that would multiply its build time and binary
 size. The problem is how one published crate serves both programs without
@@ -426,12 +439,12 @@ feature.
 
 `impl IntoResponse for Envelope<T>` and the `IntoMcp` trait with its
 implementation are compiled only under `#[cfg(feature = "server")]`.
-Everything else (`Envelope<T>`, `OpError`, `ErrorKind`,
-`From<Result<T, OpError>>`) compiles with default features.
+Everything else (`Envelope<T>`, its `ErrorDocument` failure value and
+`From<Result<T, sc_error::Error>>`) compiles with default features.
 
 With default features the crate's direct dependencies are `serde`,
-`serde_json`, and `sc-observability-types` at temporary exact requirement
-`=1.5.0` under ADR-RUN-0017. `server`
+`serde_json`, `sc-error`, `sc-error-http`, and `sc-observability-types` at
+temporary exact requirement `=1.5.0` under ADR-RUN-0017. `server`
 adds `axum` 0.8.9, `rmcp` `~3.13` (the 3.13 series, which the MCP Apps
 helpers need), the `schema` feature and `dep:utoipa-axum`, and nothing else.
 `axum` is declared with `default-features = false`. The conversion uses
@@ -442,16 +455,20 @@ unification with this crate. `rmcp` is already `default-features = false`.
 This closes EXT-009.
 
 Within this repository `sc-runtime` depends on `sc-command` with `server`
-enabled. In a generated project the `cli` crate and the `service` crate use
-`sc-command` with default features (`service` returns `OpError`; `cli`
-parses `Envelope<T>`), and the `daemon` crate needs the `server` conversions
+enabled. In a generated project the `cli` crate uses
+`sc-command` with default features (`cli` parses `Envelope<T>`), as does the
+`service` crate when `script_endpoints` is true, and the `daemon` crate needs the `server` conversions
 (its handlers return `Envelope<T>` and its tools call `into_mcp()`). The
 generated workspace's crate graph is owned by
 [REQ-RUN-0301](../requirements.md) and
 [ADR-RUN-0303](../architecture.md); this ADR does not decide it.
 
-The generated `service` crate takes `sc-command` (default features) as a
-direct dependency, because it may not depend on `sc-runtime`.
+When `script_endpoints` is true, the generated `service` crate takes
+`sc-command` (default features) as a direct dependency, because its script
+code names `sc_command::observability::SharedCanonicalLog` and it may not
+depend on `sc-runtime`. Without script endpoints `service` has no
+`sc-command` edge (amended 2026-12-27, phase-m decision D38; owner
+[REQ-RUN-0354](../staging/REQ-RUN-0354/requirements.md)).
 
 OPEN: Whether the generated `daemon` crate takes `sc-command` as a direct
 dependency with `features = ["server"]`, or reaches it through a re-export
@@ -520,3 +537,59 @@ only with `server`".
 - [NFR-RUN-0001](../requirements.md)
 - [REQ-RUN-0301](../requirements.md)
 - [ADR-RUN-0303](../architecture.md)
+
+---
+
+## ADR-CMD-0004: Failed operations carry the sc-error/1 document
+
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-12-27
+**Supersedes:** ADR-CMD-0001
+
+### Context
+
+The owner asked to "incorporate sc-error into sc-runtime and set it up so that our consumers use it as well. The goal of sc-error was to simplify error passing between crates" (ANC-001), and chose to "switch the wire form to sc-error/1" with the npm UI moving in the same phase and upgrade notes for the release (ANC-003, Rand 2026-12-26).
+
+The problem: `sc-command` answered every failure with its own `OpError` object (`kind`, `code`, `message`, `details`, `suggested_action`), while every sc-runtime crate now declares its codes with `sc_error::error_codes!` and returns `sc_error::Error` (ADR-RUN-0006, ANC-002). Keeping `OpError` would mean a second error format and conversion code at the edge.
+
+The forces: the CLI must parse the daemon's error and reprint it unchanged ([REQ-CMD-0006](requirements.md)), but sc-error 0.2.0 has no third-party dependencies and therefore no `Deserialize`; HTTP clients rely on today's statuses (400, 404, 409, 503, 500); and the envelope `{version, ok, data, error}` is a published contract.
+
+### Decision
+
+1. On the CLI, HTTP and MCP, the `error` of a failure envelope is the sc-error/1 document that `sc_error::Error::to_json` (sc-error 0.2.0) produces: keys `schema`, `code`, `class`, `severity`, `message`, `details`, `hints`, `cause` ([REQ-CMD-0002](requirements.md)). The envelope keeps its four keys.
+2. Handlers and library code return `sc_error::Error`; `From<Result<T, sc_error::Error>>` builds the envelope ([REQ-CMD-0003](requirements.md)).
+3. `Envelope<T>` holds the failure as `ErrorDocument`, a serde type of `sc-error-http` with exactly the eight keys and `details` as arbitrary JSON; the server builds it from the error and the client deserialises it ([REQ-SEH-0005](../sc-error-http/requirements.md)).
+4. The HTTP status comes from the `sc-error-http` class-to-status table; sc-command supplies `INVALID_INPUT` 400, `NOT_FOUND` 404, `CONFLICT` 409, `UNAVAILABLE` 503 and `INTERNAL` 500 ([REQ-CMD-0022](requirements.md)).
+5. `code` is sc-error's code text; `sc_observability_types::ErrorCode` leaves the error path ([REQ-CMD-0008](requirements.md)). Remediation steps become `hints`, in order ([REQ-CMD-0009](requirements.md)). The OpenAPI component is `ScError` ([REQ-CMD-0013](requirements.md)).
+
+### Rationale
+
+One document for every failure lets a consumer read an error from any crate and any surface with one parser, which is the purpose the owner gave sc-error (ANC-001). A serde mirror type is the only way to parse the document without adding dependencies to sc-error. Supplying the former `ErrorKind` statuses keeps HTTP behaviour unchanged.
+
+### Consequences
+
+**Positive:**
+
+- One error format end to end; no conversion code between crates or at the edge.
+- HTTP statuses are unchanged for the five classes sc-command supplies.
+- The CLI still reprints a daemon error losslessly through `ErrorDocument`.
+
+**Negative:**
+
+- Breaking wire change: consumers of `kind` and `suggested_action` must move to `class` and `hints`; the npm UI package and upgrade notes must ship in the same release (ANC-003).
+- `sc-command` gains the dependencies `sc-error` and `sc-error-http` ([NFR-CMD-0005](requirements.md), [NFR-CMD-0002](requirements.md)).
+- Two Rust types describe one failure: `sc_error::Error` on the server, `ErrorDocument` on the client.
+
+### Alternatives Considered
+
+- Keep `OpError` and translate from `sc_error::Error` at the edge. Rejected: two error formats, and the owner chose one (ANC-003).
+- Deserialise the document into `sc_error::Error`. Rejected: not possible, because sc-error 0.2.0 has no `Deserialize` and no third-party dependencies.
+
+### Related Documents
+
+- [ADR-CMD-0001](#adr-cmd-0001-operror-is-built-on-sc-observability-types) (superseded)
+- [ADR-RUN-0006](../architecture.md)
+- [REQ-CMD-0002](requirements.md)
+- [REQ-SEH-0005](../sc-error-http/requirements.md)
+- [ANC-001, ANC-003, ANC-009](../plans/phase-m/anchors.json)

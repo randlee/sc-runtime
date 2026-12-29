@@ -5,7 +5,7 @@ use crate::{CronError, CronExpr, Timestamp};
 fn wrong_field_counts_return_invalid_cron() {
     for expression in ["*/5 * * * *", "0 0 0 1 1 * 2031 *", "@annually", "@DAILY"] {
         assert!(
-            matches!(CronExpr::parse(expression), Err(CronError::InvalidCron(s)) if s == expression)
+            matches!(CronExpr::parse(expression), Err(error) if CronError::of(&error) == Some(CronError::InvalidCron { expression }))
         );
     }
 }

@@ -1,0 +1,737 @@
+{
+  "components": {
+    "schemas": {
+      "CreateWidget": {
+        "description": "Body of `widget.create`.",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/WidgetName",
+            "description": "Caller-supplied widget name. Blank names are rejected by the service.\n\nNames longer than [`MAX_WIDGET_NAME_LEN`] bytes are rejected at this\ntype before the service runs."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      {%- if db != "none" %}
+      "DeleteRow": {
+        "description": "Body of `delete row <table> <id>`.",
+        "properties": {
+          "id": {
+            "description": "Row id.",
+            "type": "string"
+          },
+          "table": {
+            "description": "Table name. The example store accepts `widgets`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "id"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
+      {%- if db != "none" %}
+      "DeleteWidget": {
+        "description": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/WidgetId",
+            "description": "Identifier returned by `widget.create`."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
+      {%- if db != "none" %}
+      "DeletedRow": {
+        "description": "Row a delete command removed.",
+        "properties": {
+          "id": {
+            "description": "Id the command addressed.",
+            "type": "string"
+          },
+          "table": {
+            "description": "Table the command addressed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "id"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
+      "EnvelopeFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ScError"
+          },
+          "ok": {
+            "enum": [
+              false
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      {%- if db != "none" %}
+      "EnvelopeSuccess_DeletedRow": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "description": "Row a delete command removed.",
+            "properties": {
+              "id": {
+                "description": "Id the command addressed.",
+                "type": "string"
+              },
+              "table": {
+                "description": "Table the command addressed.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "table",
+              "id"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
+      "EnvelopeSuccess_Option": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "One stored widget.",
+                "properties": {
+                  "id": {
+                    "$ref": "#/components/schemas/WidgetId",
+                    "description": "Stable identifier assigned by the store."
+                  },
+                  "name": {
+                    "$ref": "#/components/schemas/WidgetName",
+                    "description": "Name stored for this widget."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      "EnvelopeSuccess_ReadyBody": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "properties": {
+              "status": {
+                "description": "Whether the configured stores can answer queries.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      "EnvelopeSuccess_ScriptExampleResp": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "description": "Result of a script example.",
+            "properties": {
+              "count": {
+                "description": "Count returned by the script.",
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "greeting": {
+                "description": "Greeting returned by the script.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "greeting",
+              "count"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      "EnvelopeSuccess_Widget": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "description": "One stored widget.",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WidgetId",
+                "description": "Stable identifier assigned by the store."
+              },
+              "name": {
+                "$ref": "#/components/schemas/WidgetName",
+                "description": "Name stored for this widget."
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      {%- if db != "none" %}
+      "Envelope_DeletedRow": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess_DeletedRow"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      {%- endif %}
+      "Envelope_Option": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess_Option"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      "Envelope_ReadyBody_ReadyBody": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess_ReadyBody"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      "Envelope_ScriptExampleResp": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess_ScriptExampleResp"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      "Envelope_Widget": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess_Widget"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      "GetWidget": {
+        "description": "Body of `widget.get`.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/WidgetId",
+            "description": "Identifier returned by `widget.create`."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "Option": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "description": "One stored widget.",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WidgetId",
+                "description": "Stable identifier assigned by the store."
+              },
+              "name": {
+                "$ref": "#/components/schemas/WidgetName",
+                "description": "Name stored for this widget."
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReadyBody": {
+        "properties": {
+          "status": {
+            "description": "Whether the configured stores can answer queries.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "ScError": {
+        "properties": {
+          "cause": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ScError"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "os_error": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "class": {
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Structured values including null, booleans, JSON numbers, strings, arrays and objects with arbitrary keys.",
+            "type": "object"
+          },
+          "hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "schema": {
+            "enum": [
+              "sc-error/1"
+            ],
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "code",
+          "class",
+          "severity",
+          "message",
+          "details",
+          "hints",
+          "cause"
+        ],
+        "title": "sc-error/1 error document",
+        "type": "object"
+      },
+      "ScriptExampleReq": {
+        "description": "Input to a script example.",
+        "properties": {
+          "name": {
+            "description": "Name used in the greeting.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ScriptExampleResp": {
+        "description": "Result of a script example.",
+        "properties": {
+          "count": {
+            "description": "Count returned by the script.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "greeting": {
+            "description": "Greeting returned by the script.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "greeting",
+          "count"
+        ],
+        "type": "object"
+      },
+      "Widget": {
+        "description": "One stored widget.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/WidgetId",
+            "description": "Stable identifier assigned by the store."
+          },
+          "name": {
+            "$ref": "#/components/schemas/WidgetName",
+            "description": "Name stored for this widget."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "WidgetId": {
+        "description": "At most 64 bytes",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+        "type": "string"
+      },
+      "WidgetName": {
+        "description": "At most 256 bytes",
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "title": "{{project-name}}",
+    "version": "0.1.1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    {%- if db != "none" %}
+    "/ops/delete.row": {
+      "post": {
+        "description": "Body of `delete row <table> <id>`.",
+        "operationId": "delete.row",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteRow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DeletedRow"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Body of `delete row <table> <id>`."
+      }
+    },
+    {%- endif %}
+    "/ops/script.monty_example": {
+      "post": {
+        "description": "Input to a script example.",
+        "operationId": "script.monty_example",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptExampleReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ScriptExampleResp"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Input to a script example.",
+        "x-access-mode": "read-only"
+      }
+    },
+    "/ops/widget.create": {
+      "post": {
+        "description": "Body of `widget.create`.",
+        "operationId": "widget.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWidget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Widget"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Body of `widget.create`."
+      }
+    },
+    {%- if db != "none" %}
+    "/ops/widget.delete": {
+      "post": {
+        "description": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.",
+        "operationId": "widget.delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteWidget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DeletedRow"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`."
+      }
+    },
+    {%- endif %}
+    "/ops/widget.get": {
+      "post": {
+        "description": "Body of `widget.get`.",
+        "operationId": "widget.get",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetWidget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Option"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Body of `widget.get`."
+      }
+    },
+    "/ready": {
+      "get": {
+        "description": "Probes the configured stores. This diagnostic has no MCP tool or CLI command.",
+        "operationId": "ready_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ReadyBody_ReadyBody"
+                }
+              }
+            },
+            "description": "Stores are reachable"
+          }
+        },
+        "summary": "Probes store readiness. This is a diagnostic route, without an MCP tool or CLI command.",
+        "tags": []
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-tpl:> .
+@prefix a:  <urn:judge-jev:attachment:phm-tpl:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+d:sc-error a jj:Definition ; jj:term "`sc-error`" ; jj:text "The Rust crate `sc-error` on crates.io, version 0.2.0 or later, that provides `sc_error::Error` and the `error_codes!` macro." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:sc-error-0713 .
+a:sc-error-0713 a jj:Attachment ; jj:record r:REQ-RUN-0713 .
+
+d:answer a jj:Definition ; jj:term "answer" ; jj:text "A value given to one of the template's generation questions when a project is generated." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:answer-0713 .
+a:answer-0713 a jj:Attachment ; jj:record r:REQ-RUN-0713 .
+
+d:catalog a jj:Definition ; jj:term "sc-error Catalog" ; jj:text "The `sc_error::Catalog` value that a crate's `error_codes!` invocation emits as `codes::CATALOG`, with one entry for each error code the crate declares." ;
+    jj:source "docs/requirements.md#REQ-RUN-0714" ; jj:attachedTo a:catalog-0714 .
+a:catalog-0714 a jj:Attachment ; jj:record r:REQ-RUN-0714 .
+
+d:release-0715 a jj:Definition ; jj:term "sc-error/1 release" ; jj:text "The sc-runtime release in which the CLI, HTTP and MCP first return the sc-error/1 document for an operation's error in place of `OpError`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:release-0715 .
+a:release-0715 a jj:Attachment ; jj:record r:REQ-RUN-0715 .
+
+d:upgrade-notes a jj:Definition ; jj:term "upgrade notes" ; jj:text "The document published with a release that tells consumers what the release breaks and what they change to upgrade to it." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:upgrade-notes-0715 .
+a:upgrade-notes-0715 a jj:Attachment ; jj:record r:REQ-RUN-0715 .
+
+d:consumer a jj:Definition ; jj:term "consumer" ; jj:text "A project outside sc-runtime that depends on a published sc-runtime crate or calls the CLI, HTTP or MCP interface of an sc-runtime application." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:consumer-0715 .
+a:consumer-0715 a jj:Attachment ; jj:record r:REQ-RUN-0715 .
+
+a:ec-0713 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-cmd:n8> ; jj:record r:REQ-RUN-0713 .
+a:tpl-0713 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record r:REQ-RUN-0713 .
+a:pub-0713 a jj:Attachment ; jj:definition <urn:judge-jev:definition:nfr-run-0009-scoped> ; jj:record r:REQ-RUN-0713 .
+a:pub-0714 a jj:Attachment ; jj:definition <urn:judge-jev:definition:nfr-run-0009-scoped> ; jj:record r:REQ-RUN-0714 .
+a:od-0715 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0002:sc-error-1-document> ; jj:record r:REQ-RUN-0715 .
+
+d:ebgc a jj:Definition ; jj:term "error-bearing generated crate" ; jj:text "A crate of the generated project that defines an enum or struct whose name ends in `Error`, or that has a public function returning `Result`." ;
+    jj:source "docs/requirements.md#REQ-RUN-0713" ; jj:attachedTo a:ebgc-0713, a:ebgc-0354 .
+a:ebgc-0713 a jj:Attachment ; jj:record r:REQ-RUN-0713 .
+a:ebgc-0354 a jj:Attachment ; jj:record r:REQ-RUN-0354 .
+a:gp-0713 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record r:REQ-RUN-0713 .

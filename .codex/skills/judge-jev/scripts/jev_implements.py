@@ -13,7 +13,7 @@ answers. A record with no pointer row is reported as not judged and makes no req
 every record passed preflight. Each item (statement or edge) gets its own request per run with one yes/no choice question, and the
 three-run gate is ``jev_gate.gate`` (the rule ``quality`` uses), applied per item.
 
-Expected failures travel as ``Err(ClientError)``. Standard library only; sitr is reached through
+Expected failures travel as ``Err(ClientError)``. sitr is reached through
 ``decidr_client.extract`` (or an injected extractor).
 """
 
@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from result import Err, Ok, Result
-from decidr_client import ChoiceAnswer, ClientError, typed_answer
+from decidr_client import ChoiceAnswer, ClientError
 import decidr_client
 import jev_gate
 
@@ -533,7 +533,6 @@ def request_id(item: Item, run: int) -> str:
 # --------------------------------------------------------------------------- #
 # Answers and the gate (REQ-JEV-0228, REQ-JEV-0230)
 # --------------------------------------------------------------------------- #
-_CHOICE_KEYS = frozenset({"type", "choice", "confidence", "probabilities"})
 
 
 def typed_choice(answers: Mapping[str, Any], question: str, rid: str) -> Result[tuple[str, float], ClientError]:
@@ -541,15 +540,7 @@ def typed_choice(answers: Mapping[str, Any], question: str, rid: str) -> Result[
     if not isinstance(answers, Mapping) or set(answers) != {question}:
         return fail("DECIDR.RESPONSE_INVALID", f"{rid}: expected exactly one answer, to {question}",
                     "Rerun; a malformed answer is not a verdict.", request_id=rid)
-    raw = answers[question]
-    if not isinstance(raw, Mapping) or not set(raw) <= _CHOICE_KEYS:
-        extra = sorted(str(k) for k in set(raw) - _CHOICE_KEYS) if isinstance(raw, Mapping) else []
-        return fail("DECIDR.RESPONSE_INVALID",
-                    f"{rid}: {question} carries keys outside {sorted(_CHOICE_KEYS)}: {extra}" if extra
-                    else f"{rid}: {question} is not a choice answer",
-                    "Rerun; a malformed answer is not a verdict (free-text explanations are not accepted).",
-                    request_id=rid)
-    answer = typed_answer(raw)
+    answer = answers[question]
     if not isinstance(answer, ChoiceAnswer):
         return fail("DECIDR.RESPONSE_INVALID", f"{rid}: {question} is not a choice answer",
                     "Rerun; a malformed answer is not a verdict.", request_id=rid)

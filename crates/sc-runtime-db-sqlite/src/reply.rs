@@ -1,5 +1,5 @@
 use crate::transaction::Completion;
-use sc_storage::StorageError;
+use sc_error::Error as StorageError;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},

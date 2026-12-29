@@ -253,6 +253,10 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                 "--",
                 "--if-missing",
             )
+            self.assertEqual(
+                {path.name for path in (root / "api").glob("*.json")},
+                {"openapi.json", "mcp-tools.json"},
+            )
             snapshots = {
                 path: path.read_bytes() for path in (root / "api").glob("*.json")
             }
@@ -275,6 +279,7 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                 "RUSTUP_HOME",
                 "CARGO_HOME",
                 "CARGO_TARGET_DIR",
+                "SC_RUNTIME_GENERATED_TARGET_DIR",
                 "RUSTC_WRAPPER",
                 "PYO3_PYTHON",
                 "SYSTEMROOT",

@@ -5,21 +5,18 @@
 //! to the schema tests because one-store layouts do not generate an adaptor
 //! crate.
 
-use schema::{EngineMembership, Membership, StoreCode, StoreError};
+use schema::{EngineMembership, Membership, membership};
 
 /// Reads a membership description from TOML text.
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Membership`] when `text` is not the membership document
-/// or the document is not a valid [`Membership`]. The remediation names
+/// Returns [`membership()`] when `text` is not the membership document
+/// or the document is not a valid [`Membership`]. The generated hint names
 /// `membership.toml` and the engine, table, and column rule.
-pub(crate) fn membership_from_toml(text: &str) -> Result<Membership, StoreError> {
+pub(crate) fn membership_from_toml(text: &str) -> Result<Membership, sc_error::Error> {
     let file: MembershipFile = toml::from_str(text).map_err(|err| {
-        StoreError::new(
-            StoreCode::Membership,
-            format!("membership.toml is not valid TOML: {err}"),
-        )
+        membership().with_message(format!("membership.toml is not valid TOML: {err}"))
     })?;
     let only_in = file
         .only_in
@@ -27,7 +24,7 @@ pub(crate) fn membership_from_toml(text: &str) -> Result<Membership, StoreError>
         .map(|(engine, side)| (engine, EngineMembership::new(side.tables, side.columns)))
         .collect();
     Membership::try_new(file.shared, only_in)
-        .map_err(|err| StoreError::new(StoreCode::Membership, format!("membership.toml: {err}")))
+        .map_err(|err| membership().with_message(format!("membership.toml: {err}")))
 }
 
 #[derive(Debug, serde::Deserialize)]

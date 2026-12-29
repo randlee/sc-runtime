@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use schema::{EngineStore, Membership, RowRecord, StoreCode, StoreError, TableName};
+use schema::{EngineStore, Membership, RowRecord, TableName};
 
 /// Tables and columns that exist on only one of the two stores.
 ///
@@ -40,9 +40,9 @@ impl TableFlags {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Membership`] when `remote_engine` is not a
-    /// membership key. The message names the valid keys. Call
-    /// [`StoreError::remediation`] for the `membership.toml` rule.
+    /// Returns [`schema::StoreError::Membership`] when `remote_engine` is not a
+    /// membership key. The message names the valid keys; the shared error hints
+    /// explain the `membership.toml` rule.
     ///
     /// # Examples
     ///
@@ -70,15 +70,12 @@ impl TableFlags {
     pub fn from_membership(
         membership: &Membership,
         remote_engine: &str,
-    ) -> Result<Self, StoreError> {
+    ) -> Result<Self, sc_error::Error> {
         if !remote_key_allowed(membership, remote_engine) {
-            return Err(StoreError::new(
-                StoreCode::Membership,
-                format!(
-                    "remote engine {remote_engine:?} is not a membership key; valid keys are {}",
-                    valid_remote_keys(membership)
-                ),
-            ));
+            return Err(schema::membership().with_message(format!(
+                "remote engine {remote_engine:?} is not a membership key; valid keys are {}",
+                valid_remote_keys(membership)
+            )));
         }
         let sqlite_only = side_tables(membership, "sqlite");
         let remote_only = side_tables(membership, remote_engine);
@@ -101,24 +98,19 @@ impl TableFlags {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::NotFound`] when `table` is sqlite-only or
-    /// remote-only. The message names which side stores it. Call
-    /// [`StoreError::remediation`] for what to do next: choose a table both
-    /// stores share.
-    pub fn ensure_shared_table(&self, table: impl AsRef<str>) -> Result<(), StoreError> {
+    /// Returns [`schema::StoreError::RowNotFound`] when `table` is sqlite-only or
+    /// remote-only. The message names which side stores it; the shared error hints
+    /// explain how to choose a table both stores share.
+    pub fn ensure_shared_table(&self, table: impl AsRef<str>) -> Result<(), sc_error::Error> {
         let table = table.as_ref();
         if lists(&self.sqlite_only, table) {
-            return Err(StoreError::new(
-                StoreCode::NotFound,
-                format!(
+            return Err(schema::row_not_found().with_message(format!(
                     "table {table} is stored only in SQLite; the copy and host-aggregate paths do not move it"
                 ),
             ));
         }
         if lists(&self.remote_only, table) {
-            return Err(StoreError::new(
-                StoreCode::NotFound,
-                format!(
+            return Err(schema::row_not_found().with_message(format!(
                     "table {table} is stored only on the remote engine; the copy and host-aggregate paths do not move it"
                 ),
             ));
@@ -201,7 +193,7 @@ pub trait Rollup {
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::NotFound`] from [`TableFlags::ensure_shared_table`]
+/// Returns [`schema::StoreError::RowNotFound`] from [`TableFlags::ensure_shared_table`]
 /// when `table` is sqlite-only or remote-only, before either store is called.
 /// Otherwise returns the source read error or the destination write error.
 /// [`Rollup::rollup`] does not fail.
@@ -209,7 +201,7 @@ pub trait Rollup {
 /// # Examples
 ///
 /// ```
-/// use schema::StoreCode;
+/// use schema::StoreError;
 /// use store_adaptor::TableFlags;
 ///
 /// let flags = TableFlags {
@@ -219,8 +211,8 @@ pub trait Rollup {
 /// };
 /// assert!(flags.ensure_shared_table("widgets").is_ok());
 /// let err = flags.ensure_shared_table("local_notes").expect_err("sqlite only");
-/// assert_eq!(err.code, StoreCode::NotFound);
-/// assert!(!err.code.remediation().is_empty());
+/// assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
+/// assert!(!err.fields().hints.join(" ").is_empty());
 /// ```
 pub async fn copy_shared_rows<S, D, U>(
     source: &S,
@@ -228,7 +220,7 @@ pub async fn copy_shared_rows<S, D, U>(
     table: &TableName,
     flags: &TableFlags,
     rollup: &U,
-) -> Result<(), StoreError>
+) -> Result<(), sc_error::Error>
 where
     S: EngineStore,
     D: EngineStore,
@@ -295,10 +287,10 @@ fn lists(names: &[String], table: &str) -> bool {
 /// # Errors
 ///
 /// Returns the first store failure; SQLite is not attempted if remote deletion fails.
-pub async fn delete_paired<R, S>(remote: R, sqlite: S) -> Result<bool, StoreError>
+pub async fn delete_paired<R, S>(remote: R, sqlite: S) -> Result<bool, sc_error::Error>
 where
-    R: std::future::Future<Output = Result<bool, StoreError>>,
-    S: std::future::Future<Output = Result<bool, StoreError>>,
+    R: std::future::Future<Output = Result<bool, sc_error::Error>>,
+    S: std::future::Future<Output = Result<bool, sc_error::Error>>,
 {
     remote.await?;
     sqlite.await

@@ -40,7 +40,7 @@ async fn create_and_get_match_across_rest_and_cli() {
     )
     .await;
     assert_eq!(rest_missing, cli_missing);
-    assert_widget_error(&rest_missing, "WIDGET.NOT_FOUND", "not_found");
+    assert_widget_error(&rest_missing, "WIDGET.NOT_FOUND", "NOT_FOUND");
 
     for name in ["", "  "] {
         let rest_blank = rest(&fixture, "/ops/widget.create", json!({ "name": name })).await;
@@ -55,9 +55,9 @@ async fn create_and_get_match_across_rest_and_cli() {
         )
         .await;
         assert_eq!(rest_blank, cli_blank);
-        assert_widget_error(&rest_blank, "INPUT.INVALID", "invalid_input");
+        assert_widget_error(&rest_blank, "INPUT.INVALID", "INVALID_INPUT");
         assert!(rest_blank["error"]["details"].is_object());
-        assert!(rest_blank["error"]["suggested_action"].is_string());
+        assert!(rest_blank["error"]["hints"].as_array().is_some_and(|hints| !hints.is_empty()));
     }
 
     fixture.shutdown().await.expect("shutdown");
@@ -72,18 +72,13 @@ async fn cli_rejects_what_server_rejects() {
     let rest_error = rest(&fixture, &path, json!({"name": name})).await;
     let args = ["widget", "create", "--name", name].map(String::from);
     let parsed = {{project-name | replace: "-", "_"}}_cli::parse(&args).expect_err("CLI rejects the name before transport");
-    let cli_error = serde_json::to_value(parsed.input_envelope().expect("invalid input"))
-        .expect("CLI envelope");
-    for envelope in [&rest_error, &cli_error] {
-        assert_eq!(envelope["ok"], false);
-        assert!(envelope["data"].is_null());
-        assert_eq!(envelope["error"]["code"], "INPUT.INVALID");
-        assert_eq!(envelope["error"]["kind"], "invalid_input");
-    }
-    let cause = cli_error["error"]["message"].as_str().expect("CLI cause");
-    let message = rest_error["error"]["message"]
-        .as_str()
-        .expect("HTTP message");
+    assert_eq!(parsed.code().wire(), "INPUT.INVALID");
+    assert_eq!(parsed.class().name(), "INVALID_INPUT");
+    let cli_error: Value = serde_json::from_str(&parsed.to_json()).expect("sc-error document");
+    assert_eq!(cli_error["code"], "INPUT.INVALID");
+    assert_eq!(cli_error["class"], "INVALID_INPUT");
+    let cause = cli_error["message"].as_str().expect("CLI cause");
+    let message = rest_error["error"]["message"].as_str().expect("HTTP message");
     assert!(message.contains(cause), "{message:?} lacks {cause:?}");
     fixture.shutdown().await.expect("shutdown");
 }
@@ -122,7 +117,7 @@ async fn assert_report_only(endpoint: &str) {
     assert!(body["data"].is_null());
     assert_eq!(body["error"]["code"], "DAEMON.NOT_RUNNING");
     assert_eq!(
-        body["error"]["suggested_action"],
+        body["error"]["hints"][0],
         format!("run {APP_NAME} daemon start")
     );
     assert!(matches!(
@@ -191,14 +186,7 @@ async fn start() -> DaemonFixture {
                 let scripts = {
                     let config: Value =
                         serde_json::from_str(include_str!("../../../config/default.json"))
-                            .map_err(|error| {
-                                sc_runtime::RuntimeError::stores_failed(
-                                    "SCRIPT.CONFIG",
-                                    error.to_string(),
-                                    "check fixture config",
-                                    None,
-                                )
-                            })?;
+                            .map_err(|error| sc_error::standard::err_internal(error.to_string()))?;
                     let mut config = config["scripts"].clone();
                     config["directory"] = json!(
                         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts")
@@ -207,15 +195,7 @@ async fn start() -> DaemonFixture {
                         sc_command::observability::NoopCanonicalLog::named_or_default(APP_NAME),
                     );
                     let scripts = daemon::scripts::app(&stores, config, logger, None)
-                        .and_then(daemon::scripts::build)
-                        .map_err(|error| {
-                            sc_runtime::RuntimeError::stores_failed(
-                                "SCRIPT.STARTUP",
-                                error.to_string(),
-                                "check fixture scripts",
-                                None,
-                            )
-                        })?;
+                        .and_then(daemon::scripts::build)?;
                     std::sync::Arc::new(scripts)
                 };
                 daemon::composition::RuntimeStores::new(
@@ -262,11 +242,11 @@ async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
             let (_code, text) = {{project-name | replace: "-", "_"}}_cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
-        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => {
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. })
+        | Ok({{project-name | replace: "-", "_"}}_cli::Command::Help { .. }) => {
             panic!("expected a report-only operation")
         }
-        Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
-            .expect("serialize input failure"),
+        Err(error) => panic!("unexpected CLI parse failure: {error}"),
     }
 }
 
@@ -304,11 +284,11 @@ async fn read_http_request(stream: &mut tokio::net::TcpStream) {
     }
 }
 
-fn assert_widget_error(body: &Value, code: &str, kind: &str) {
+fn assert_widget_error(body: &Value, code: &str, class: &str) {
     assert_eq!(body["ok"], false);
     assert!(body["data"].is_null());
     assert_eq!(body["error"]["code"], code);
-    assert_eq!(body["error"]["kind"], kind);
-    assert!(body["error"]["details"]["cause"].is_string());
-    assert!(body["error"]["suggested_action"].is_string());
+    assert_eq!(body["error"]["class"], class);
+    assert!(body["error"]["message"].is_string());
+    assert!(body["error"]["hints"].as_array().is_some_and(|hints| !hints.is_empty()));
 }

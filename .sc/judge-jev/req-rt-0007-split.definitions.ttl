@@ -11,7 +11,7 @@ a:rt0007s-listener-0031 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:r
 a:rt0007s-root-0032 a jj:Attachment ; jj:definition d:rt0006-root ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
 a:rt0007s-endpoint-0032 a jj:Attachment ; jj:definition d:rt0006-endpoint ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
 
-d:rt0007s-error a jj:Definition ; jj:term "`RuntimeError`" ; jj:text "The public error struct of the crate `sc-runtime` that `run` returns on failure." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-error-0007, a:rt0007s-error-0032 .
+d:rt0007s-error a jj:Definition ; jj:term "`RuntimeError`" ; jj:text "The enum the crate `sc-runtime` declares with `sc_error::error_codes!`; each variant (`LockHeld`, `BindFailed` and the others in REQ-RT-0007) is one reason `run` fails, read from the returned `sc_error::Error` with `RuntimeError::of`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-error-0007, a:rt0007s-error-0032 .
 a:rt0007s-error-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
 a:rt0007s-error-0032 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
 d:rt0007s-kind a jj:Definition ; jj:term "`RuntimeErrorKind`" ; jj:text "The public non-exhaustive enum of `sc-runtime` whose variants (`LockHeld`, `StoresFailed`, `InstanceFailed`, `EndpointFailed`, `BindFailed`, `ServeFailed`, `RouteConflict`, `UiDirRelative`) name why `run` failed." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-kind-0007, a:rt0007s-kind-0031 .

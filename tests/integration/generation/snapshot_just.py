@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from owned_process import run as run_owned
+from owned_process import run_generated as run_owned
 
 
 def snapshot(root):

@@ -4,7 +4,7 @@ use hexide_testing::HANG_GUARD;
 use sc_transport::{Client, Endpoint, TransportError};
 use serde::{Deserialize, Serialize};
 
-fn guarded_client(endpoint: Endpoint) -> Result<Client, TransportError> {
+fn guarded_client(endpoint: Endpoint) -> Result<Client, sc_error::Error> {
     Client::new_with_test_timeouts(endpoint, HANG_GUARD, HANG_GUARD)
 }
 
@@ -23,15 +23,21 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
             .unwrap()
             .with_header(name, "value")
             .expect_err("invalid header name");
-        assert!(matches!(error, TransportError::Request { .. }));
-        assert_eq!(error.code(), "TRANSPORT.REQUEST");
+        assert!(matches!(
+            TransportError::of(&error),
+            Some(TransportError::Request { .. })
+        ));
+        assert_eq!(error.code().wire(), "TRANSPORT.REQUEST");
     }
     let error = guarded_client(endpoint)
         .unwrap()
         .with_header("x-valid", "bad\nvalue")
         .expect_err("invalid header value");
-    assert!(matches!(error, TransportError::Request { .. }));
-    assert_eq!(error.code(), "TRANSPORT.REQUEST");
+    assert!(matches!(
+        TransportError::of(&error),
+        Some(TransportError::Request { .. })
+    ));
+    assert_eq!(error.code().wire(), "TRANSPORT.REQUEST");
 
     hexide_testing::await_guarded(
         async {
@@ -75,17 +81,13 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
 }
 
 #[cfg(unix)]
-fn assert_down(err: &TransportError, endpoint: &Endpoint) {
-    match err {
-        TransportError::DaemonNotRunning {
-            code,
-            endpoint: got,
-            cause,
-            ..
-        } => {
-            assert_eq!(*code, "DAEMON.NOT_RUNNING");
-            assert_eq!(got, endpoint);
-            assert!(!cause.as_str().is_empty());
+fn assert_down(err: &sc_error::Error, endpoint: &Endpoint) {
+    match TransportError::of(err) {
+        Some(TransportError::DaemonNotRunning { endpoint: got }) => {
+            assert_eq!(err.code(), sc_transport::codes::DAEMON_NOT_RUNNING);
+            assert_eq!(got, endpoint.to_string());
+            let cause = std::error::Error::source(err).unwrap();
+            assert!(!cause.to_string().is_empty());
         }
         other => panic!("expected DaemonNotRunning, got {other:?}"),
     }
@@ -156,19 +158,22 @@ async fn undecodable_body_is_not_daemon_not_running() {
     let server = common::spawn_tcp(listener);
     let client = guarded_client(Endpoint::Tcp(addr)).unwrap();
     let err = client.get::<Named>("/bad").await.expect_err("not json");
-    match err {
-        TransportError::ResponseDecode {
+    match TransportError::of(&err) {
+        Some(TransportError::ResponseDecode {
             status,
             ref body_preview,
             ..
-        } => {
+        }) => {
             assert_eq!(status, 200);
             assert!(body_preview.contains("not json"), "{body_preview}");
         }
         other => panic!("expected ResponseDecode, got {other:?}"),
     }
-    assert!(!matches!(err, TransportError::DaemonNotRunning { .. }));
-    assert_eq!(err.code(), "TRANSPORT.RESPONSE_DECODE");
+    assert!(!matches!(
+        TransportError::of(&err),
+        Some(TransportError::DaemonNotRunning { .. })
+    ));
+    assert_eq!(err.code().wire(), "TRANSPORT.RESPONSE_DECODE");
     server.abort();
 }
 
@@ -240,10 +245,13 @@ async fn hung_route_times_out() {
         .expect("request task")
         .expect_err("hung route");
     assert!(
-        matches!(error, TransportError::TimedOut { .. }),
+        matches!(
+            TransportError::of(&error),
+            Some(TransportError::TimedOut { .. })
+        ),
         "{error:?}"
     );
-    assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+    assert_eq!(error.code().wire(), "TRANSPORT.TIMED_OUT");
     release.send(()).unwrap();
     hexide_testing::await_guarded(server, &"server guard")
         .await
@@ -287,12 +295,12 @@ async fn directory_path_is_a_connect_failure() {
     let err = client.get::<Named>("/doc").await.expect_err("directory");
     assert!(
         matches!(
-            err,
-            TransportError::Request { .. } | TransportError::DaemonNotRunning { .. }
+            TransportError::of(&err),
+            Some(TransportError::Request { .. } | TransportError::DaemonNotRunning { .. })
         ),
         "{err:?}"
     );
-    assert_ne!(err.code(), "TRANSPORT.RESPONSE_DECODE");
+    assert_ne!(err.code().wire(), "TRANSPORT.RESPONSE_DECODE");
 }
 
 #[tokio::test]
@@ -316,15 +324,20 @@ async fn body_read_reset_is_not_response_decode() {
     let client = guarded_client(endpoint).unwrap();
     let err = client.get::<Named>("/doc").await.expect_err("reset");
     assert!(
-        !matches!(err, TransportError::ResponseDecode { .. }),
+        !matches!(
+            TransportError::of(&err),
+            Some(TransportError::ResponseDecode { .. })
+        ),
         "{err:?}"
     );
     assert!(
         matches!(
-            err,
-            TransportError::Request { .. }
-                | TransportError::TimedOut { .. }
-                | TransportError::DaemonNotRunning { .. }
+            TransportError::of(&err),
+            Some(
+                TransportError::Request { .. }
+                    | TransportError::TimedOut { .. }
+                    | TransportError::DaemonNotRunning { .. }
+            )
         ),
         "{err:?}"
     );

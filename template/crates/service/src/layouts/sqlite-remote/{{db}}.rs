@@ -5,13 +5,6 @@ use std::path::PathBuf;
 
 use schema::WidgetRow;
 
-/// Membership failures keep the store code and say the file that failed.
-fn membership_error(err: schema::StoreError) -> StoreOpenError {
-    let mut error = open_error(err);
-    error.cause = format!("membership.toml: {}", error.cause);
-    error
-}
-
 /// SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}. Service depends on the adaptor, not on the store crates.
 ///
 /// Deletion is remote-first without a cross-database transaction. If SQLite
@@ -37,55 +30,54 @@ impl Stores {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreOpenError`] when membership rejects `widgets` or either
+    /// Returns `sc_error::Error` when membership rejects `widgets` or either
     /// database cannot be opened.
-    pub async fn open(sqlite: PathBuf, remote: String) -> Result<Self, StoreOpenError> {
-        let flags = store_adaptor::layout_flags().map_err(membership_error)?;
+    pub async fn open(sqlite: PathBuf, remote: String) -> Result<Self, sc_error::Error> {
+        let flags = store_adaptor::layout_flags()?;
         flags
             .ensure_shared_table("widgets")
-            .map_err(membership_error)?;
+            ?;
         let sqlite = store_adaptor::open_sqlite(&schema::OpenConfig::sqlite(sqlite))
             .await
-            .map_err(open_error)?;
+            ?;
         let remote = store_adaptor::open_{{ db | remove: "sqlite-" }}(&schema::OpenConfig::{{ db | remove: "sqlite-" }}(remote))
             .await
-            .map_err(open_error)?;
+            ?;
         Ok(Self {
             sqlite,
             remote,
         })
     }
 
-    async fn check_connectivity(&self) -> Result<(), OpError> {
+    async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
         store_adaptor::probe_sqlite(&self.sqlite)
             .await
-            .map_err(store_query)?;
+            ?;
         store_adaptor::probe_{{ db | remove: "sqlite-" }}(&self.remote)
             .await
-            .map_err(store_query)
     }
 
-    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+    async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
         insert_local_widget_row(&self.sqlite, name).await
     }
 
-    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, sc_error::Error> {
         match store_adaptor::get_widget(&self.sqlite, id)
             .await
-            .map_err(store_query)?
+            ?
         {
             Some(row) => Ok(Some(text_row(row)?)),
             None => Ok(None),
         }
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+    async fn remove_widget_row(&self, id: &str) -> Result<Remove, sc_error::Error> {
         let removed = store_adaptor::delete_paired(
             store_adaptor::delete_{{ db | remove: "sqlite-" }}(&self.remote, id),
             store_adaptor::delete_sqlite(&self.sqlite, id),
         )
         .await
-        .map_err(store_query)?;
+        ?;
         Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }
@@ -93,10 +85,10 @@ impl Stores {
 async fn insert_local_widget_row(
     sqlite: &store_adaptor::SqliteStore,
     name: &str,
-) -> Result<RowText, OpError> {
+) -> Result<RowText, sc_error::Error> {
     let row: WidgetRow = store_adaptor::insert_widget(sqlite, name)
         .await
-        .map_err(store_query)?;
+        ?;
     text_row(row)
 }
 

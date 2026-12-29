@@ -8,6 +8,7 @@ import unittest
 
 from scripts import new_project as driver
 from tests.integration.generation.generate_owned import cargo_generate
+from tests.integration.generation.owned_process import generated_environment
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -31,12 +32,16 @@ class SchemaCheckTests(unittest.TestCase):
             finally:
                 values.unlink()
             subprocess.run(
-                ["just", "tbls-install"], cwd=project, check=True, timeout=900
+                ["just", "tbls-install"],
+                cwd=project,
+                env=generated_environment(),
+                check=True,
+                timeout=900,
             )
             snapshot = project / "schema/widgets/sqlite.tbls.json"
             stale = snapshot.read_bytes() + b" "
             snapshot.write_bytes(stale)
-            env = os.environ.copy()
+            env = generated_environment(os.environ)
             env["SC_SCHEMA_MODE"] = "bless"
             result = subprocess.run(
                 ["just", "schema-check"],
