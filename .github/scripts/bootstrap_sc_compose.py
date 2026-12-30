@@ -14,7 +14,7 @@ from pathlib import Path
 # package; any newer release is accepted. The published wheel provides bindings
 # only; publisher agents use their consumer's CLI and do not import these
 # bindings directly.
-SC_COMPOSE_VERSION = "1.11.0"
+SC_COMPOSE_VERSION = "1.10.1"
 
 
 def python_path(venv: Path) -> Path:
