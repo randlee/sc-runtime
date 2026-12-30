@@ -33,7 +33,9 @@ class ComposeVersionTests(unittest.TestCase):
             for version, accepted in (
                 ("1.9.0", False),
                 ("1.10.1-rc1", False),
-                ("1.10.1", True),
+                ("1.11.0-rc1", False),
+                ("1.10.1", False),
+                ("1.11.0", True),
                 ("2.0.0", True),
             ):
                 with self.subTest(version=version):
@@ -59,7 +61,7 @@ class ComposeVersionTests(unittest.TestCase):
                     self.assertEqual(result.stdout.strip(), "ran" if accepted else "")
                     if not accepted:
                         self.assertIn(
-                            "sc-compose 1.10.1 or newer is required", result.stderr
+                            "sc-compose 1.11.0 or newer is required", result.stderr
                         )
 
 

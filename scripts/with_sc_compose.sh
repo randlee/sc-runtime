@@ -4,7 +4,7 @@
 # checksum-verified release binary into a temporary directory first.
 set -euo pipefail
 
-SC_COMPOSE_VERSION="1.10.1"
+SC_COMPOSE_VERSION="1.11.0"
 
 if command -v sc-compose >/dev/null 2>&1; then
   installed="$(sc-compose --version)"
@@ -17,10 +17,10 @@ if match is None:
     raise SystemExit(1)
 release = tuple(map(int, match.group(1, 2, 3)))
 suffix = match.group(4) or ""
-raise SystemExit(not (release > (1, 10, 1) or release == (1, 10, 1) and not suffix.startswith("-")))
+raise SystemExit(not (release > (1, 11, 0) or release == (1, 11, 0) and not suffix.startswith("-")))
 PY
   then
-    echo "with_sc_compose: sc-compose 1.10.1 or newer is required; found $installed" >&2
+    echo "with_sc_compose: sc-compose 1.11.0 or newer is required; found $installed" >&2
     exit 1
   fi
 fi
