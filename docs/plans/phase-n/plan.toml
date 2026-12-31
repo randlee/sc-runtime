@@ -69,7 +69,7 @@ id = "invoke-env"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
-items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D2: when cwd is set, read <cwd>/.env each run (dotenvy); precedence .env < env_passthrough < caller Env; missing file ok, malformed file is a typed error; values never logged"]
 records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
 depends = []
 
@@ -78,7 +78,7 @@ id = "invoke-session"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/session.rs", "crates/sc-invoke/src/process.rs", "crates/sc-invoke/src/lib.rs", "docs/api/sc-invoke.txt"]
-items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)"]
+items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "session spec requires cwd (D2)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)"]
 records = ["REQ-INV-0003", "REQ-INV-0007", "new REQ-INV session records", "ANC-018", "ANC-010"]
 depends = ["invoke-env: env_passthrough resolution in execute_with (session spec reuses it)"]
 
@@ -153,6 +153,6 @@ id = "docs-upgrade"
 wave = 4
 module = "docs"
 paths = ["docs/upgrade/**", "site/announcements/**"]
-items = ["upgrade guide for sc-invoke env_passthrough and session mode, sc-cron env_callback, the new sc-ai crate and the ai option; review package"]
+items = ["upgrade guide: <cwd>/.env now loaded for jobs with cwd set (D2); sc-invoke env_passthrough and session mode, sc-cron env_callback, the new sc-ai crate and the ai option; review package"]
 records = ["REQ-RUN-0715"]
 depends = ["template-ai: final option surface"]
