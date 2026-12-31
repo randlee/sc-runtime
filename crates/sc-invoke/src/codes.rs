@@ -17,6 +17,12 @@ sc_error::error_codes! {
     DUPLICATE_KIND(kind) wire "INVOKE.DUPLICATE_KIND"
         => CONFLICT, Error, "an invoker for kind `{kind}` is already registered",
            "Register each kind once.";
+    DUPLICATE_ENV_SOURCE(name) wire "INVOKE.DUPLICATE_ENV_SOURCE"
+        => CONFLICT, Error, "environment source `{name}` is reserved or already registered", "Register a distinct source name.";
+    UNKNOWN_ENV_SOURCE(name) wire "INVOKE.UNKNOWN_ENV_SOURCE"
+        => INVALID_INPUT, Error, "environment source `{name}` is not registered", "Register the source or choose another name.";
+    ENV_SOURCE_FAILED(name) wire "INVOKE.ENV_SOURCE_FAILED"
+        => UNAVAILABLE, Error, "environment source `{name}` failed", "Check the source and retry.";
     SPAWN_FAILED(detail) wire "INVOKE.SPAWN_FAILED"
         => UNAVAILABLE, Error, "the process could not be started: {detail}",
            "Check the program path and permissions.";
