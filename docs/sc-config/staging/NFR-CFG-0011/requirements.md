@@ -1,7 +1,7 @@
 # Requirement: Configuration thread and task creation
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-31
 **Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers
@@ -16,16 +16,14 @@
 
 These requirements apply to all code under `crates/sc-config/src` for the first release (v0.1).
 
-**MUST NOT statements:**
+**MUST statements:**
 
-1. sc-config MUST NOT spawn threads.
-2. sc-config MUST NOT spawn tasks.
+1. sc-config resolution and caching in this release MUST complete on the calling thread.
 
 ### Rationale
 
-Configuration operations run synchronously on the calling thread. Caller-requested synchronous rereads remain permitted.
+D13.9: threads and tasks are not built in this release and not forbidden (PRD-ENG-5), so the record states the built behaviour. Caller-requested synchronous rereads remain permitted.
 
 ### Success Criteria
 
-1. Inspection of `crates/sc-config/src` finds no thread-spawning call.
-2. Inspection of `crates/sc-config/src` finds no task-spawning call.
+1. A test records the calling thread's id and observes that resolution and cache loads complete before the call returns on that thread.

@@ -544,7 +544,7 @@ Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
 
 ### Rationale
 
-D9 replaces the per-job CronApp::env callback with an EnvSource registered once and selected by name. Environment merging follows REQ-INV-0019; result notification follows REQ-CRON-0119.
+D9 replaces the per-job CronApp::env callback with an EnvSource registered once and selected by name; CronApp::env is removed (D13.7, D9 A-2). Environment merging follows REQ-INV-0018: for cron the precedence is source < passthrough < job env. Result notification follows REQ-CRON-0119.
 
 ### Success Criteria
 

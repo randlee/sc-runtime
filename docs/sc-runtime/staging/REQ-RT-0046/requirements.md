@@ -1,7 +1,7 @@
 # Requirement: MCP endpoint doctor check
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-31
 **Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers
@@ -15,7 +15,8 @@
 ### Requirement Statement
 
 **MUST statements:**
-- sc-runtime’s MCP doctor check reports whether the endpoint is mounted and the connected-client count, using the rmcp session manager’s count when exposed or otherwise the sessions counted by sc-runtime in its MCP mount.
+
+- sc-runtime’s MCP doctor check MUST report whether the endpoint is mounted and the connected-client count, using the rmcp session manager’s count when exposed or otherwise the sessions counted by sc-runtime in its MCP mount.
 
 ### Rationale
 
