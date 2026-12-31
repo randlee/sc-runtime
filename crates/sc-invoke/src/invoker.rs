@@ -34,6 +34,11 @@ impl Invokers {
             Entry::Occupied(entry) => Err(codes::duplicate_kind(entry.key().as_str())),
         }
     }
+    /// Read the named environment sources and defaults.
+    #[must_use]
+    pub fn env_sources(&self) -> &EnvSources {
+        &self.sources
+    }
     /// Mutable access to the named environment sources and defaults.
     pub fn env_sources_mut(&mut self) -> &mut EnvSources {
         &mut self.sources
