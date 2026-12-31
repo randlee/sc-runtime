@@ -996,4 +996,51 @@ mod stream_tests {
             assert!(stream.next().await.is_none());
         }
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn event_stream_outlives_request_deadline_and_ends_on_drain() {
+        let drain = CancellationToken::new();
+        let stop = drain.clone();
+        let project = OpenApiRouter::new().route(
+            "/sse",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/event-stream")],
+                    Body::from_stream(
+                        futures_util::stream::once(async {
+                            Ok::<_, Infallible>("data: first\n\n")
+                        })
+                        .chain(futures_util::stream::pending()),
+                    ),
+                )
+            }),
+        );
+        let router = with_runtime_routes(project, false, &drain).expect("project routes");
+        let router = with_request_timeout(
+            router,
+            Duration::from_secs(5),
+            CancellationToken::new(),
+            Duration::from_secs(10),
+        );
+        let response = router
+            .oneshot(Request::builder().uri("/sse").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let mut stream = response.into_body().into_data_stream();
+        assert_eq!(stream.next().await.unwrap().unwrap(), "data: first\n\n");
+
+        tokio::time::advance(Duration::from_secs(6)).await;
+        {
+            let next = stream.next();
+            tokio::pin!(next);
+            assert!(
+                futures_util::poll!(next.as_mut()).is_pending(),
+                "the request deadline must not end an established SSE body"
+            );
+        }
+
+        stop.cancel();
+        assert!(stream.next().await.is_none(), "drain ends the SSE body");
+    }
 }
