@@ -69,7 +69,7 @@ id = "invoke-env"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
-items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D2 REOPENED: .env design pending owner decision"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D3: merge order cached dotenv-or-config for cwd < env_passthrough < job map < caller Env; source lookup via sc-config cfg-api (details pending grill, D4+)"]
 records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
 depends = []
 
