@@ -1,9 +1,9 @@
 # Requirement: Standard crates, used the documented way
 
 **Status:** Active  
-**Version:** 1.5.0
+**Version:** 1.6.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** Rand Lee  
 
 ---
@@ -19,6 +19,8 @@ Amended 2026-12-27 (phase-m, ANC-002, ANC-008, architect decision D15): rows are
 Amended 2026-12-27 (phase-m, architect decision D47): a row is added for JSON parsing in `sc-error-py` (`serde_json`), because `sc-error` has no JSON parser.
 
 Amended 2026-12-27 (phase-m P6, architect decision D56): a row is added for JSON Schema validation in sc-error-ts tests (`ajv` 8, a development dependency only).
+
+Amended 2026-12-31 (phase-n D14, D1, D3): rows are added for the AI panel (`@nuxt/ui` `>=4.7.0` with Tailwind and `vue-router`, loaded only by the `./ai` entry point of `@synaptic-canvas/runtime-ui`) and for `.env` parsing in `sc-config` (`dotenvy`, minimum version only).
 
 The chosen crates are:
 
@@ -39,6 +41,8 @@ The chosen crates are:
 | JSON parsing in `sc-error-py` | `serde_json` `>=1` |
 | TypeScript error type | `json-schema-to-typescript`, run on sc-error's `schema/error-1.json` |
 | JSON Schema validation in sc-error-ts tests (dev only) | `ajv` 8 |
+| AI panel UI components | `@nuxt/ui` `>=4.7.0`, with Tailwind and `vue-router` |
+| `.env` parsing in `sc-config` | `dotenvy` |
 
 **MUST statements:**
 

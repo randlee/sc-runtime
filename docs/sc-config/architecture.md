@@ -404,6 +404,8 @@ without adding an async runtime, thread or background watcher.
    is not added to `sc-config` behind a Cargo feature. The format features
    add parsing code only: no runtime, thread, task or I/O beyond the file
    read that already happens.
+
+   Proposed amendment (phase-n D14), pending owner ratification: items 3 to 5 read as follows. `DirectoryCache` is a value the caller holds; `sc-config` holds no process-global state. Threads and tasks are not built in this release and are not forbidden.
 6. In `boundaries/sc-config/sc-config.toml`, `allowed_dependents` is
    `sc-config-py` only ([REQ-RUN-0005](../requirements.md)), and
    `allowed_dependencies` is `serde`, `serde_json`, `sc-error`, `dotenvy`,

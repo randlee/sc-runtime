@@ -103,6 +103,8 @@ mode is configured by the generated project's `mcp::service`
 migrations happen inside the project's closure. API names are illustrative
 until the contract sprint pins them.
 
+Proposed amendment (phase-n D14), pending owner ratification: `sc-runtime` still reads nothing from `Stores`. Database health comes through the database adapters' probe methods, which the generated template wraps as `Doctor` checks (D14.1).
+
 Phase J: the rmcp service's cancellation token and allowed-hosts check are set by [ADR-RT-0007](staging/ADR-RT-0007/architecture.md).
 
 Phase C MCP input clarification: The ordinary project-supplied StreamableHttpService enters through `.mcp(...)`.
