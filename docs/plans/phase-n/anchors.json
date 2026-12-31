@@ -16,14 +16,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-01",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_4.1 (template-ai); a bead that generated project gains the ai option (cargo-generate placeholder, conditional ignore, Liquid guards).",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -53,6 +53,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:46+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -67,14 +74,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-02",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the profiles op or session-to-backend/workspace binding, the panel profile selector, or the generated profile config section.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -104,6 +111,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:46+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -118,14 +132,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-03",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the sc-command create/send/stop/decide ops, input persistence or turn serialization, or wires those ops onto HTTP, CLI and MCP.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -155,6 +169,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:46+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -169,14 +190,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-04",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_2.1 (ai-ollama); a bead that adds or changes the Ollama backend adapter.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -206,6 +227,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:46+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -220,14 +248,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-05",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_2.2 (ui-panel); a bead that adds or changes the Codex backend adapter or renders its response text and tool activity in the panel.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -257,6 +285,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:46+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -271,14 +306,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-06",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_1.4 (ai-core); a bead that adds the Codex approval path or the decide op that resolves approvals.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -308,6 +343,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:47+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -322,14 +364,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-07",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.1 (ai-ollama), run-phase-n.waves-wave_3.1 (ai-codex); a bead that adds the stop op, active-run tracking, or backend handling of stop and partial transcripts.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -359,6 +401,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:47+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -373,14 +422,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-08",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds events_after replay, the SSE stream or route, run/approval recovery, or the panel reconnect.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -410,6 +459,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:47+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -424,14 +480,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-09",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex); a bead that adds restart recovery of persisted AI state or Codex child-failure handling.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -461,6 +517,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:47+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -475,14 +538,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-10",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.2 (invoke-session), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the sc-invoke session mode, launches the Codex child, adds the SSE stream, or mounts the SSE route under drain.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -512,6 +575,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:47+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -526,14 +596,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-11",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_2.2 (ui-panel); a bead that adds or changes the AI panel UI.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -563,6 +633,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -577,14 +654,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-12",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core); a bead that adds AI session/run/event/approval storage rows or the event+projection write path.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -614,6 +691,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -628,14 +712,14 @@
       "stated_at": "2026-12-30",
       "context": "AI-13",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds profile env/args, child env plumbing in sc-invoke, the Codex child launch, or the generated profile config section and host CLI overrides.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -665,6 +749,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -679,14 +770,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.'",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.3 (cron-env), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds sc-invoke env_passthrough or env sources, sc-cron per-job env, or the generated env source adapters.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -708,6 +799,13 @@
             "status"
           ],
           "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -722,14 +820,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand, verbatim",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.2 (invoke-session); a bead that adds env setting for children launched by sc-invoke (one-shot or session).",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -759,6 +857,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -773,14 +878,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand, verbatim",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_4.1 (template-ai), run-phase-n.waves-wave_2.2 (ui-panel); a bead that gates AI files in generation, or adds the panel's separate ./ai entry point and its dependencies.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -810,6 +915,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -824,14 +936,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand, verbatim",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds per-app env or args for child processes, profile fields, or the generated profile config.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -861,6 +973,13 @@
             "statement"
           ],
           "note": "statement confirmed by Rand: \"confirm\" (to pyr@run, 2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:48+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -875,14 +994,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand's answer line 'q2 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q2. Long-lived child processes. How should the Codex app-server child be run? a) a session mode in sc-invoke (recommended)",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.2 (invoke-session); a bead that adds the sc-invoke session mode.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -904,6 +1023,13 @@
             "status"
           ],
           "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -918,14 +1044,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand's answer line 'q3 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q3. The few shared traits and types when AI isn't selected. What may exist outside the AI crate? a) everything in `sc-ai` (recommended)",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.1 (ai-ollama), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds or places Rust AI code (sc-ai crate or the generated project's AI wiring).",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -947,6 +1073,26 @@
             "status"
           ],
           "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "excluded",
+          "item": "run-phase-n.waves-wave_2.2",
+          "reason": "ui-panel is TypeScript in packages/sc-runtime-ui; ANC-019 places Rust AI code in the sc-ai crate and does not govern the TS panel.",
+          "replaced": false
+        }
+      ],
+      "exclude": [
+        {
+          "item": "run-phase-n.waves-wave_2.2",
+          "reason": "ui-panel is TypeScript in packages/sc-runtime-ui; ANC-019 places Rust AI code in the sc-ai crate and does not govern the TS panel."
         }
       ]
     },
@@ -961,14 +1107,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand's answer line 'q4 -a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q4. Which databases the AI option supports. a) any database, tested on SQLite plus contract tests (recommended)",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_4.1 (template-ai), run-phase-n.waves-wave_1.4 (ai-core); a bead that adds the ai option's database requirement or AI storage across sc-storage backends and its tests.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -990,6 +1136,13 @@
             "status"
           ],
           "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -1004,14 +1157,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand's answer line 'q5 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q5. Event replay outside HTTP. a) paged operation plus an SSE tail (recommended)",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the events_after op, the SSE stream or route, or the CLI --follow polling.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -1033,6 +1186,13 @@
             "status"
           ],
           "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -1047,14 +1207,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand's answer line 'q6 - a - you can have a dev test a spike now in parallel w/ planning' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q6. Nuxt UI risk. a) spike, with that fallback (recommended)",
       "summary": "",
-      "scope": "",
+      "scope": "Sprint beads run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_4.1 (template-ai); a bead that chooses the panel component library or adds Nuxt UI to the generated ui package.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -1076,6 +1236,13 @@
             "status"
           ],
           "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
         }
       ]
     },
@@ -1090,14 +1257,14 @@
       "stated_at": "2026-12-30",
       "context": "Rand's answer line 'q7 - approve' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q7. Phase shape. Options: the four-wave shape above (waves 0-4), or a smaller first phase",
       "summary": "",
-      "scope": "",
+      "scope": "Plan level only: the phase wave structure (plan.toml [waves] and tracks) as a whole; no individual sprint bead.",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -1125,6 +1292,26 @@
           "event": "updated",
           "fields": [],
           "note": "Rand: \"keep anc-023\" (2026-12-31)"
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
+        },
+        {
+          "at": "2026-12-31T19:54:49+00:00",
+          "event": "excluded",
+          "item": "run-phase-n.waves-wave_1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2.1 2.2 2.3 2.4 2.5 2.6 2.7 3.1 4.1 4.2",
+          "reason": "ANC-023 fixes the phase wave structure; it is judged on the plan as a whole, not on any one sprint bead.",
+          "replaced": false
+        }
+      ],
+      "exclude": [
+        {
+          "item": "run-phase-n.waves-wave_1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2.1 2.2 2.3 2.4 2.5 2.6 2.7 3.1 4.1 4.2",
+          "reason": "ANC-023 fixes the phase wave structure; it is judged on the plan as a whole, not on any one sprint bead."
         }
       ]
     }

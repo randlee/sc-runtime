@@ -1,28 +1,267 @@
-# Phase n anchors (locked by Rand, 2026-12-30)
+# Anchors - phase-n
 
-Source: docs/prd/sc-runtime-ai-extension-prd.md at origin/develop 1edfd73, section 6, verbatim.
+Constraints captured during planning. Each anchor is a testable statement written by the orchestrator and approved by the user; the user's verbatim words are kept beneath it as provenance. Every anchor is judged at the planning gate and again at the development gate. Edit `anchors.json`, not this file; this file is rendered.
 
-- ANC-001 (AI-01): AI is a generation-time option.
-- ANC-002 (AI-02): Discover profiles, and keep each session bound to its selected backend and workspace.
-- ANC-003 (AI-03): Session commands (create, send, stop, decide) are sc-command operations, available on HTTP, CLI and MCP. Accepted user input is persisted before backend dispatch, and turns within a session are serialized.
-- ANC-004 (AI-04): Stream Ollama text and keep completed conversation context.
-- ANC-005 (AI-05): Render Codex text and tool activity, and continue through the same native thread.
-- ANC-006 (AI-06): Resolve Codex approvals through the matching native request.
-- ANC-007 (AI-07): Stop acts on the active run and keeps its transcript.
-- ANC-008 (AI-08): Reconnect restores the same run and its pending approvals.
-- ANC-009 (AI-09): Recover persisted state after a daemon or child failure.
-- ANC-010 (AI-10): The Codex child runs through `sc-invoke`, which owns launch, deadline, cancellation and reaping. Clean shutdown closes streaming connections.
-- ANC-011 (AI-11): Keep the panel usable while streaming and under degraded conditions.
-- ANC-012 (AI-12): Sessions, runs, events and approvals are stored through `sc-storage`. Each event and its projection commit in one transaction on the existing writer, using `retry_conflict`.
-- ANC-013 (AI-13): A profile may add environment variables and command-line arguments for the child, from sc-config or from host CLI overrides. None is required.
-- ANC-014 (Rand Q1, verbatim): "named passthrough. We also need the ability to define environment variables for a hook (or cron job) so that different environment variables can be set at runtime. i.e. for cron, defining environment variables set as part of the defined cron job."
-  Reading: sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: "this would be sufficient if the user can set the callback when he defines the cron job").
-- ANC-015 (Rand, verbatim): "environment variables should be supported at the sc-invoke layer if they are not today. this is an important detail for hook design as well as launching agent/cli's."
-- ANC-016 (Rand, verbatim): "the ai must be defined as an optional addition that is generated if selected. Outside of a few critical traits, enums, structs, not including the ai feature should not add anything significant to the generated product."
-- ANC-017 (Rand, verbatim): "the implementation should be designed to allow environment variables and custom command line arguments. I have specifics in mind for particular applications, nothing should be mandetory."
-- ANC-018 (Q2 a): sc-invoke gains a session mode (long-lived child, stdin writer, stdout line stream) reusing its spawn, cancel and reap code.
-- ANC-019 (Q3 a): all AI code lives in one published crate, sc-ai.
-- ANC-020 (Q4 a): the ai option requires a database; any sc-storage backend; tested on SQLite plus the storage contract tests.
-- ANC-021 (Q5 a): event replay is a paged sc-command operation events_after(session, cursor); HTTP adds an SSE tail; CLI --follow polls the operation.
-- ANC-022 (Q6 a): the panel uses Nuxt UI if the run-zbca spike shows it works under plain Vue/Vite; otherwise the template's own components.
-- ANC-023 (Q7): waves 0-4 as approved (0 spikes; 1 sc-invoke env+session, sc-cron per-job env, sc-ai core + fixture adapter; 2 Ollama + panel; 3 Codex, approvals, decision token; 4 template ai option, generation tests, upgrade guide).
+Intent: `docs/plans/phase-n/intent.md`
+
+| ID | Status | Summary | Stated |
+| --- | --- | --- | --- |
+| ANC-001 | locked |  | 2026-12-30 |
+| ANC-002 | locked |  | 2026-12-30 |
+| ANC-003 | locked |  | 2026-12-30 |
+| ANC-004 | locked |  | 2026-12-30 |
+| ANC-005 | locked |  | 2026-12-30 |
+| ANC-006 | locked |  | 2026-12-30 |
+| ANC-007 | locked |  | 2026-12-30 |
+| ANC-008 | locked |  | 2026-12-30 |
+| ANC-009 | locked |  | 2026-12-30 |
+| ANC-010 | locked |  | 2026-12-30 |
+| ANC-011 | locked |  | 2026-12-30 |
+| ANC-012 | locked |  | 2026-12-30 |
+| ANC-013 | locked |  | 2026-12-30 |
+| ANC-014 | locked |  | 2026-12-30 |
+| ANC-015 | locked |  | 2026-12-30 |
+| ANC-016 | locked |  | 2026-12-30 |
+| ANC-017 | locked |  | 2026-12-30 |
+| ANC-018 | locked |  | 2026-12-30 |
+| ANC-019 | locked |  | 2026-12-30 |
+| ANC-020 | locked |  | 2026-12-30 |
+| ANC-021 | locked |  | 2026-12-30 |
+| ANC-022 | locked |  | 2026-12-30 |
+| ANC-023 | locked |  | 2026-12-30 |
+
+## ANC-001 (docs/prd/sc-runtime-ai-extension-prd.md#AI-01)
+
+Anchor: The AI feature is included in a generated project only when it is selected as an option at generation time.
+
+> AI is a generation-time option.
+
+Said by Rand, AI-01, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_4.1 (template-ai); a bead that generated project gains the ai option (cargo-generate placeholder, conditional ignore, Liquid guards).
+
+## ANC-002 (docs/prd/sc-runtime-ai-extension-prd.md#AI-02)
+
+Anchor: The AI feature discovers the available profiles, and each session stays bound to the backend and workspace selected for it.
+
+> Discover profiles, and keep each session bound to its selected backend and workspace.
+
+Said by Rand, AI-02, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the profiles op or session-to-backend/workspace binding, the panel profile selector, or the generated profile config section.
+
+## ANC-003 (docs/prd/sc-runtime-ai-extension-prd.md#AI-03)
+
+Anchor: Create, send, stop and decide are sc-command operations exposed on HTTP, CLI and MCP; accepted user input is persisted before it is dispatched to the backend, and turns within one session run one at a time.
+
+> Session commands (create, send, stop, decide) are sc-command operations, available on HTTP, CLI and MCP. Accepted user input is persisted before backend dispatch, and turns within a session are serialized.
+
+Said by Rand, AI-03, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the sc-command create/send/stop/decide ops, input persistence or turn serialization, or wires those ops onto HTTP, CLI and MCP.
+
+## ANC-004 (docs/prd/sc-runtime-ai-extension-prd.md#AI-04)
+
+Anchor: The Ollama backend streams response text and keeps the context of completed conversation turns.
+
+> Stream Ollama text and keep completed conversation context.
+
+Said by Rand, AI-04, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_2.1 (ai-ollama); a bead that adds or changes the Ollama backend adapter.
+
+## ANC-005 (docs/prd/sc-runtime-ai-extension-prd.md#AI-05)
+
+Anchor: The Codex backend renders response text and tool activity, and each later turn of a session continues on the same native Codex thread.
+
+> Render Codex text and tool activity, and continue through the same native thread.
+
+Said by Rand, AI-05, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_2.2 (ui-panel); a bead that adds or changes the Codex backend adapter or renders its response text and tool activity in the panel.
+
+## ANC-006 (docs/prd/sc-runtime-ai-extension-prd.md#AI-06)
+
+Anchor: Each Codex approval is resolved by answering the native Codex request it belongs to.
+
+> Resolve Codex approvals through the matching native request.
+
+Said by Rand, AI-06, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_1.4 (ai-core); a bead that adds the Codex approval path or the decide op that resolves approvals.
+
+## ANC-007 (docs/prd/sc-runtime-ai-extension-prd.md#AI-07)
+
+Anchor: Stop acts on the session's active run, and the run's transcript is kept after it stops.
+
+> Stop acts on the active run and keeps its transcript.
+
+Said by Rand, AI-07, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.1 (ai-ollama), run-phase-n.waves-wave_3.1 (ai-codex); a bead that adds the stop op, active-run tracking, or backend handling of stop and partial transcripts.
+
+## ANC-008 (docs/prd/sc-runtime-ai-extension-prd.md#AI-08)
+
+Anchor: A reconnecting client gets back the same run and that run's pending approvals.
+
+> Reconnect restores the same run and its pending approvals.
+
+Said by Rand, AI-08, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds events_after replay, the SSE stream or route, run/approval recovery, or the panel reconnect.
+
+## ANC-009 (docs/prd/sc-runtime-ai-extension-prd.md#AI-09)
+
+Anchor: After a daemon failure or a child process failure, the persisted AI state is recovered.
+
+> Recover persisted state after a daemon or child failure.
+
+Said by Rand, AI-09, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex); a bead that adds restart recovery of persisted AI state or Codex child-failure handling.
+
+## ANC-010 (docs/prd/sc-runtime-ai-extension-prd.md#AI-10)
+
+Anchor: The Codex child process runs through sc-invoke, which owns its launch, deadline, cancellation and reaping, and a clean shutdown closes the streaming connections.
+
+> The Codex child runs through `sc-invoke`, which owns launch, deadline, cancellation and reaping. Clean shutdown closes streaming connections.
+
+Said by Rand, AI-10, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.2 (invoke-session), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the sc-invoke session mode, launches the Codex child, adds the SSE stream, or mounts the SSE route under drain.
+
+## ANC-011 (docs/prd/sc-runtime-ai-extension-prd.md#AI-11)
+
+Anchor: The AI panel stays usable while a response is streaming and under degraded conditions.
+
+> Keep the panel usable while streaming and under degraded conditions.
+
+Said by Rand, AI-11, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_2.2 (ui-panel); a bead that adds or changes the AI panel UI.
+
+## ANC-012 (docs/prd/sc-runtime-ai-extension-prd.md#AI-12)
+
+Anchor: Sessions, runs, events and approvals are stored through sc-storage, and each event commits in one transaction with its projection on the existing writer, using retry_conflict.
+
+> Sessions, runs, events and approvals are stored through `sc-storage`. Each event and its projection commit in one transaction on the existing writer, using `retry_conflict`.
+
+Said by Rand, AI-12, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core); a bead that adds AI session/run/event/approval storage rows or the event+projection write path.
+
+## ANC-013 (docs/prd/sc-runtime-ai-extension-prd.md#AI-13)
+
+Anchor: A profile can add environment variables and command-line arguments for its child process, taken from sc-config or from host CLI overrides, and a profile with none of them works.
+
+> A profile may add environment variables and command-line arguments for the child, from sc-config or from host CLI overrides. None is required.
+
+Said by Rand, AI-13, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds profile env/args, child env plumbing in sc-invoke, the Codex child launch, or the generated profile config section and host CLI overrides.
+
+## ANC-014
+
+Anchor: sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: "this would be sufficient if the user can set the callback when he defines the cron job").
+
+> named passthrough. We also need the ability to define environment variables for a hook (or cron job) so that different environment variables can be set at runtime. i.e. for cron, defining environment variables set as part of the defined cron job.
+
+Said by Rand, Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.', 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.3 (cron-env), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds sc-invoke env_passthrough or env sources, sc-cron per-job env, or the generated env source adapters.
+
+## ANC-015
+
+Anchor: sc-invoke supports setting environment variables for the child process it launches, for use by hooks and by agent and CLI launches.
+
+> environment variables should be supported at the sc-invoke layer if they are not today. this is an important detail for hook design as well as launching agent/cli's.
+
+Said by Rand, Rand, verbatim, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.2 (invoke-session); a bead that adds env setting for children launched by sc-invoke (one-shot or session).
+
+## ANC-016
+
+Anchor: The AI feature is generated only when selected; a project generated without it contains no more AI code than a few critical traits, enums and structs.
+
+> the ai must be defined as an optional addition that is generated if selected. Outside of a few critical traits, enums, structs, not including the ai feature should not add anything significant to the generated product.
+
+Said by Rand, Rand, verbatim, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_4.1 (template-ai), run-phase-n.waves-wave_2.2 (ui-panel); a bead that gates AI files in generation, or adds the panel's separate ./ai entry point and its dependencies.
+
+## ANC-017
+
+Anchor: The AI implementation allows environment variables and custom command-line arguments to be set for each application, and requires none of them.
+
+> the implementation should be designed to allow environment variables and custom command line arguments. I have specifics in mind for particular applications, nothing should be mandetory.
+
+Said by Rand, Rand, verbatim, 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds per-app env or args for child processes, profile fields, or the generated profile config.
+
+## ANC-018
+
+Anchor: sc-invoke gains a session mode (long-lived child, stdin writer, stdout line stream) reusing its spawn, cancel and reap code.
+
+> q2 - a
+
+Said by Rand, Rand's answer line 'q2 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q2. Long-lived child processes. How should the Codex app-server child be run? a) a session mode in sc-invoke (recommended), 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.2 (invoke-session); a bead that adds the sc-invoke session mode.
+
+## ANC-019
+
+Anchor: all AI code lives in one published crate, sc-ai.
+
+> q3 - a
+
+Said by Rand, Rand's answer line 'q3 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q3. The few shared traits and types when AI isn't selected. What may exist outside the AI crate? a) everything in `sc-ai` (recommended), 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.1 (ai-ollama), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds or places Rust AI code (sc-ai crate or the generated project's AI wiring).
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_2.2`: ui-panel is TypeScript in packages/sc-runtime-ui; ANC-019 places Rust AI code in the sc-ai crate and does not govern the TS panel.
+
+## ANC-020
+
+Anchor: the ai option requires a database; any sc-storage backend; tested on SQLite plus the storage contract tests.
+
+> q4 -a
+
+Said by Rand, Rand's answer line 'q4 -a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q4. Which databases the AI option supports. a) any database, tested on SQLite plus contract tests (recommended), 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_4.1 (template-ai), run-phase-n.waves-wave_1.4 (ai-core); a bead that adds the ai option's database requirement or AI storage across sc-storage backends and its tests.
+
+## ANC-021
+
+Anchor: event replay is a paged sc-command operation events_after(session, cursor); HTTP adds an SSE tail; CLI --follow polls the operation.
+
+> q5 - a
+
+Said by Rand, Rand's answer line 'q5 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q5. Event replay outside HTTP. a) paged operation plus an SSE tail (recommended), 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the events_after op, the SSE stream or route, or the CLI --follow polling.
+
+## ANC-022
+
+Anchor: the panel uses Nuxt UI if the run-zbca spike shows it works under plain Vue/Vite; otherwise the template's own components.
+
+> q6 - a - you can have a dev test a spike now in parallel w/ planning
+
+Said by Rand, Rand's answer line 'q6 - a - you can have a dev test a spike now in parallel w/ planning' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q6. Nuxt UI risk. a) spike, with that fallback (recommended), 2026-12-30. Status: locked. Version 2.
+
+Scope: Sprint beads run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_4.1 (template-ai); a bead that chooses the panel component library or adds Nuxt UI to the generated ui package.
+
+## ANC-023
+
+Anchor: waves 0-4 as approved (0 spikes; 1 sc-invoke env+session, sc-cron per-job env, sc-ai core + fixture adapter; 2 Ollama + panel; 3 Codex, approvals, decision token; 4 template ai option, generation tests, upgrade guide).
+
+> q7 - approve
+
+Said by Rand, Rand's answer line 'q7 - approve' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q7. Phase shape. Options: the four-wave shape above (waves 0-4), or a smaller first phase, 2026-12-30. Status: locked. Version 2.
+
+Scope: Plan level only: the phase wave structure (plan.toml [waves] and tracks) as a whole; no individual sprint bead.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2.1 2.2 2.3 2.4 2.5 2.6 2.7 3.1 4.1 4.2`: ANC-023 fixes the phase wave structure; it is judged on the plan as a whole, not on any one sprint bead.
