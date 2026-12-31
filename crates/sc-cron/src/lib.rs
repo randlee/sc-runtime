@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 pub mod codes;
+mod doctor;
 use sc_error::Error;
 use sc_invoke::{Env, EnvSourceName, Invokers, Job, JobEnv, Output};
 use sc_observability_types::Level::{Error as LogError, Info};

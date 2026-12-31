@@ -58,6 +58,9 @@ pub async fn sc_cron::Cron<S>::trigger(&self, &sc_cron::ScheduleId) -> core::res
 pub fn sc_cron::Cron<S>::with_clock(self, alloc::rcs::arc::Arc<dyn sc_cron::Clock>) -> Self
 pub fn sc_cron::Cron<S>::with_log(self, sc_command::observability::SharedCanonicalLog, sc_cron::LogLevel) -> Self
 pub fn sc_cron::Cron<S>::with_max_schedules(self, core::num::nonzero::NonZeroU64) -> Self
+impl<S: sc_storage::asynchronous::Writer<sc_cron::Schedule> + sc_storage::asynchronous::Transactional + 'static> sc_command::doctor::Doctor for sc_cron::Cron<S>
+pub fn sc_cron::Cron<S>::check(&self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = alloc::vec::Vec<sc_command::doctor::Finding>> + core::marker::Send + '_)>>
+pub fn sc_cron::Cron<S>::name(&self) -> &str
 impl<S> core::clone::Clone for sc_cron::Cron<S>
 pub fn sc_cron::Cron<S>::clone(&self) -> Self
 pub struct sc_cron::CronExpr(_, _)

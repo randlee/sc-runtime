@@ -32,3 +32,4 @@ sc-storage = { workspace = true, features = ["async", "conformance"] }
 sc-command = { workspace = true, features = ["test-util", "server"] }
 axum = { version = "0.8.9", default-features = false }
 tokio = { version = ">=1", features = ["test-util"] }
+tower = { version = "0.5", features = ["util"] }
