@@ -96,8 +96,8 @@ id = "ai-core"
 wave = 1
 module = "sc-ai"
 paths = ["crates/sc-ai/src/{lib,error,model,store,ops,profile,adapter,fixture}.rs", "crates/sc-ai/sql/**", "docs/sc-ai/**", "boundaries/sc-ai/**", "docs/api/sc-ai.txt", "Cargo.toml"]
-items = ["cherry-pick scratch/phase-n-sc-ai 4cc1e74 (crates/sc-ai: compiling public API, create and events_after bodies) then apply D7 and D8 (review triage)", "new published crate sc-ai (workspace member, README, boundaries manifest; edits allowed_dependents of sc-invoke, sc-storage, sc-command)", "error_codes! AI.* (AI.BACKEND_UNAVAILABLE, AI.MODEL_MISSING, AI.CODEX_UNAUTHENTICATED, AI.WORKSPACE_REFUSED, AI.OUTCOME_UNKNOWN)", "cherry-pick scratch/phase-n-writer 60c5515 (crates/sc-runtime-db-sqlite/tests/ports/session_writer.rs): proven append pattern, read last_seq inside the Tx on every attempt, insert Event keyed (session, seq), upsert Projection keyed by session, dispatch only after commit; proof covers one SQLite writer (spike run-phase-n.4)", "session, run, event, approval StorageRows; schema SQL per backend applied by the app; event + projection in one transaction with retry_conflict (ANC-012)", "backend adapter trait and profile type (executable, args, env, env_passthrough, workspace; none required; secret values redacted in Debug and errors)", "sc-command ops create, send, stop, decide, events_after(session, cursor) paged; request-ID idempotency and per-session turn serialization (ANC-003, ANC-021)", "deterministic fixture adapter driving the ops in tests"]
-records = ["new docs/sc-ai records", "ANC-002", "ANC-003", "ANC-012", "ANC-013", "ANC-017", "ANC-019", "ANC-020", "ANC-021"]
+items = ["cherry-pick scratch/phase-n-sc-ai 4cc1e74 (crates/sc-ai: compiling public API, create and events_after bodies) then apply D7 and D8 (review triage)", "new published crate sc-ai (workspace member, README, boundaries manifest; edits allowed_dependents of sc-invoke, sc-storage, sc-command)", "error_codes! AI.* (AI.BACKEND_UNAVAILABLE, AI.MODEL_MISSING, AI.CODEX_UNAUTHENTICATED, AI.WORKSPACE_REFUSED, AI.OUTCOME_UNKNOWN, AI.BACKPRESSURE, AI.CONFLICT) (D12.6)", "cherry-pick scratch/phase-n-writer 60c5515 (crates/sc-runtime-db-sqlite/tests/ports/session_writer.rs): proven append pattern, read last_seq inside the Tx on every attempt, insert Event keyed (session, seq), upsert Projection keyed by session, dispatch only after commit; proof covers one SQLite writer (spike run-phase-n.4)", "session, run, event, approval StorageRows; schema SQL per backend applied by the app; event + projection in one transaction with retry_conflict (ANC-012)", "backend adapter trait and profile type (executable, args, env, env_passthrough, workspace; none required; secret values redacted in Debug and errors)", "sc-command ops create, send, stop, decide, events_after(session, cursor) paged; request-ID idempotency and per-session turn serialization (ANC-003, ANC-021)", "deterministic fixture adapter driving the ops in tests", "bounded EventSink with MAX_TEXT_BYTES and AI.BACKPRESSURE; text deltas batched before queueing (D8 B-3, NFR-AI-0001)", "per-session decision token checked by decide from wave 1 (D12.12)", "restart recovery: runs without terminal state and pending approvals become Unknown/Expired, never redispatched; send refused after unknown outcome until reconciled; ApprovalState::Unknown; Approval.state indexed column (D11 B-3/B-4, D12.5, D8 B-9)", "profiles op: id, backend, static capabilities (D12.3)", "profile env_passthrough names reach the child; one active run per session and across the Codex profile; repeated Stop and Stop racing completion tests (D12.8-10)", "sc-ai doctor check: each profile backend reachable (D5, D12.23)", "NFR-AI-0001 measurement: app-write p99 while streaming at the Ollama fixture rate within 1.5x idle p99, same host"]
+records = ["ADR-AI-0001", "REQ-AI-0001..0016", "REQ-AI-0020", "REQ-AI-0022", "REQ-AI-0023", "REQ-AI-0026", "REQ-AI-0027", "REQ-AI-0028", "REQ-AI-0030", "REQ-AI-0032", "REQ-AI-0034", "NFR-AI-0001", "ANC-002", "ANC-003", "ANC-012", "ANC-013", "ANC-017", "ANC-019", "ANC-020", "ANC-021"]
 depends = ["invoke-env: EnvSource trait and registry; profiles name a source (D6)"]
 
 # sc-config (D3: dotenv layer, per-directory resolution and cache). Evidence at
@@ -181,8 +181,8 @@ id = "ai-ollama"
 wave = 2
 module = "sc-ai"
 paths = ["crates/sc-ai/src/ollama/**"]
-items = ["Ollama HTTP streaming adapter; chunk/split-record/EOF fixture tests; live smoke run (AI-04); Stop keeps partial text (AI-07)"]
-records = ["ANC-004", "ANC-007"]
+items = ["Ollama HTTP streaming adapter; history assembly that carries completed turns and omits interrupted answers (REQ-AI-0015); chunk/split-record/EOF fixture tests; live smoke run (AI-04); Stop keeps partial text (AI-07)"]
+records = ["REQ-AI-0015", "REQ-AI-0016", "ANC-004", "ANC-007"]
 depends = ["ai-core: backend adapter trait and event store"]
 
 [[tracks]]
@@ -190,17 +190,17 @@ id = "ui-panel"
 wave = 2
 module = "sc-runtime-ui"
 paths = ["packages/sc-runtime-ui/src/ai/**", "packages/sc-runtime-ui/package.json"]
-items = ["separate ./ai export entry point (package has one export today: package.json; src/index.ts:1-8); Nuxt UI >=4.7.0 only there (D1)", "chat panel over events_after + SSE tail with reconnect replay exactly once (AI-08)", "acceptance: a non-panel page's computed styles unchanged after the panel opens (D1)", "Playwright: keyboard, focus, scroll, Jump to latest, narrow viewport, IME composition (AI-11)", "npm audit delta triaged (D1)"]
-records = ["ANC-008", "ANC-011", "ANC-022"]
-depends = ["ai-core: ops and events_after", "spike-sse: SSE route shape"]
+items = ["separate ./ai export entry point (package has one export today: package.json; src/index.ts:1-8); Nuxt UI >=4.7.0 only there (D1)", "chat panel over events_after + SSE tail with reconnect replay exactly once (AI-08)", "acceptance: a non-panel page's computed styles unchanged after the panel opens (D1)", "Playwright: keyboard, focus, scroll, Jump to latest, narrow viewport, IME composition (AI-11)", "npm audit delta triaged (D1)", "Nuxt UI as optional peer dependency (peerDependenciesMeta) (D12.1)", "approval card states pending/acknowledged/declined/Expired/Unknown; reconnect restores run state and pending approvals (D12.14, D12.16)", "profile selector and run controls from the profiles op (D12.3)", "IME composition, announcements, visible focus, accessible names; narrow desktop and mobile widths (D12.15, D12.17)"]
+records = ["REQ-UI-0003..0011", "REQ-AI-0032", "ANC-008", "ANC-011", "ANC-022"]
+depends = ["ai-core: ops, events_after and profiles", "ai-sse: SSE tail route", "spike-sse: SSE route shape"]
 
 [[tracks]]
 id = "ai-sse"
 wave = 2
 module = "sc-ai"
-paths = ["crates/sc-ai/src/sse.rs"]
+paths = ["crates/sc-ai/src/sse.rs", "crates/sc-runtime/src/router.rs (stream_tests module only)"]
 items = ["cherry-pick scratch/phase-n-sse 7d73121 test router::stream_tests::event_stream_outlives_request_deadline_and_ends_on_drain (paused clock; spike run-phase-n.3: no runtime change needed, project routes already get end_streams_on_drain and the request timeout does not cut an SSE body)", "same-origin SSE tail route built on events_after, mounted as a project route so drain closes it; Origin and Host checks (PRD section 7)"]
-records = ["ANC-008", "ANC-010", "ANC-021"]
+records = ["REQ-AI-0024", "REQ-AI-0025", "REQ-AI-0029", "ANC-008", "ANC-010", "ANC-021"]
 depends = ["ai-core: events_after", "spike-sse: drain and deadline proof"]
 
 [[tracks]]
@@ -236,8 +236,8 @@ id = "ai-codex"
 wave = 3
 module = "sc-ai"
 paths = ["crates/sc-ai/src/codex/**"]
-items = ["Codex adapter over the sc-invoke session mode (AI-10); native thread resume (AI-05); approvals through the matching native request with per-session decision token (AI-06); child-failure and restart recovery with explicit unknown outcome, no automatic redispatch (AI-09)"]
-records = ["ANC-005", "ANC-006", "ANC-009", "ANC-010"]
+items = ["Codex adapter over the sc-invoke session mode (AI-10); native thread resume (AI-05); approvals through the matching native request (AI-06); new child = new generation, never answer old request ids, unsupported requests refused with JSON-RPC error (REQ-AI-0033); one private actor over spawn_session per D11", "dependency-boundary check: sc-ai spawns no process outside sc-invoke (REQ-AI-0017)", "fake-child test through spawn_session with scripted JSON lines (D11 B-6)"]
+records = ["REQ-AI-0017", "REQ-AI-0018", "REQ-AI-0019", "REQ-AI-0021", "REQ-AI-0033", "D11", "ANC-005", "ANC-006", "ANC-009", "ANC-010"]
 depends = ["invoke-session: session spawn API", "ai-core: approvals store and decide op", "ai-sse: SSE tail"]
 
 # Wave 4.
@@ -246,8 +246,8 @@ id = "template-ai"
 wave = 4
 module = "template"
 paths = ["template/**", ".github/workflows/template.yml"]
-items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests (D8 C-3): without ai, no sc-ai in Cargo.lock, no ai routes or OpenAPI paths, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "dotenv and config EnvSource adapters in daemon composition, editable by the consumer, registered as the built-in sources (D6)", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)"]
-records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "template REQ-RUN records for the ai option"]
+items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests (D8 C-3): without ai, no sc-ai in Cargo.lock, no ai routes or OpenAPI paths, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "dotenv and config EnvSource adapters in daemon composition, editable by the consumer, registered as the built-in sources (D6)", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)", "Origin and Host checks on AI command routes (REQ-AI-0025, D12.7)", "Nuxt UI added to the generated ui package only when ai (D12.1)"]
+records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "REQ-RUN-0716..0724", "REQ-AI-0031"]
 depends = ["cfg-api: DirectoryCache, DotEnvSource, StandardContext::for_directory for the dotenv and config EnvSource adapters wired in daemon composition (D6)", "ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env callback"]
 
 [[tracks]]
@@ -255,6 +255,6 @@ id = "docs-upgrade"
 wave = 4
 module = "docs"
 paths = ["docs/upgrade/**", "site/announcements/**"]
-items = ["upgrade guide: <cwd>/.env now loaded for jobs with cwd set (D2); sc-invoke env_passthrough and session mode, sc-cron env_callback, the new sc-ai crate and the ai option; review package"]
+items = ["upgrade guide: named env sources selected per job or invoker (D3, D9: none/map/dotenv/config, opt-in); sc-invoke env_passthrough and session mode, sc-cron source/env/scope fields, doctor, the new sc-ai crate and the ai option; review package incl. stop-to-terminal timings and the MIT notice if copied text ships (D11 B-6, D12.10)"]
 records = ["REQ-RUN-0715"]
 depends = ["template-ai: final option surface"]
