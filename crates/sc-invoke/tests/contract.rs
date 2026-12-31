@@ -639,6 +639,11 @@ async fn selected_environment_reaches_real_child_without_ambient_inheritance() {
         .env_sources_mut()
         .register(Box::new(ConsumerSource))
         .unwrap();
+    let source_name = sc_invoke::EnvSourceName::new("consumer").unwrap();
+    assert_eq!(
+        registry.env_sources().get(&source_name).unwrap().name(),
+        "consumer"
+    );
     let mut j = job("import os,json; print(json.dumps(dict(os.environ)))");
     let cwd = tempfile::tempdir().unwrap();
     j.spec["cwd"] = json!(cwd.path());
