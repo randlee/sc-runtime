@@ -4,7 +4,7 @@ owner_crate_path = "sc_invoke"
 name = "sc-invoke"
 
 [public]
-facade = "JobKind, Job, Env, EnvSource, EnvSourceName, EnvSources, JobEnv, Output, InvokeError, codes, Invoker, Invokers, ProcessInvoker, PythonInvoker, MAX_OUTPUT_BYTES, bound_error"
+facade = "JobKind, Job, Env, EnvSource, EnvSourceName, EnvSources, JobEnv, Output, InvokeError, codes, Invoker, Invokers, ProcessInvoker, PythonInvoker, MAX_OUTPUT_BYTES, bound_error, LaunchSpec, Session, SessionExit, spawn_session"
 
 [implementation]
 type = "library"
