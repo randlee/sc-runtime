@@ -69,7 +69,7 @@ id = "invoke-env"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
-items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D3: merge order cached dotenv-or-config for cwd < env_passthrough < job map < caller Env; source lookup via sc-config cfg-api (details pending grill, D4+)"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D6: EnvSource trait (name; source(cwd) -> Result<Env, Error>) and named registry in sc-invoke; job/spec names a source, app sets a default per invoker kind; merge order cached source for cwd < env_passthrough < job map < caller Env (D3/D4)"]
 records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
 depends = []
 
@@ -89,7 +89,7 @@ module = "sc-cron"
 paths = ["crates/sc-cron/**", "docs/sc-cron/**", "boundaries/sc-cron/**", "docs/api/sc-cron.txt"]
 items = ["named env-callback registry on Cron beside invokers (lib.rs:157), registered once through a builder method like with_clock (lib.rs:191-206)", "NewSchedule/Schedule gain optional env_callback: Option<String> with #[serde(default)] so old body rows still decode (lib.rs:69-118); Cron::add rejects an unregistered name (lib.rs:207-255)", "run path lib.rs:306: named callback if set, else CronApp::env; error behaviour unchanged (REQ-CRON-0109)", "no env map stored in the row (ANC-014)"]
 records = ["REQ-CRON-0101", "REQ-CRON-0108", "REQ-CRON-0109", "REQ-CRON-0110", "ANC-014"]
-depends = ["cfg-api: DirectoryCache and DotEnvSource for the dotenv and config env-source options (D3), if the job's cwd source is resolved in sc-cron rather than by sc-invoke"]
+depends = ["invoke-env: EnvSource trait and registry (D6)"]
 
 [[tracks]]
 id = "ai-core"
@@ -98,28 +98,12 @@ module = "sc-ai"
 paths = ["crates/sc-ai/src/{lib,error,model,store,ops,profile}.rs", "crates/sc-ai/sql/**", "docs/sc-ai/**", "boundaries/sc-ai/**", "docs/api/sc-ai.txt", "Cargo.toml"]
 items = ["new published crate sc-ai (workspace member, README, boundaries manifest; edits allowed_dependents of sc-invoke, sc-storage, sc-command)", "error_codes! AI.* (AI.BACKEND_UNAVAILABLE, AI.MODEL_MISSING, AI.CODEX_UNAUTHENTICATED, AI.WORKSPACE_REFUSED, AI.OUTCOME_UNKNOWN)", "session, run, event, approval StorageRows; schema SQL per backend applied by the app; event + projection in one transaction with retry_conflict (ANC-012)", "backend adapter trait and profile type (executable, args, env, env_passthrough, workspace; none required; secret values redacted in Debug and errors)", "sc-command ops create, send, stop, decide, events_after(session, cursor) paged; request-ID idempotency and per-session turn serialization (ANC-003, ANC-021)", "deterministic fixture adapter driving the ops in tests"]
 records = ["new docs/sc-ai records", "ANC-002", "ANC-003", "ANC-012", "ANC-013", "ANC-017", "ANC-019", "ANC-020", "ANC-021"]
-depends = ["cfg-api: StandardContext::for_directory, DirectoryCache and DotEnvSource for the profile's map+config and map+dotenv env sources (D3)"]
+depends = ["invoke-env: EnvSource trait and registry; profiles name a source (D6)"]
 
 # sc-config (D3: dotenv layer, per-directory resolution and cache). Evidence at
 # plan/phase-n 4ad6ab4. No item uses the invoke-env output: sc-config does not
 # depend on sc-invoke (boundaries/sc-config/sc-config.toml forbidden_edges and
 # allowed_dependencies), so there is no depends line on invoke-env.
-[[tracks]]
-id = "cfg-records"
-wave = 1
-module = "sc-config"
-paths = ["docs/sc-config/requirements.md", "docs/sc-config/architecture.md"]
-items = [
-  "records-only track, lands first; the three code tracks below cite its ids",
-  "amend NFR-CFG-0003 (requirements.md:2182-2230): statements 3 'MUST NOT watch files for changes' and 4 'MUST NOT reload configuration after a load has returned' stay for Layers/load/StandardLayers; add that the per-directory cache re-reads only inside a caller's own call, after a modification-time check, never in the background; success criterion 4 (load, rewrite, first value unchanged, second explicit load new) stays and gains a cache test",
-  "amend ADR-CFG-0003 (architecture.md:340-395,420-445): decision 4 'does not watch files, reload, or notify callers' and consequence 'A program that wants live reload in v0.1 must call load again itself' get the same carve-out; decision 1 'holds no other dependency' gains dotenvy; alternatives 'Async and reload support inside sc-config' stays rejected (the cache adds no thread, task, watcher or runtime)",
-  "amend NFR-CFG-0002 (requirements.md:2013-2065): '[dependencies] MUST contain exactly the keys serde, serde_json, sc-error, serde-saphyr and toml' becomes that list plus dotenvy, minimum version only (dotenvy = \">=<current>\", no upper bound); the two cargo tree acceptance lines gain dotenvy",
-  "amend NFR-CFG-0008 (requirements.md:1975-2011) only by a criterion: dotenvy is used through its parse iterator (from_path_iter or from_read_iter), never the variants that call std::env::set_var, and grep env::set_var returns no match",
-  "new REQ-CFG records, one testable statement each: DotEnvSource reads <dir>/.env; missing file is empty; unreadable or malformed is a typed CFG.* code; values never in error text, fields, Debug or logs; DirectoryCache keyed by directory, stat before each use, hit does not parse, change re-reads; StandardContext resolves for any directory; owner words from D3 (decisions.md:9)",
-]
-records = ["NFR-CFG-0003", "ADR-CFG-0003", "NFR-CFG-0002", "NFR-CFG-0008", "REQ-CFG-0040", "REQ-RUN-0005", "new REQ-CFG dotenv, directory-resolution and cache records"]
-depends = []
-
 [[tracks]]
 id = "cfg-dotenv"
 wave = 1
@@ -134,7 +118,7 @@ items = [
   "tests: missing, empty, valid, quoted, malformed, unreadable (directory named .env), and an assertion that no error Display, Debug or field contains a value; deterministic, temp dirs only",
 ]
 records = ["NFR-CFG-0002", "NFR-CFG-0005", "NFR-CFG-0008", "new REQ-CFG DotEnvSource records"]
-depends = ["cfg-records: amended NFR-CFG-0002 and new DotEnvSource records"]
+depends = []
 
 [[tracks]]
 id = "cfg-dir-layers"
@@ -149,7 +133,7 @@ items = [
   "tests: two temp directories with different .sc/ project files resolve to different values from one declared stack",
 ]
 records = ["REQ-CFG-0040", "REQ-CFG-0042", "new REQ-CFG directory-resolution record"]
-depends = ["cfg-records: directory-resolution record"]
+depends = []
 
 [[tracks]]
 id = "cfg-dir-cache"
@@ -161,11 +145,11 @@ items = [
   "DirectoryCache: HashMap<PathBuf, Entry> behind a Mutex (no thread, task or watcher), keyed by directory; Entry holds the Resolved, the dotenv pairs and the (path, Option<modified>) stamps of every candidate file from cfg-dir-layers plus <dir>/.env",
   "get(dir) -> Result<Arc<Resolved>, sc_error::Error>: stat each stamped path through the injected seam; all stamps equal = return the held value with no read and no parse; any differs, appeared or vanished = rebuild that directory only. Errors are not cached",
   "seam: trait FileStamp { fn modified(&self, path: &Path) -> Result<Option<SystemTime>, sc_error::Error> } with a std::fs-backed default; tests supply a scripted implementation that changes returned stamps between calls, and count loads through a counting LayerSource. No sleeps, no real mtime races, no wall clock; the hit path is asserted by zero source loads",
-  "distinct directories do not invalidate each other; a bound on entries is an owner open detail (D3 'grill session, D4+'), not decided here",
-  "known limit, recorded in the REQ: equal modification time with changed content is not seen (coarse filesystem timestamps); the cache compares stamps for equality, not ordering, so a restored older file is seen",
+  "distinct directories do not invalidate each other; entries expire after a TTL (default 60 minutes) and the entry count is bounded by a configurable limit (D4.6)",
+  "stamp = modification time, size and file identity over every candidate file, absent ones included; reads are atomic, a caller sees the old or the new file, never a mix; same-second races accepted (D4.5)",
 ]
 records = ["NFR-CFG-0003", "ADR-CFG-0003", "new REQ-CFG cache records"]
-depends = ["cfg-records: cache and NFR-CFG-0003 carve-out", "cfg-dir-layers: Resolved::files and candidate paths, StandardContext::for_directory", "cfg-dotenv: DotEnvSource (its .env is stamped and part of the cached resolution)"]
+depends = ["cfg-dir-layers: Resolved::files and candidate paths, StandardContext::for_directory", "cfg-dotenv: DotEnvSource (its .env is stamped and part of the cached resolution)"]
 
 [[tracks]]
 id = "cfg-api"
@@ -262,9 +246,9 @@ id = "template-ai"
 wave = 4
 module = "template"
 paths = ["template/**", ".github/workflows/template.yml"]
-items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests: without ai, no sc-ai, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)"]
+items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests: without ai, no sc-ai, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "dotenv and config EnvSource adapters in daemon composition, editable by the consumer, registered as the built-in sources (D6)", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)"]
 records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "template REQ-RUN records for the ai option"]
-depends = ["ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env callback"]
+depends = ["cfg-api: DirectoryCache, DotEnvSource, StandardContext::for_directory for the dotenv and config EnvSource adapters wired in daemon composition (D6)", "ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env callback"]
 
 [[tracks]]
 id = "docs-upgrade"
