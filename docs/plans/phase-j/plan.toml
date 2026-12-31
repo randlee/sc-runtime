@@ -77,7 +77,8 @@ frozen = true
 crate = "sc-invoke"
 # independent = 476; no difference
 baseline = 476
-target = 630
+# pyr ruling (2026-12-31): phase-n 1.1 env sources + 1.2 session mode = 1025; hex-arch-1 reviewed (reuses spawn_tree/drain/feed/reap_killed/Capped, no copies; root cause: phase-n growth with no target set)
+target = 1025
 frozen = true
 
 [[reduce]]
