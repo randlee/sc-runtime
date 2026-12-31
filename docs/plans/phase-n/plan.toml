@@ -182,6 +182,15 @@ items = [
 records = ["REQ-RUN-0005", "NFR-CFG-0002", "NFR-CFG-0005"]
 depends = ["cfg-dotenv: DotEnvSource", "cfg-dir-layers: StandardContext::for_directory, Resolved::files", "cfg-dir-cache: DirectoryCache, FileStamp"]
 
+[[tracks]]
+id = "doctor"
+wave = 1
+module = "sc-command"
+paths = ["crates/sc-command/src/doctor.rs", "docs/sc-command/**", "docs/api/sc-command.txt", "boundaries/sc-command/**"]
+items = ["Doctor check trait: name, async check() -> Vec<Finding{level: ok|warn|error, message, hint}> (D5)", "open registry: subsystems and consumers register checks through one public call at daemon composition; no privileged built-in path (D5)", "one `doctor` op on HTTP and MCP via Ops::add (crates/sc-command/src/ops.rs:115-149); skip list input", "deterministic tests with scripted checks"]
+records = ["new REQ-CMD doctor records", "ADR-RUN-0003", "D5"]
+depends = []
+
 # Wave 2.
 [[tracks]]
 id = "ai-ollama"
@@ -226,7 +235,7 @@ id = "template-ai"
 wave = 4
 module = "template"
 paths = ["template/**", ".github/workflows/template.yml"]
-items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests: without ai, no sc-ai, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "profile config section from sc-config with host CLI overrides (AI-13)"]
+items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests: without ai, no sc-ai, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)"]
 records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "template REQ-RUN records for the ai option"]
 depends = ["ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env callback"]
 
