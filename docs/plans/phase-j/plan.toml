@@ -91,7 +91,8 @@ frozen = true
 crate = "sc-runtime"
 # independent = 1103; independent includes constants and test-scope closings; sc-lint misses dereferences and code after cfg(test) parameter
 baseline = 1065
-target = 1235
+# pyr ruling (2026-12-31): phase-n 2.6 doctor checks (MCP logical-session count per D5a(c), serving guard, DaemonBuilder::doctors seam, D34) = +174 over 1257 (incl. +4 lint-length helper); hex-arch-1 reviewed twice (over-build trimmed from +209), remainder needed
+target = 1431
 frozen = true
 
 [[reduce]]
