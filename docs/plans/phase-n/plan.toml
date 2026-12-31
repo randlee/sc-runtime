@@ -69,7 +69,7 @@ id = "invoke-env"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
-items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D2: when cwd is set, read <cwd>/.env each run (dotenvy); precedence .env < env_passthrough < caller Env; missing file ok, malformed file is a typed error; values never logged"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D2 REOPENED: .env design pending owner decision"]
 records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
 depends = []
 
