@@ -153,3 +153,10 @@ Where possible, a design choice removes the conflict instead of an ADR change. A
 - doctor-runtime: internal registration.
 - cfg-api: FileStamp is private.
 - ai-core: lists REQ-RUN-0005.
+
+## D15 — Records pass 3 follow-ups (no new contradictions; 29 of 29 D14 items reflected)
+
+- **(1) Probe dependencies:** the database probe sprints drop their dependency on the doctor sprint, because the probes do not use the Doctor trait (D14.1).
+- **(2) "finding" in REQ-DBSQ-0102 and REQ-DBSX-0008:** means an adapter-local result value, not sc-command's finding type. The adapters gain no sc-command edge (D14.1). The template maps it to a Doctor finding. This is recorded on both sprint beads; no record change.
+- **(3) ADR-RUN-0003 proposed amendment:** it mirrors REQ-RUN-0005 in full. sc-ai also joins the allowed dependents of sc-storage and sc-command. Rand ratifies the full mirror, and the plan PR says so.
+- **(4) REQ-INV-0020 title** is narrower than its statement. Declined: cosmetic, and it binds nothing.

@@ -210,7 +210,7 @@ module = "sc-runtime-db-sqlite"
 paths = ["crates/sc-runtime-db-sqlite/src/doctor.rs"]
 items = ["health probe method on the existing SharedDb handle: writer thread alive, database file readable and writable; no crate-root export, no sc-command edge (D14.1)"]
 records = ["REQ-DBSQ-0102", "D5a"]
-depends = ["doctor: Doctor trait and registry"]
+depends = []
 
 [[tracks]]
 id = "doctor-db-sqlx"
@@ -219,7 +219,7 @@ module = "sc-runtime-db-sqlx"
 paths = ["crates/sc-runtime-db-sqlx/src/doctor.rs"]
 items = ["health probe method on the existing handle per backend (Postgres, MySQL): can connect, pool not exhausted; no sc-command edge (D14.1)"]
 records = ["REQ-DBSX-0008", "D5a"]
-depends = ["doctor: Doctor trait and registry"]
+depends = []
 
 [[tracks]]
 id = "doctor-cron"
