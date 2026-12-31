@@ -219,6 +219,33 @@ items = ["same-origin SSE tail route built on events_after, mounted as a project
 records = ["ANC-008", "ANC-010", "ANC-021"]
 depends = ["ai-core: events_after", "spike-sse: drain and deadline proof"]
 
+[[tracks]]
+id = "doctor-db-sqlite"
+wave = 2
+module = "sc-runtime-db-sqlite"
+paths = ["crates/sc-runtime-db-sqlite/src/doctor.rs"]
+items = ["doctor check: writer thread alive, database file readable and writable (D5a)"]
+records = ["D5a"]
+depends = ["doctor: Doctor trait and registry"]
+
+[[tracks]]
+id = "doctor-db-sqlx"
+wave = 2
+module = "sc-runtime-db-sqlx"
+paths = ["crates/sc-runtime-db-sqlx/src/doctor.rs"]
+items = ["doctor check per backend (Postgres, MySQL): can connect, pool not exhausted (D5a)"]
+records = ["D5a"]
+depends = ["doctor: Doctor trait and registry"]
+
+[[tracks]]
+id = "doctor-runtime"
+wave = 2
+module = "sc-runtime"
+paths = ["crates/sc-runtime/src/doctor.rs", "crates/sc-runtime/src/router.rs"]
+items = ["doctor check: HTTP listener bound and serving (D5a)", "doctor check: MCP endpoint mounted and connected-client count; verify rmcp session-manager count, else count sessions in the /mcp mount (router.rs:579-600) (D5a)"]
+records = ["D5a", "ADR-RUN-0003"]
+depends = ["doctor: Doctor trait and registry"]
+
 # Wave 3.
 [[tracks]]
 id = "ai-codex"
