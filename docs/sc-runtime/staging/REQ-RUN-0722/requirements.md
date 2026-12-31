@@ -1,16 +1,16 @@
 # Requirement: Generated cron result handling has a failure branch
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-RUN-0722: Generated cron result handling has a failure branch
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

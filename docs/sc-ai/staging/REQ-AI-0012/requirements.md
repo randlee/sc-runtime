@@ -1,16 +1,16 @@
 # Requirement: Event delivery and message size are bounded
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-AI-0012: Event delivery and message size are bounded
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

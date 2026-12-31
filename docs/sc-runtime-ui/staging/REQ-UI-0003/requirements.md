@@ -1,16 +1,16 @@
 # Requirement: The AI panel ships as a separate ./ai entry point
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-UI-0003: The AI panel ships as a separate ./ai entry point
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

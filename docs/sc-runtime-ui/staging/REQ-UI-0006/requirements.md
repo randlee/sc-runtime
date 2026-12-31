@@ -1,16 +1,16 @@
 # Requirement: Panel reconnect replays events exactly once
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-UI-0006: Panel reconnect replays events exactly once
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

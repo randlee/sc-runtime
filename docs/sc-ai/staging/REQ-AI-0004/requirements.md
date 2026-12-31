@@ -1,16 +1,16 @@
 # Requirement: Create and send are idempotent by request id
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-AI-0004: Create and send are idempotent by request id
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

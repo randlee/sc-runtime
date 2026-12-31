@@ -1,17 +1,17 @@
 # Decision: All AI code lives in one published crate, sc-ai, on sc-invoke, sc-storage and sc-command
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
-**Decision Date:** 2026-12-31  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
+**Decision Date:** 2026-12-31
 
 ---
 
 ## ADR-AI-0001: All AI code lives in one published crate, sc-ai, on sc-invoke, sc-storage and sc-command
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Context
 
@@ -47,109 +47,11 @@ D7.7: gate the daemon parts behind a default `server` feature.
 
 **Pros:**
 
-- L
-- e
-- t
-- s
--  
-- a
--  
-- c
-- l
-- i
-- e
-- n
-- t
-- -
-- o
-- n
-- l
-- y
--  
-- c
-- o
-- n
-- s
-- u
-- m
-- e
-- r
--  
-- d
-- e
-- p
-- e
-- n
-- d
--  
-- o
-- n
--  
-- s
-- c
-- -
-- a
-- i
--  
-- t
-- y
-- p
-- e
-- s
--  
-- w
-- i
-- t
-- h
-- o
-- u
-- t
--  
-- d
-- a
-- e
-- m
-- o
-- n
--  
-- c
-- o
-- d
-- e
-- .
+- Lets a client-only consumer depend on sc-ai types without daemon code.
 
 **Cons:**
 
-- A
-- d
-- d
-- s
--  
-- a
--  
-- f
-- e
-- a
-- t
-- u
-- r
-- e
--  
-- m
-- a
-- t
-- r
-- i
-- x
--  
-- t
-- o
--  
-- t
-- e
-- s
-- t
-- .
+- Adds a feature matrix to test.
 
 **Why Rejected:**
 
@@ -163,73 +65,11 @@ Put AI storage, operations and adapters into the crates they touch.
 
 **Pros:**
 
-- N
-- o
--  
-- n
-- e
-- w
--  
-- c
-- r
-- a
-- t
-- e
--  
-- t
-- o
--  
-- p
-- u
-- b
-- l
-- i
-- s
-- h
-- .
+- No new crate to publish.
 
 **Cons:**
 
-- E
-- v
-- e
-- r
-- y
--  
-- g
-- e
-- n
-- e
-- r
-- a
-- t
-- e
-- d
--  
-- a
-- p
-- p
--  
-- w
-- o
-- u
-- l
-- d
--  
-- c
-- a
-- r
-- r
-- y
--  
-- A
-- I
--  
-- c
-- o
-- d
-- e
-- .
+- Every generated app would carry AI code.
 
 **Why Rejected:**
 

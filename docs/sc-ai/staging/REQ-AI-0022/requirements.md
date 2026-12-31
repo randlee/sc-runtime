@@ -1,16 +1,16 @@
 # Requirement: Recovery marks unknown outcomes without redispatch
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-AI-0022: Recovery marks unknown outcomes without redispatch
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

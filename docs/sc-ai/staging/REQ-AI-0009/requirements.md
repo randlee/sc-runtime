@@ -1,16 +1,16 @@
 # Requirement: Profile requires a backend and embeds the sc-invoke launch fragment
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-AI-0009: Profile requires a backend and embeds the sc-invoke launch fragment
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

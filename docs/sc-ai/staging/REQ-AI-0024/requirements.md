@@ -1,16 +1,16 @@
 # Requirement: SSE tail replays committed events after a cursor
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ---
 
 ## REQ-AI-0024: SSE tail replays committed events after a cursor
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 
