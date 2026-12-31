@@ -46,6 +46,12 @@ target = 950  # pyr ruling run-phase-l.33 (2026-12-25)
 frozen = true
 
 [[reduce]]
+crate = "sc-ai"
+# pyr ruling (2026-12-31): new crate, phase-n 1.4 ai-core = 1782 after hex-arch-1 cut ~200 lines of repetition/over-build and added ~70 for stop-before-open and late-terminal fixes; waves 2-3 (2.1, 2.3, 3.1) growth comes back as budget requests
+baseline = 0
+target = 1782
+
+[[reduce]]
 crate = "sc-config"
 # independent = 1743; independent includes constants; sc-lint misses two leading-* dereferences
 baseline = 1727
