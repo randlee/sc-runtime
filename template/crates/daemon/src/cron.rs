@@ -7,8 +7,11 @@ use api_types::{
 };
 use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
 use sc_error::Error;
+use sc_invoke::{Invoker, Invokers, Job, JobEnv, JobKind};
+#[cfg(test)]
 use sc_error::Error as InvokeError;
-use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, codes};
+#[cfg(test)]
+use sc_invoke::codes;
 use sc_runtime_db_sqlite::SharedDb;
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,28 +50,19 @@ impl Default for EnvironmentConfig {
     }
 }
 
-struct App {
-    allowed_environment: Vec<String>,
-    lookup: fn(&str) -> Option<std::ffi::OsString>,
+struct App;
+impl CronApp for App {}
+
+pub(crate) fn allowed_environment(value: &Value) -> Result<Vec<String>, Error> {
+    let config = parse_config(value)?;
+    Ok(config.environment.allow_process)
 }
 
-#[async_trait::async_trait]
-impl CronApp for App {
-    fn env(&self, _schedule: &Schedule) -> Result<Env, InvokeError> {
-        self.allowed_environment
-            .iter()
-            .filter_map(|name| (self.lookup)(name).map(|value| (name, value)))
-            .map(|(name, value)| {
-                value
-                    .into_string()
-                    .map(|value| (name.clone(), value))
-                    .map_err(|_| {
-                        codes::invalid_spec(format!(
-                            "configured environment variable {name} is not Unicode"
-                        ))
-                    })
-            })
-            .collect()
+fn parse_config(value: &Value) -> Result<Config, Error> {
+    if value.is_null() {
+        Ok(Config::default())
+    } else {
+        serde_json::from_value::<Config>(value.clone()).map_err(startup_failure)
     }
 }
 
@@ -82,11 +76,7 @@ pub fn open(
     database: SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
 ) -> Result<Scheduler, sc_error::Error> {
-    let config = if value.is_null() {
-        Config::default()
-    } else {
-        serde_json::from_value::<Config>(value.clone()).map_err(startup_failure)?
-    };
+    let config = parse_config(value)?;
     database
         .apply_schema(SCHEDULES_SCHEMA)
         .map_err(startup_failure)?;
@@ -104,10 +94,7 @@ pub fn open(
     let mut cron = Cron::new(
         database,
         Arc::new(invokers),
-        Arc::new(App {
-            allowed_environment: config.environment.allow_process,
-            lookup: |name| std::env::var_os(name),
-        }),
+        Arc::new(App),
     )
     .with_log(logger, config.log_level);
     if let Some(limit) = config.max_schedule_rows.and_then(std::num::NonZeroU64::new) {
@@ -124,9 +111,42 @@ fn startup_failure(error: impl std::fmt::Display) -> Error {
 /// The scheduler on the application's shared SQLite database.
 pub type Scheduler = Cron<SharedDb>;
 
-pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, Error> {
+pub(crate) async fn add(
+    cron: Scheduler,
+    allow_process: &[String],
+    request: CronAdd,
+) -> Result<CronScheduleId, Error> {
     let job = request.job;
     let kind = JobKind::new(&job.kind).map_err(|error| api_types::input_error(&error.message()))?;
+    let env_source = match job.spec.get("env_source") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(source)) => Some(source.clone()),
+        Some(_) => return Err(api_types::input_error("job env_source must be a string")),
+    };
+    let env = job
+        .spec
+        .get("env")
+        .cloned()
+        .map(serde_json::from_value::<JobEnv>)
+        .transpose()
+        .map_err(|error| api_types::input_error(&error.to_string()))?
+        .unwrap_or_default();
+    let mut env_passthrough = job
+        .spec
+        .get("env_passthrough")
+        .cloned()
+        .map(serde_json::from_value::<Vec<String>>)
+        .transpose()
+        .map_err(|error| api_types::input_error(&error.to_string()))?
+        .unwrap_or_default();
+    for name in allow_process {
+        if !env_passthrough
+            .iter()
+            .any(|existing| existing.eq_ignore_ascii_case(name))
+        {
+            env_passthrough.push(name.clone());
+        }
+    }
     let id = cron
         .add(NewSchedule {
             name: request.name,
@@ -137,6 +157,9 @@ pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronSchedul
                 timeout: job.timeout,
             },
             input: request.input,
+            env,
+            env_source,
+            env_passthrough,
         })
         .await?;
     Ok(CronScheduleId { id: id.get() })
@@ -197,10 +220,9 @@ fn schedule(value: Schedule) -> CronSchedule {
 
 #[cfg(test)]
 mod tests {
-    use super::{InvokeError, add, codes, list, open, trigger};
+    use super::{InvokeError, add as add_with_allowlist, codes, list, open, trigger};
     use api_types::{CronAdd, CronId, CronList};
     use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
-    use sc_cron::CronApp;
     use sc_error::Error as StorageError;
     use sc_observability_types::{LogEvent, ServiceName, v2};
     use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
@@ -285,7 +307,7 @@ mod tests {
     async fn invalid_cron_expression_is_a_bad_request() {
         let cron = open_with_config(default_cron_config());
         let mut ops = sc_command::Ops::new();
-        crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron));
+        crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron), Vec::new());
         let (router, _) = ops
             .build()
             .expect("cron registrations")
@@ -342,13 +364,10 @@ mod tests {
                 let cron = sc_cron::Cron::new(
                     database,
                     Arc::new(invokers),
-                    Arc::new(super::App {
-                        allowed_environment: Vec::new(),
-                        lookup: |_| None,
-                    }),
+                    Arc::new(super::App),
                 );
                 let mut ops = sc_command::Ops::new();
-                crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron));
+                crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron), Vec::new());
                 let (router, _) = ops
                     .build()
                     .expect("cron registrations")
@@ -365,7 +384,7 @@ mod tests {
                     "cron": "0 * * * * *",
                     "job": {
                         "kind": job_kind,
-                        "spec": null,
+                        "spec": {},
                         "timeout": {"secs": 1800, "nanos": 0}
                     },
                     "input": null
@@ -563,66 +582,59 @@ mod tests {
         config.get("cron").cloned().unwrap_or(Value::Null)
     }
 
-    fn fixture_schedule() -> sc_cron::Schedule {
-        serde_json::from_value(json!({
-            "id": 1,
-            "name": "environment-check",
-            "cron": "* * * * * *",
-            "job": {
-                "kind": "process",
-                "spec": {"argv": ["unused"]},
-                "timeout": {"secs": 1, "nanos": 0}
-            },
-            "input": null,
-            "enabled": true,
-            "next_due_at": "1970-01-01T00:00:00Z",
-            "last_run_at": null,
-            "last_error": null
-        }))
-        .expect("fixed schedule is valid")
-    }
-
-    fn default_app(lookup: fn(&str) -> Option<std::ffi::OsString>) -> super::App {
-        let config: super::Config = serde_json::from_value(default_cron_config())
-            .expect("generated cron defaults are valid");
-        super::App {
-            allowed_environment: config.environment.allow_process,
-            lookup,
-        }
-    }
-
     #[test]
-    fn app_env_passes_only_allowlisted_variables() {
-        let app = default_app(|name| match name {
-            "PATH" => Some("/fixture/path".into()),
-            "HOME" => Some("/fixture/home".into()),
-            "OUTSIDE_CRON_ALLOWLIST" => Some("must-not-leak".into()),
-            _ => None,
-        });
-        let env = app
-            .env(&fixture_schedule())
-            .expect("allowlisted environment is valid");
+    fn config_exposes_the_default_passthrough_names() {
+        let names = super::allowed_environment(&default_cron_config())
+            .expect("generated cron defaults are valid");
         assert_eq!(
-            env,
-            std::collections::BTreeMap::from([
-                ("PATH".to_owned(), "/fixture/path".to_owned()),
-                ("HOME".to_owned(), "/fixture/home".to_owned()),
-            ])
+            names,
+            vec!["PATH".to_owned(), "HOME".to_owned()]
         );
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn app_env_refuses_a_non_unicode_allowlisted_variable() {
-        use std::os::unix::ffi::OsStringExt;
-        let app = default_app(|name| {
-            (name == "PATH").then(|| std::ffi::OsString::from_vec(vec![0x66, 0xff]))
-        });
-        let error = app
-            .env(&fixture_schedule())
-            .expect_err("a non-Unicode value is refused");
-        assert_eq!(error.code(), codes::INVALID_SPEC);
-        assert!(error.message().contains("PATH"), "{}", error.message());
+    async fn add(
+        cron: sc_cron::Cron<SharedDb>,
+        request: CronAdd,
+    ) -> Result<api_types::CronScheduleId, sc_error::Error> {
+        let allow_process = super::allowed_environment(&default_cron_config())?;
+        add_with_allowlist(cron, &allow_process, request).await
+    }
+
+    #[tokio::test]
+    async fn app_env_passes_only_allowlisted_variables() {
+        let cron = open_with_config(default_cron_config());
+        let allow_process =
+            super::allowed_environment(&default_cron_config()).expect("cron allow list");
+        let request: CronAdd = serde_json::from_value(json!({
+            "name": "path-visible",
+            "cron": "0 * * * * *",
+            "job": {
+                "kind": "process",
+                "spec": {
+                    "argv": [python_command(), "-c", "import os,sys; sys.exit(0 if os.environ.get('PATH') else 2)"],
+                    "env_passthrough": ["PATH"]
+                },
+                "timeout": {"secs": 10, "nanos": 0}
+            },
+            "input": null
+        }))
+        .expect("typed process job");
+        let added = add_with_allowlist(cron.clone(), &allow_process, request)
+            .await
+            .expect("schedule with no source is accepted");
+        let scheduled = cron
+            .list()
+            .await
+            .expect("schedule listing")
+            .into_iter()
+            .find(|schedule| schedule.id.get() == added.id)
+            .expect("schedule exists");
+        assert_eq!(scheduled.env_source, None);
+        assert_eq!(scheduled.env_passthrough, vec!["PATH", "HOME"]);
+        let result = trigger(cron, CronId { id: added.id })
+            .await
+            .expect("process sees allowlisted PATH");
+        assert!(result.0.is_empty(), "{result:?}");
     }
 
     fn python_command() -> &'static str {

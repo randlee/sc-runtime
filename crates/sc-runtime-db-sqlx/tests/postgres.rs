@@ -280,3 +280,29 @@ async fn transaction_with_caught_statement_error_commits_nothing() {
     drop(store);
     db.close().await;
 }
+
+// REQ-DBSX-0008: actual driver and pool states, with no timeout-based assertion.
+#[tokio::test]
+async fn doctor_checks_live_connection_and_pool_states() {
+    let Some(url) = configured_url() else {
+        assert!(
+            std::env::var_os("REQUIRE_POSTGRES").is_none(),
+            "POSTGRES_DATABASE_URL required"
+        );
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .max_connections(1)
+        .connect_lazy(&url)
+        .unwrap();
+    let store = EngineStore::new(pool.clone());
+    store.health_check().await.unwrap();
+    let mut held = pool.acquire().await.unwrap();
+    let error = store.health_check().await.unwrap_err();
+    assert_eq!(error.code(), sc_storage::codes::TIMEOUT);
+    held.return_to_pool().await;
+    store.health_check().await.unwrap();
+    pool.close().await;
+    let error = store.health_check().await.unwrap_err();
+    assert_eq!(error.code(), sc_storage::codes::CLOSED);
+}

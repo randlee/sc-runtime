@@ -70,12 +70,18 @@ impl<'de> serde_core::de::Deserialize<'de> for sc_cron::CronExpr
 pub fn sc_cron::CronExpr::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct sc_cron::NewSchedule
 pub sc_cron::NewSchedule::cron: alloc::string::String
+pub sc_cron::NewSchedule::env: sc_invoke::env::JobEnv
+pub sc_cron::NewSchedule::env_passthrough: alloc::vec::Vec<alloc::string::String>
+pub sc_cron::NewSchedule::env_source: core::option::Option<alloc::string::String>
 pub sc_cron::NewSchedule::input: serde_json::value::Value
 pub sc_cron::NewSchedule::job: sc_invoke::Job
 pub sc_cron::NewSchedule::name: alloc::string::String
 pub struct sc_cron::Schedule
 pub sc_cron::Schedule::cron: sc_cron::CronExpr
 pub sc_cron::Schedule::enabled: bool
+pub sc_cron::Schedule::env: sc_invoke::env::JobEnv
+pub sc_cron::Schedule::env_passthrough: alloc::vec::Vec<alloc::string::String>
+pub sc_cron::Schedule::env_source: core::option::Option<alloc::string::String>
 pub sc_cron::Schedule::id: sc_cron::ScheduleId
 pub sc_cron::Schedule::input: serde_json::value::Value
 pub sc_cron::Schedule::job: sc_invoke::Job
@@ -99,6 +105,5 @@ pub trait sc_cron::Clock: core::marker::Send + core::marker::Sync
 pub fn sc_cron::Clock::now(&self) -> sc_cron::Timestamp
 pub fn sc_cron::Clock::sleep_until<'life0, 'async_trait>(&'life0 self, sc_cron::Timestamp) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub trait sc_cron::CronApp: core::marker::Send + core::marker::Sync
-pub fn sc_cron::CronApp::env(&self, &sc_cron::Schedule) -> core::result::Result<sc_invoke::Env, sc_error::error::Error>
 pub fn sc_cron::CronApp::on_result<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_cron::Schedule, &'life2 core::result::Result<sc_invoke::Output, sc_error::error::Error>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub type sc_cron::Timestamp = jiff::timestamp::Timestamp

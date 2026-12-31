@@ -86,6 +86,8 @@ pub async fn run(
             .stores(move || async move {
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
+                let cron_allow_process = crate::cron::allowed_environment(&cron_config)?;
+                #[cfg(feature = "cron")]
                 let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
                 #[cfg(feature = "scripts")]
                 let scripts =
@@ -94,12 +96,12 @@ pub async fn run(
                         .map(std::sync::Arc::new)?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
-                let state = RuntimeStores::new(
+                let state = RuntimeStores::new_with_cron_environment(
                     stores,
                     #[cfg(feature = "scripts")]
                     scripts,
                     #[cfg(feature = "cron")]
-                    Some(cron.clone()),
+                    Some((cron.clone(), cron_allow_process)),
                 )?;
                 #[cfg(feature = "cron")]
                 {
@@ -412,7 +414,21 @@ impl RuntimeStores {
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
     ) -> Result<Self, sc_error::Error> {
-        let built = crate::ops::build_with_scripts(
+        Self::new_with_cron_environment(
+            stores,
+            #[cfg(feature = "scripts")]
+            scripts,
+            #[cfg(feature = "cron")]
+            cron.map(|scheduler| (scheduler, Vec::new())),
+        )
+    }
+
+    pub(crate) fn new_with_cron_environment(
+        stores: service::Stores,
+        #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
+        #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
+    ) -> Result<Self, sc_error::Error> {
+        let built = crate::ops::build_with_cron_environment(
             stores.clone(),
             #[cfg(feature = "scripts")]
             scripts,

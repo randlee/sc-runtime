@@ -20,12 +20,28 @@ pub fn build_with_scripts(
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
 ) -> Result<Built<crate::Server>, Error> {
+    build_with_cron_environment(
+        stores,
+        #[cfg(feature = "scripts")]
+        scripts,
+        #[cfg(feature = "cron")]
+        cron.map(|scheduler| (scheduler, Vec::new())),
+    )
+}
+
+pub(crate) fn build_with_cron_environment(
+    stores: Stores,
+    #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
+    #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
+) -> Result<Built<crate::Server>, Error> {
     registrations(
         Binding::Live(stores),
         #[cfg(feature = "scripts")]
         Binding::Live(scripts),
         #[cfg(feature = "cron")]
-        cron.map(Binding::Live),
+        cron.map(|(scheduler, allow_process)| {
+            (Binding::Live(scheduler), allow_process)
+        }),
     )
 }
 
@@ -39,7 +55,7 @@ pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
         #[cfg(feature = "scripts")]
         Binding::Describe,
         #[cfg(feature = "cron")]
-        Some(Binding::Describe),
+        Some((Binding::Describe, Vec::new())),
     )?;
     let mut openapi = built.http.get_openapi().clone();
     openapi.merge(crate::routes::ready_openapi());
@@ -84,7 +100,7 @@ macro_rules! bind {
 fn registrations(
     stores: Binding<Stores>,
     #[cfg(feature = "scripts")] scripts: Binding<std::sync::Arc<service::scripts::Scripts>>,
-    #[cfg(feature = "cron")] cron: Option<Binding<crate::cron::Scheduler>>,
+    #[cfg(feature = "cron")] cron: Option<(Binding<crate::cron::Scheduler>, Vec<String>)>,
 ) -> Result<Built<crate::Server>, Error> {
     let mut ops = Ops::new();
     ops.add(
@@ -119,8 +135,8 @@ fn registrations(
         );
     }
     #[cfg(feature = "cron")]
-    if let Some(scheduler) = cron {
-        register_cron(&mut ops, scheduler);
+    if let Some((scheduler, allow_process)) = cron {
+        register_cron(&mut ops, scheduler, allow_process);
     }
     #[cfg(feature = "scripts")]
     crate::scripts::register(
@@ -151,11 +167,26 @@ fn registrations(
 pub(crate) fn register_cron(
     ops: &mut Ops<crate::Server>,
     scheduler: Binding<crate::cron::Scheduler>,
+    allow_process: Vec<String>,
 ) {
     use crate::cron;
     use api_types::{CRON_ADD, CRON_DISABLE, CRON_ENABLE, CRON_LIST, CRON_REMOVE, CRON_TRIGGER};
 
-    ops.add(CRON_ADD, surfaces(), bind!(scheduler, cron::add))
+    let scheduler_for_add = scheduler.clone();
+    let allow_process = std::sync::Arc::new(allow_process);
+    ops.add(CRON_ADD, surfaces(), {
+        let allow_process = allow_process.clone();
+        move |request| {
+            let scheduler = scheduler_for_add.clone();
+            let allow_process = allow_process.clone();
+            async move {
+                let Binding::Live(cron) = scheduler else {
+                    return Err(crate::codes::ops_binding_missing());
+                };
+                cron::add(cron, allow_process.as_slice(), request).await
+            }
+        }
+    })
         .add(CRON_LIST, surfaces(), bind!(scheduler, cron::list))
         .add(CRON_REMOVE, surfaces(), bind!(scheduler, cron::remove))
         .add(CRON_ENABLE, surfaces(), bind!(scheduler, cron::enable))
