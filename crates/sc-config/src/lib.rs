@@ -3,6 +3,7 @@
 mod app_name;
 pub mod codes;
 mod constants;
+mod dotenv;
 mod formats;
 mod layers;
 mod load;
@@ -13,6 +14,7 @@ mod write;
 
 pub use app_name::AppName;
 pub use codes::ConfigError;
+pub use dotenv::DotEnvSource;
 pub use layers::{Layer, LayerSource, Layers, Resolved};
 #[cfg(test)]
 pub(crate) use load::Loader;

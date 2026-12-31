@@ -19,6 +19,7 @@ yaml = ["dep:serde-saphyr"]
 toml = ["dep:toml"]
 
 [dependencies]
+dotenvy = { version = ">=0.15.7", default-features = false }
 sc-error = ">=0.2.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

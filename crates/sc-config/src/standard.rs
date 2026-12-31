@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -113,6 +114,13 @@ impl StandardContext {
         self
     }
 
+    /// Retains the captured environment and user and system locations,
+    /// changing only the project root for project and local files.
+    #[must_use]
+    pub fn for_directory(&self, dir: impl Into<PathBuf>) -> Self {
+        self.clone().with_project_root(dir)
+    }
+
     fn variable(&self, name: &OsStr) -> Option<PathBuf> {
         self.environment
             .iter()
@@ -169,7 +177,7 @@ pub struct StandardLayers {
     env_prefixes: Vec<String>,
     aliases: Vec<(String, Vec<String>)>,
     accepts: BTreeMap<AppName, Vec<Vec<String>>>,
-    inserted: Vec<(Slot, Box<dyn LayerSource>)>,
+    inserted: Vec<(Slot, Rc<dyn LayerSource>)>,
 }
 
 impl fmt::Debug for StandardLayers {
@@ -193,6 +201,31 @@ impl StandardLayers {
             accepts: BTreeMap::new(),
             inserted: Vec::new(),
         }
+    }
+
+    /// Reuses this declaration for another project root. Inserted sources
+    /// are shared and run again each time the stack is resolved.
+    #[must_use]
+    pub fn for_directory(&self, dir: impl Into<PathBuf>) -> Self {
+        Self {
+            context: self.context.for_directory(dir),
+            filled: self.filled.clone(),
+            values: self.values.clone(),
+            env_prefixes: self.env_prefixes.clone(),
+            aliases: self.aliases.clone(),
+            accepts: self.accepts.clone(),
+            inserted: self.inserted.clone(),
+        }
+    }
+
+    /// All standard file candidates, including absent paths, in slot order.
+    /// This does no I/O. Custom sources report files read via [`Resolved::files`].
+    pub fn candidate_paths(&self) -> Vec<PathBuf> {
+        SLOTS
+            .into_iter()
+            .flat_map(|slot| self.files(slot))
+            .flat_map(|file| crate::formats::candidates(&file.folder, &file.stem))
+            .collect()
     }
 
     fn fill(mut self, slot: Slot) -> Self {
@@ -252,7 +285,7 @@ impl StandardLayers {
     /// Sources inserted after the same slot stack in insertion order.
     #[must_use]
     pub fn insert(mut self, slot: Slot, source: impl LayerSource + 'static) -> Self {
-        self.inserted.push((slot, Box::new(source)));
+        self.inserted.push((slot, Rc::new(source)));
         self
     }
 
@@ -314,7 +347,7 @@ impl StandardLayers {
                 }
             }
             for (_, source) in self.inserted.extract_if(.., |(after, _)| *after == slot) {
-                layers = layers.push_boxed(source);
+                layers = layers.push_shared(source);
             }
         }
         layers
