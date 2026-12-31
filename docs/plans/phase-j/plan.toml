@@ -46,6 +46,12 @@ target = 950  # pyr ruling run-phase-l.33 (2026-12-25)
 frozen = true
 
 [[reduce]]
+crate = "sc-ai"
+# pyr ruling (2026-12-31): new crate, phase-n 1.4 ai-core = 1782 after hex-arch-1 cut ~200 lines of repetition/over-build and added ~70 for stop-before-open and late-terminal fixes, +19 shared command-lifetime helper (observed defect: aborted stop/decide abandoned an accepted command); waves 2-3 (2.1, 2.3, 3.1) growth comes back as budget requests
+baseline = 0
+target = 1801
+
+[[reduce]]
 crate = "sc-config"
 # independent = 1743; independent includes constants; sc-lint misses two leading-* dereferences
 baseline = 1727
@@ -77,7 +83,8 @@ frozen = true
 crate = "sc-invoke"
 # independent = 476; no difference
 baseline = 476
-target = 630
+# pyr ruling (2026-12-31): phase-n 1.1 env sources + 1.2 session mode = 1025; hex-arch-1 reviewed (reuses spawn_tree/drain/feed/reap_killed/Capped, no copies; root cause: phase-n growth with no target set)
+target = 1025
 frozen = true
 
 [[reduce]]
@@ -91,7 +98,8 @@ frozen = true
 crate = "sc-runtime"
 # independent = 1103; independent includes constants and test-scope closings; sc-lint misses dereferences and code after cfg(test) parameter
 baseline = 1065
-target = 1235
+# pyr ruling (2026-12-31): phase-n 2.6 doctor checks (MCP logical-session count per D5a(c), serving guard, DaemonBuilder::doctors seam, D34) = +174 over 1257 (incl. +4 lint-length helper); hex-arch-1 reviewed twice (over-build trimmed from +209), remainder needed
+target = 1431
 frozen = true
 
 [[reduce]]
