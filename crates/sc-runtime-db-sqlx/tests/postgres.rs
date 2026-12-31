@@ -297,10 +297,10 @@ async fn doctor_checks_live_connection_and_pool_states() {
         .unwrap();
     let store = EngineStore::new(pool.clone());
     store.health_check().await.unwrap();
-    let held = pool.acquire().await.unwrap();
+    let mut held = pool.acquire().await.unwrap();
     let error = store.health_check().await.unwrap_err();
     assert_eq!(error.code(), sc_storage::codes::TIMEOUT);
-    drop(held);
+    held.return_to_pool().await;
     store.health_check().await.unwrap();
     pool.close().await;
     let error = store.health_check().await.unwrap_err();

@@ -14,7 +14,9 @@ pub(crate) async fn health_check<DB: Database>(pool: &Pool<DB>) -> Result<(), sc
         }
         None => return Err(map_error(sqlx::Error::PoolTimedOut)),
     };
-    connection.ping().await.map_err(map_error)
+    let result = connection.ping().await.map_err(map_error);
+    connection.return_to_pool().await;
+    result
 }
 
 #[cfg(test)]
