@@ -49,7 +49,7 @@ frozen = true
 crate = "sc-config"
 # independent = 1743; independent includes constants; sc-lint misses two leading-* dereferences
 baseline = 1727
-target = 1727
+target = 1930  # pyr ruling (2026-12-31): phase-n dotenv, directory layers, cache (1.5-1.7 = 1894, hex-arch-1 found no over-build) plus cfg-api 1.8 re-exports (~35)
 frozen = true
 
 [[reduce]]
