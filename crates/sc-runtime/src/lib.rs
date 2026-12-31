@@ -48,6 +48,7 @@ mod builder;
 pub mod codes;
 mod config;
 mod constants;
+mod doctor;
 mod error;
 mod lock;
 mod mcp_input;

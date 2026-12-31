@@ -70,6 +70,7 @@ pub struct DaemonBuilder<Phase, S = (), StoresFn = (), RoutesFn = ()> {
     routes: RoutesFn,
     /// Erased inside `mcp` so the public builder does not grow a public trait.
     mount: Option<McpMount<S>>,
+    doctors: Option<sc_command::Doctors>,
     control: RunControl,
     shutdown: CancellationToken,
     pub(crate) logger: SharedCanonicalLog,
@@ -97,6 +98,7 @@ impl Daemon {
             stores: (),
             routes: (),
             mount: None,
+            doctors: None,
             control: RunControl::production(),
             shutdown: CancellationToken::new(),
             logger: Arc::new(NoopCanonicalLog::named_or_default("sc-runtime")),
@@ -117,6 +119,7 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
             stores,
             routes,
             mount: None,
+            doctors: self.doctors,
             control: self.control,
             shutdown: self.shutdown,
             logger: self.logger,
@@ -131,6 +134,16 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
     #[must_use]
     pub fn logger(mut self, logger: SharedCanonicalLog) -> Self {
         self.logger = logger;
+        self
+    }
+
+    /// Registers HTTP and MCP checks in the application's shared doctor registry.
+    ///
+    /// Pass the same registry used by `Doctors::add_to`. Checks are registered
+    /// during startup. Omitting this setter leaves doctor registration disabled.
+    #[must_use]
+    pub fn doctors(mut self, doctors: sc_command::Doctors) -> Self {
+        self.doctors = Some(doctors);
         self
     }
 
@@ -310,12 +323,14 @@ where
             stores,
             routes,
             mount,
+            doctors,
             mut control,
             shutdown,
             logger,
             ..
         } = self;
         control.on_bound = Some(Box::new(on_bound));
+        let checks = doctors.map(crate::doctor::register);
         let mut instance = None;
         let mut retained_stores = None;
         let serve_logger = Arc::clone(&logger);
@@ -341,10 +356,7 @@ where
                 *stores_for_cleanup = Some(stores.clone());
                 let router =
                     router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
-                let router = match mount {
-                    Some(mount) => mount(router, stores, drain.clone()),
-                    None => router,
-                };
+                let router = mount_routes(router, stores, mount, drain.clone(), checks.as_ref());
                 let router = config
                     .ui_dir
                     .iter()
@@ -357,6 +369,7 @@ where
             .await?;
             // Keep early signals pending until bind (REQ-RT-0005/REQ-RT-0009).
             // Cancelling startup here would drop stores before application cleanup.
+            let _serving = checks.as_ref().map(|checks| checks.0.serving());
             serve(
                 router,
                 listener,
@@ -374,6 +387,23 @@ where
         drop(instance);
         drop(logger);
         result
+    }
+}
+
+fn mount_routes<S>(
+    router: axum::Router,
+    stores: S,
+    mount: Option<McpMount<S>>,
+    drain: CancellationToken,
+    checks: Option<&(crate::doctor::HttpCheck, crate::doctor::McpCheck)>,
+) -> axum::Router {
+    let Some(mount) = mount else {
+        return router;
+    };
+    let router = mount(router, stores, drain);
+    match checks {
+        Some(checks) => router::with_mcp_doctor(router, checks.1.clone()),
+        None => router,
     }
 }
 

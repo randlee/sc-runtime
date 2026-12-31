@@ -16,7 +16,7 @@
 
 **MUST statements:**
 
-- A `create` or `send` call that repeats an earlier request id with the same payload MUST return the earlier result without creating a second session, message or dispatch.
+- A `create` or `send` call that repeats an earlier request id with the same payload, where a `create` request id is unique across all sessions and a `send` request id is unique within its session (keyed by session id and request id), MUST return the earlier result without creating a second session, message or dispatch.
 - A `create` or `send` call that repeats an earlier request id with a different payload MUST fail with `AI.CONFLICT`.
 
 ### Rationale
