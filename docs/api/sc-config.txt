@@ -140,6 +140,15 @@ pub type sc_config::AppName::Error = sc_error::error::Error
 pub fn sc_config::AppName::try_from(&str) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Display for sc_config::AppName
 pub fn sc_config::AppName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::DotEnvSource
+impl sc_config::DotEnvSource
+pub fn sc_config::DotEnvSource::into_pairs(self) -> alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>
+pub fn sc_config::DotEnvSource::new(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_config::DotEnvSource::with_prefix(self, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::fmt::Debug for sc_config::DotEnvSource
+pub fn sc_config::DotEnvSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl sc_config::LayerSource for sc_config::DotEnvSource
+pub fn sc_config::DotEnvSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_error::error::Error>
 pub struct sc_config::EnvSource
 impl sc_config::EnvSource
 pub fn sc_config::EnvSource::alias<'a>(self, impl core::convert::Into<alloc::string::String>, impl core::convert::AsRef<[&'a str]>) -> Self
@@ -168,6 +177,7 @@ pub fn sc_config::Layers::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt
 pub sc_config::Resolved::value: serde_json::value::Value
 impl sc_config::Resolved
 pub fn sc_config::Resolved::deserialize<T: serde_core::de::DeserializeOwned>(self) -> core::result::Result<T, sc_error::error::Error>
+pub fn sc_config::Resolved::files(&self) -> &[std::path::PathBuf]
 pub fn sc_config::Resolved::rows(&self) -> alloc::vec::Vec<sc_config::ResolvedRow>
 #[non_exhaustive] pub struct sc_config::ResolvedRow
 pub sc_config::ResolvedRow::path: alloc::vec::Vec<alloc::string::String>
@@ -186,6 +196,7 @@ impl core::fmt::Display for sc_config::Source
 pub fn sc_config::Source::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_config::StandardContext
 impl sc_config::StandardContext
+pub fn sc_config::StandardContext::for_directory(&self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn sc_config::StandardContext::new(sc_config::AppName, alloc::vec::Vec<sc_config::AppName>, alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>) -> Self
 pub fn sc_config::StandardContext::with_home(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn sc_config::StandardContext::with_project_root(self, impl core::convert::Into<std::path::PathBuf>) -> Self
@@ -194,9 +205,11 @@ pub struct sc_config::StandardLayers
 impl sc_config::StandardLayers
 pub fn sc_config::StandardLayers::accepts<'a, P: core::convert::AsRef<[&'a str]>>(self, &sc_config::AppName, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
 pub fn sc_config::StandardLayers::alias<'a>(self, impl core::convert::Into<alloc::string::String>, impl core::convert::AsRef<[&'a str]>) -> Self
+pub fn sc_config::StandardLayers::candidate_paths(&self) -> alloc::vec::Vec<std::path::PathBuf>
 pub fn sc_config::StandardLayers::defaults(self, serde_json::value::Value) -> Self
 pub fn sc_config::StandardLayers::env<P: core::convert::Into<alloc::string::String>>(self, impl core::iter::traits::collect::IntoIterator<Item = P>) -> Self
 pub fn sc_config::StandardLayers::flags(self, serde_json::value::Value) -> Self
+pub fn sc_config::StandardLayers::for_directory(&self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn sc_config::StandardLayers::insert(self, sc_config::Slot, impl sc_config::LayerSource + 'static) -> Self
 pub fn sc_config::StandardLayers::load<T: serde_core::de::DeserializeOwned>(self) -> core::result::Result<T, sc_error::error::Error>
 pub fn sc_config::StandardLayers::local(self) -> Self
@@ -214,6 +227,8 @@ impl sc_config::LayerSource for sc_config::ValueSource
 pub fn sc_config::ValueSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_error::error::Error>
 pub trait sc_config::LayerSource
 pub fn sc_config::LayerSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_error::error::Error>
+impl sc_config::LayerSource for sc_config::DotEnvSource
+pub fn sc_config::DotEnvSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_error::error::Error>
 impl sc_config::LayerSource for sc_config::EnvSource
 pub fn sc_config::EnvSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_error::error::Error>
 impl sc_config::LayerSource for sc_config::FileSource
