@@ -112,7 +112,7 @@ paths = ["crates/sc-config/src/dotenv.rs", "crates/sc-config/src/codes.rs", "cra
 items = [
   "evidence: EnvSource holds a captured list environment: Vec<(OsString, OsString)> (sources.rs:146-152) and never reads the process environment; EnvSource::new(prefix, environment) (sources.rs:156-163) is the only way in; nothing reads a .env file today (grep dotenv in crates/sc-config returns none); file read errors use codes::read (sources.rs:67-85, codes.rs READ at line 22)",
   "DotEnvSource::new(dir) reads <dir>/.env with dotenvy's parse iterator (never set_var) and yields the captured Vec<(OsString, OsString)> for EnvSource; also a LayerSource-compatible constructor so the pairs feed the env layer",
-  "missing file = empty list; a directory, permission failure or non-UTF-8 file = codes read-style CFG.* error; malformed line = new CFG.DOTENV_PARSE(path, line) via error_codes! (codes.rs:12-50); the message and fields carry the path, line and variable NAME at most, never a value",
+  "missing file = empty list; a directory, permission failure or non-UTF-8 file = codes read-style CFG.* error; malformed line = existing CFG.PARSE with path and line (D10); the message and fields carry the path, line and variable NAME at most, never a value",
   "Cargo.toml: dotenvy = \">=<current>\" minimum only, no upper bound, no default-feature surprises (REQ cited in cfg-records)",
   "path of the file is reported through Layer::read_from (layers.rs:30-33) so Resolved files and the cache can stat it",
   "tests: missing, empty, valid, quoted, malformed, unreadable (directory named .env), and an assertion that no error Display, Debug or field contains a value; deterministic, temp dirs only",
