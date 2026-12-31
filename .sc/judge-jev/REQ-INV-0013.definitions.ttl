@@ -1,0 +1,6 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:inv13/sc-invoke> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0013> .
+<urn:judge-jev:definition:inv13/session> a jj:Definition ; jj:term "long-running session" ; jj:text "The sc-invoke session mode that spawns a long-lived child with a stdin writer and a bounded stdout line stream." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:inv13/session> .
+<urn:judge-jev:attachment:inv13/session> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0013> .
+<urn:judge-jev:definition:inv13/max-output-bytes> a jj:Definition ; jj:term "`MAX_OUTPUT_BYTES`" ; jj:text "The sc-invoke capture limit of 65,536 bytes; sessions apply it per standard output line and to the captured standard error stream." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv13/max-output-bytes> .
+<urn:judge-jev:attachment:inv13/max-output-bytes> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0013> .

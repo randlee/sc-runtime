@@ -1,0 +1,13 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:inv21-0> a jj:Definition ; jj:term "EnvSource::source" ; jj:text "The synchronous source method of a registered environment provider; it accepts a directory path and returns an environment map or an error." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv21-0> .
+<urn:judge-jev:attachment:inv21-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0021> .
+<urn:judge-jev:definition:inv21-1> a jj:Definition ; jj:term "spawn_blocking" ; jj:text "The blocking-task dispatcher through which an invoker calls a selected synchronous environment source." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv21-1> .
+<urn:judge-jev:attachment:inv21-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0021> .
+<urn:judge-jev:definition:inv21-2> a jj:Definition ; jj:term "resolve_env" ; jj:text "The environment-resolution function that returns a copy-on-write map, borrowing the caller map when there is no selected source, passthrough or saved job map." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv21-2> .
+<urn:judge-jev:attachment:inv21-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0021> .
+<urn:judge-jev:definition:inv21-3> a jj:Definition ; jj:term "saved job map" ; jj:text "The environment-variable map saved with the job definition." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv21-3> .
+<urn:judge-jev:attachment:inv21-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0021> .
+<urn:judge-jev:attachment:inv21-passthrough> a jj:Attachment ; jj:definition <urn:judge-jev:definition:inv0018-2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0021> .
+
+<urn:judge-jev:definition:inv21-cow-borrowed> a jj:Definition ; jj:term "Cow::Borrowed" ; jj:text "The borrowed variant of Rust copy-on-write storage, holding a reference to the caller environment rather than an owned copy." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv21-cow-borrowed> .
+<urn:judge-jev:attachment:inv21-cow-borrowed> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0021> .

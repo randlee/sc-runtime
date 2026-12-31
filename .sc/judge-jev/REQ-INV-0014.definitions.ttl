@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:inv14-session-launch> a jj:Definition ; jj:term "session launch" ; jj:text "A launch through the sc-invoke long-running session API, used for CLI and agent processes." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv14-session-launch> .
+<urn:judge-jev:attachment:inv14-session-launch> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0014> .
+<urn:judge-jev:definition:inv14-merged-env> a jj:Definition ; jj:term "merged environment" ; jj:text "The environment map resolved for the job's working directory, with precedence from lowest to highest: the selected dotenv or config source, env_passthrough names, the job's saved map, caller Env." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv14-merged-env> .
+<urn:judge-jev:attachment:inv14-merged-env> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0014> .
+<urn:judge-jev:definition:inv14-session-api> a jj:Definition ; jj:term "`spawn_session`" ; jj:text "The sc-invoke API for launching long-running CLI and agent processes." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv14-session-api> .
+<urn:judge-jev:attachment:inv14-session-api> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0014> .

@@ -1,0 +1,8 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:inv22-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0022> .
+<urn:judge-jev:definition:inv22-1> a jj:Definition ; jj:term "time-limited invocation" ; jj:text "An invocation with a configured hook execution timeout, including sc-invoke one-shot invocations." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv22-1> .
+<urn:judge-jev:attachment:inv22-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0022> .
+<urn:judge-jev:definition:inv22-2> a jj:Definition ; jj:term "directory configuration cache" ; jj:text "The process-wide sc-config cache keyed by directory, used when resolving dotenv or configuration environment sources for a job working directory." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv22-2> .
+<urn:judge-jev:attachment:inv22-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0022> .
+<urn:judge-jev:definition:inv22-3> a jj:Definition ; jj:term "hook timeout budget" ; jj:text "The configured execution time allowance for a hook before its invocation times out." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv22-3> .
+<urn:judge-jev:attachment:inv22-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0022> .

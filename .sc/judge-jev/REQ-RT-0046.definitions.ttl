@@ -1,0 +1,5 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:rt46-runtime> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0046> .
+<urn:judge-jev:attachment:rt46-doctor> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n-ai-60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0046> .
+<urn:judge-jev:attachment:rt46-mcp> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:MCP> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0046> .
+<urn:judge-jev:attachment:rt46-rmcp> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:rmcp> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0046> .

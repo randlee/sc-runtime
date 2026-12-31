@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:inv16-sc-invoke> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0016> .
+<urn:judge-jev:definition:inv16-trait> a jj:Definition ; jj:term "sc_invoke::EnvSource" ; jj:text "The public environment-provider trait in sc-invoke; its name identifies a registered source and source(&Path) returns Result<Env, Error>." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv16-trait> .
+<urn:judge-jev:attachment:inv16-trait> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0016> .
+<urn:judge-jev:definition:inv16-method> a jj:Definition ; jj:term "source(&Path)" ; jj:text "The environment-provider method whose Path argument identifies the job working directory." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv16-method> .
+<urn:judge-jev:attachment:inv16-method> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0016> .
+<urn:judge-jev:definition:inv16-result> a jj:Definition ; jj:term "Result<Env, Error>" ; jj:text "The source method result: an environment map on success or an error on failure." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv16-result> .
+<urn:judge-jev:attachment:inv16-result> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0016> .
+<urn:judge-jev:definition:inv16-kind> a jj:Definition ; jj:term "kind" ; jj:text "An environment source option: map, map+dotenv or map+config." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv16-kind> .
+<urn:judge-jev:attachment:inv16-kind> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0016> .
+<urn:judge-jev:definition:inv16-registry> a jj:Definition ; jj:term "EnvSources" ; jj:text "The named environment-source registry in sc-invoke." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv16-registry> .
+<urn:judge-jev:attachment:inv16-registry> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0016> .

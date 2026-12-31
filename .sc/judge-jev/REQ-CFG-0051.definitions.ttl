@@ -1,0 +1,9 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cfg0051-mapconfig> a jj:Definition ;
+ jj:term "map+config" ; jj:text "The environment-source option that includes configuration for the job working directory, in addition to the map and dotenv options." ;
+ jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cfg0051-mapconfig> .
+<urn:judge-jev:attachment:cfg0051-mapconfig> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0051> .
+<urn:judge-jev:definition:cfg0051-env> a jj:Definition ;
+ jj:term "env" ; jj:text "The declared configuration table of string keys and values used for environment-variable injection." ;
+ jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cfg0051-env> .
+<urn:judge-jev:attachment:cfg0051-env> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0051> .

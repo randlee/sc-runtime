@@ -1,0 +1,5 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:inv4-process> a jj:Definition ; jj:term "`ProcessInvoker`" ; jj:text "The sc-invoke invoker that launches a child process." ; jj:source "docs/sc-invoke/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:inv4-process> .
+<urn:judge-jev:attachment:inv4-process> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .
+<urn:judge-jev:definition:inv4-map> a jj:Definition ; jj:term "merged environment map" ; jj:text "The complete environment map resolved before spawn under REQ-INV-0018, including copied values of named env_passthrough variables. Copying a value into this map does not enable child environment inheritance." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv4-map> .
+<urn:judge-jev:attachment:inv4-map> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0004> .

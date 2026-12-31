@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:inv0018-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0018> .
+<urn:judge-jev:attachment:inv0018-1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:21> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0018> .
+<urn:judge-jev:definition:inv0018-2> a jj:Definition ; jj:term "env_passthrough" ; jj:text "The job selection of daemon environment-variable names to include in the invocation environment." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0018-2> .
+<urn:judge-jev:attachment:inv0018-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0018> .
+<urn:judge-jev:definition:inv0018-3> a jj:Definition ; jj:term "caller Env" ; jj:text "The map of environment-variable names and values supplied by the caller for this invocation." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0018-3> .
+<urn:judge-jev:attachment:inv0018-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0018> .

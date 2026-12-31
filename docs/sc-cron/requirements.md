@@ -99,7 +99,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 **Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-31
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -117,6 +117,8 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 ### Rationale
 
 Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3). The table name is `sc_cron_schedules` (arch-ai 2026-12-06); the scratch name `scratch_schedules` was a sketch artifact.
+
+Saved environment, working directory, and source persistence are specified separately in REQ-CRON-0122.
 
 ### Success Criteria
 
@@ -525,30 +527,31 @@ Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
 **Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-31
 **Owner:** arch-ai
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- sc-cron MUST call `CronApp::env` for a schedule before each run of that schedule.
-- When `CronApp::env` succeeds, sc-cron MUST pass the returned environment to `invoke`.
-- When `CronApp::env` fails, sc-cron MUST record the error as the run's result.
+- Before invoking a schedule's job on each run that selects a source, sc-cron MUST resolve the environment through the registered `EnvSource` selected by the schedule's source name.
+- When environment resolution succeeds, sc-cron MUST pass the resulting environment to `invoke`.
+- When environment resolution fails, sc-cron MUST use the typed environment error as the run's result for delivery through `CronApp::on_result` under REQ-CRON-0119.
 
 **MUST NOT statements:**
 
-- When `CronApp::env` returns an error, sc-cron MUST NOT invoke the schedule's job.
+- When environment resolution fails, sc-cron MUST NOT invoke the schedule's job.
 
 ### Rationale
 
-The app supplies a function that builds each run's environment (phase-h PRD section 2, Environment).
+D9 replaces the per-job CronApp::env callback with an EnvSource registered once and selected by name. Environment merging follows REQ-INV-0019; result notification follows REQ-CRON-0119.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Two schedules receive different `env` maps from a test app and their children print them.
+- [ ] Two schedules selecting different registered sources receive their respective environments before invocation.
+- [ ] A source failure produces a typed run error delivered to on_result, with zero job invocations.
 
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
 

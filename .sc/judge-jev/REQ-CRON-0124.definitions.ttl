@@ -1,0 +1,2 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:cron124-on-result> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0124> .

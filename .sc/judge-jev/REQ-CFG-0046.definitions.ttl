@@ -1,0 +1,5 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cfg46-dotenvsource> a jj:Definition ; jj:term "DotEnvSource" ; jj:text "The sc-config dotenv parser that captures environment name/value pairs from a directory's .env file for the environment layer." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:cfg46-dotenvsource> .
+<urn:judge-jev:attachment:cfg46-dotenvsource> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0046> .
+<urn:judge-jev:definition:cfg46-constructor> a jj:Definition ; jj:term "DotEnvSource::new(dir)" ; jj:text "The DotEnvSource constructor whose dir argument selects the directory containing .env." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:cfg46-constructor> .
+<urn:judge-jev:attachment:cfg46-constructor> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0046> .

@@ -1,0 +1,3 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cron109-source> a jj:Definition ; jj:term "EnvSource" ; jj:text "A named environment provider registered once in sc-invoke, selected by a job source name; its source method returns an environment or a typed error." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron109-source> .
+<urn:judge-jev:attachment:cron109-source> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .

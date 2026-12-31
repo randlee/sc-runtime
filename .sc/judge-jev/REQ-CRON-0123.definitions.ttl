@@ -1,0 +1,4 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:cron123-registry> a jj:Attachment ; jj:definition <urn:judge-jev:definition:inv16-registry> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0123> .
+<urn:judge-jev:definition:cron123-add> a jj:Definition ; jj:term "Cron::add" ; jj:text "The sc-cron operation that adds a schedule." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron123-add> .
+<urn:judge-jev:attachment:cron123-add> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0123> .

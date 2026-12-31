@@ -1,0 +1,3 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cfg49-directory-cache> a jj:Definition ; jj:term "directory cache" ; jj:text "The cache of resolved configuration and dotenv pairs for directories, provided by DirectoryCache." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:cfg49-directory-cache> .
+<urn:judge-jev:attachment:cfg49-directory-cache> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0049> .
