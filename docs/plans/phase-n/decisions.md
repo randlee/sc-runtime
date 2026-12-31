@@ -69,3 +69,30 @@ I accepted all nine hexide-review findings. The ai-codex sprint (wave 3.1) build
 - **(22) New NFR-AI-0001 (AI-12):** while text streams at the Ollama fixture rate, the p99 latency of the app's own writes stays within 1.5x its idle p99 on the same host. Text deltas are batched before they are queued. The limit is set here, before the first run.
 - **(23) Doctor (D5):** new REQ-AI-0034, an sc-ai doctor check reporting each profile's backend as reachable or not. The cron and config checks are judged in the sc-invoke/cron/config/command records pass.
 - **(24) Owner item, non-blocking:** locked ANC-014's reading says "No env map is stored in the job row". D3 and D9 store the job map, as Rand directed on 2026-12-31 ("if map is saved w/ the job ..."). Rand re-locks the ANC-014 wording; the plan follows D3 and D9 meanwhile.
+
+## D13 — Records pass triage (sc-invoke, sc-cron, sc-config, sc-command and doctor slice)
+
+- **(1) REQ-INV-0004:** amended in place to v0.2.0. That supersedes D10(4)'s split, so REQ-INV-0023..0025 are free for reuse.
+- **(2) Cron doctor check (D5, D4.12):** the run-failure and doctor duties move out of REQ-INV-0019, which keeps only the typed error sc-invoke returns, into a new REQ-CRON-0126. That record says sc-cron registers a doctor check listing each job whose source is unregistered or whose cwd is missing, and each run failure reaches `CronApp::on_result`. sc-cron already depends on sc-command. The check is built by a new wave-2 track, doctor-cron, after the doctor trait lands.
+- **(3) Config doctor check:** sc-config cannot depend on sc-command. The template registers it: the config for the daemon cwd resolves without error. New REQ-RUN-0725, built in template-ai.
+- **(4) Panics:** new REQ-INV-0023. A panic in a consumer `EnvSource::source` called through `spawn_blocking` becomes a typed run error and does not reach the runtime (D4.8).
+- **(5) Absent passthrough names:** new REQ-INV-0024. An `env_passthrough` name absent from the daemon environment is skipped, not an error.
+- **(6) Plan-only items, no record change:**
+  - invoke-session: the caller resolves the env once with `resolve_env`, then calls `spawn_session(spec, env, cancel)` (REQ-INV-0014).
+  - invoke-env:
+    - the Windows case-clash test (REQ-INV-0018);
+    - the deadline starts after source resolution (REQ-INV-0022);
+    - monty-invoke reads the merged map (REQ-INV-0020).
+  - template-ai:
+    - the inclusion-chain test (REQ-INV-0017);
+    - the declared env table (REQ-CFG-0051).
+  - cron-env: a remote invocation of a repo job (REQ-CRON-0125).
+  - cfg-dotenv: the substitution test (REQ-CFG-0046).
+  - doctor: the configured skip list is an input (REQ-CMD-0028).
+- **(7) CronApp::env:** removed (REQ-CRON-0109, D9 A-2). Cron's precedence is source < passthrough < job env. The D3 "caller Env" layer applies to direct invoke callers. REQ-CRON-0109's rationale cites REQ-INV-0018.
+- **(8) REQ-CFG-0049:** sc-config does not hold process-global state. The statement becomes: `DirectoryCache` MUST be cloneable over shared state, so one instance serves every source in a process. The template holds that one instance. The TTL test injects a controlled clock; no wall clock.
+- **(9) NFR-CFG-0010 and NFR-CFG-0011 conflict with PRD-ENG-5 ("not built, not forbidden").** This is the conflict pyr's role lists as #1. They are rewritten as built behaviour:
+  - NFR-CFG-0010: "sc-config in this release MUST return configuration only when a caller requests it."
+  - NFR-CFG-0011: "sc-config resolution and caching in this release MUST complete on the calling thread."
+  - The MUST NOT statements are deleted. NFR-CFG-0003's "not forbidden" stands.
+- **(10) REQ-RT-0046:** the statement gains its MUST.

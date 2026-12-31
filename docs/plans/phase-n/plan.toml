@@ -18,7 +18,7 @@ anchors = "docs/plans/phase-n/anchors.json"
 # Review mode per wave (Rand 15 Dec): aggressive first two (5 waves), normal between, conservative last two.
 [waves]
 0 = { title = "spikes: Nuxt UI under Vite (run-zbca), SSE drain, writer commit of event plus projection", review = "aggressive" }
-1 = { title = "sc-invoke env passthrough and session mode; sc-cron per-job env callback; sc-ai core and fixture adapter", review = "aggressive" }
+1 = { title = "sc-invoke env passthrough and session mode; sc-cron per-job env source, map and scope; sc-ai core and fixture adapter", review = "aggressive" }
 2 = { title = "Ollama adapter; UI panel", review = "normal" }
 3 = { title = "Codex adapter, approvals, decision token", review = "conservative" }
 4 = { title = "template ai option, generation tests, upgrade guide, review package", review = "conservative" }
@@ -68,9 +68,9 @@ depends = []
 id = "invoke-env"
 wave = 1
 module = "sc-invoke"
-paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
-items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D6/D9: env.rs EnvSource { name, source(&Path) } and EnvSources registry like Invokers with per-kind default; specs (ProcessSpec and PythonSpec, both private) gain source, env: JobEnv, env_passthrough; source called via spawn_blocking only when selected", "resolve_env returns Cow, borrowed caller map on the fast path (D9 B-4); JobEnv Debug shows names only (D9 A-3)", "cherry-pick the two merge tests from scratch/phase-n-invoke af4fcb8 into the real test module; do not land phase_n_design.rs (D9 B-3)"]
-records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
+paths = ["crates/sc-invoke/src/spec.rs", "crates/sc-invoke/src/env.rs", "crates/sc-invoke/src/process.rs", "crates/monty-invoke/src/**", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D6/D9: env.rs EnvSource { name, source(&Path) } and EnvSources registry like Invokers with per-kind default; specs (ProcessSpec and PythonSpec, both private) gain source, env: JobEnv, env_passthrough; source called via spawn_blocking only when selected", "resolve_env returns Cow, borrowed caller map on the fast path (D9 B-4); JobEnv Debug shows names only (D9 A-3)", "cherry-pick the two merge tests from scratch/phase-n-invoke af4fcb8 into the real test module; do not land phase_n_design.rs (D9 B-3)", "Windows case-only name clash keeps the higher-precedence value and casing (REQ-INV-0018)", "hook deadline starts after env source resolution (REQ-INV-0022)", "monty-invoke reads the merged env map read-only (REQ-INV-0020; crates/monty-invoke)", "consumer EnvSource panic becomes a typed run error (REQ-INV-0023)", "absent env_passthrough names are skipped (REQ-INV-0024)"]
+records = ["REQ-INV-0004", "REQ-INV-0005", "REQ-INV-0016..0024", "ANC-014", "ANC-015", "ANC-017"]
 depends = []
 
 [[tracks]]
@@ -78,8 +78,8 @@ id = "invoke-session"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/session.rs", "crates/sc-invoke/src/process.rs", "crates/sc-invoke/src/lib.rs", "docs/api/sc-invoke.txt"]
-items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "concrete Session struct (take_stdin, next_line, wait, kill), SessionExit, spawn_session(spec, env, cancel); no session traits (D9 B-1)", "Session owns Tree plus an event-driven supervisor (cancel, child exit, drop-notify) calling reap_killed; Drop without runtime: start_kill + bounded blocking wait; no implicit deadline (D9 B-5)", "session spec requires an absolute existing cwd (D4.8)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)"]
-records = ["REQ-INV-0003", "REQ-INV-0007", "new REQ-INV session records", "ANC-018", "ANC-010"]
+items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "concrete Session struct (take_stdin, next_line, wait, kill), SessionExit, spawn_session(spec, env, cancel); no session traits (D9 B-1)", "Session owns Tree plus an event-driven supervisor (cancel, child exit, drop-notify) calling reap_killed; Drop without runtime: start_kill + bounded blocking wait; no implicit deadline (D9 B-5)", "session spec requires an absolute existing cwd (D4.8)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)", "caller resolves env once with resolve_env, then spawn_session(spec, env, cancel) (REQ-INV-0014)"]
+records = ["REQ-INV-0003", "REQ-INV-0007", "REQ-INV-0012..0015", "ANC-018", "ANC-010"]
 depends = ["invoke-env: env_passthrough resolution in execute_with (session spec reuses it)"]
 
 [[tracks]]
@@ -87,8 +87,8 @@ id = "cron-env"
 wave = 1
 module = "sc-cron"
 paths = ["crates/sc-cron/**", "docs/sc-cron/**", "boundaries/sc-cron/**", "docs/api/sc-cron.txt"]
-items = ["D9: NewSchedule/Schedule gain source: Option<String>, env: JobEnv and scope: repo|global, all serde(default) so old body rows decode (lib.rs:69-118)", "Cron::add rejects an unregistered source, a relative or missing cwd, and a named source on a global schedule (D4.8, D4.9, D4.12)", "run path lib.rs:306: resolve through the sc-invoke EnvSources registry, merge source < passthrough < job env < CronApp::env; a source no longer registered or a removed cwd is a typed run error reaching on_result (lib.rs:126,338), other jobs unaffected (D4.11, D4.12)", "list/get show env names only (D4.10)"]
-records = ["REQ-CRON-0101", "REQ-CRON-0108", "REQ-CRON-0109", "REQ-CRON-0110", "ANC-014"]
+items = ["D9: NewSchedule/Schedule gain source: Option<String>, env: JobEnv and scope: repo|global, all serde(default) so old body rows decode (lib.rs:69-118)", "Cron::add rejects an unregistered source, a relative or missing cwd, and a named source on a global schedule (D4.8, D4.9, D4.12)", "run path lib.rs:306: resolve through the sc-invoke EnvSources registry, merge source < passthrough < job env (CronApp::env removed, D13.7); a source no longer registered or a removed cwd is a typed run error reaching on_result (lib.rs:126,338), other jobs unaffected (D4.11, D4.12)", "list/get show env names only (D4.10)", "test: remote invocation of a repo job may select dotenv and config sources (REQ-CRON-0125)"]
+records = ["REQ-CRON-0101", "REQ-CRON-0108", "REQ-CRON-0109", "REQ-CRON-0110", "REQ-CRON-0121..0125", "ANC-014"]
 depends = ["invoke-env: EnvSource trait and registry (D6)"]
 
 [[tracks]]
@@ -117,7 +117,7 @@ items = [
   "path of the file is reported through Layer::read_from (layers.rs:30-33) so Resolved files and the cache can stat it",
   "tests: missing, empty, valid, quoted, malformed, unreadable (directory named .env), and an assertion that no error Display, Debug or field contains a value; deterministic, temp dirs only",
 ]
-records = ["NFR-CFG-0002", "NFR-CFG-0005", "NFR-CFG-0008", "new REQ-CFG DotEnvSource records"]
+records = ["NFR-CFG-0002", "NFR-CFG-0005", "NFR-CFG-0008", "REQ-CFG-0046", "REQ-CFG-0052", "REQ-CFG-0053", "test: substitution resolves only names earlier in the same file (REQ-CFG-0046)"]
 depends = []
 
 [[tracks]]
@@ -132,7 +132,7 @@ items = [
   "no process-global state; no I/O added to the engine (layers.rs module doc: engine does no I/O)",
   "tests: two temp directories with different .sc/ project files resolve to different values from one declared stack",
 ]
-records = ["REQ-CFG-0040", "REQ-CFG-0042", "new REQ-CFG directory-resolution record"]
+records = ["REQ-CFG-0040", "REQ-CFG-0042", "REQ-CFG-0047"]
 depends = []
 
 [[tracks]]
@@ -148,7 +148,7 @@ items = [
   "distinct directories do not invalidate each other; entries expire after a TTL (default 60 minutes) and the entry count is bounded by a configurable limit (D4.6)",
   "stamp = modification time, size and file identity over every candidate file, absent ones included; reads are atomic, a caller sees the old or the new file, never a mix; same-second races accepted (D4.5)",
 ]
-records = ["NFR-CFG-0003", "ADR-CFG-0003", "new REQ-CFG cache records"]
+records = ["NFR-CFG-0003", "ADR-CFG-0003", "REQ-CFG-0048..0050", "NFR-CFG-0009..0011", "DirectoryCache cloneable over shared state; TTL test with an injected clock (REQ-CFG-0049, D13.8)", "returned Resolved unchanged until caller reload (NFR-CFG-0009)"]
 depends = ["cfg-dir-layers: Resolved::files and candidate paths, StandardContext::for_directory", "cfg-dotenv: DotEnvSource (its .env is stamped and part of the cached resolution)"]
 
 [[tracks]]
@@ -171,8 +171,8 @@ id = "doctor"
 wave = 1
 module = "sc-command"
 paths = ["crates/sc-command/src/doctor.rs", "docs/sc-command/**", "docs/api/sc-command.txt", "boundaries/sc-command/**"]
-items = ["Doctor check trait: name, async check() -> Vec<Finding{level: ok|warn|error, message, hint}> (D5)", "open registry: subsystems and consumers register checks through one public call at daemon composition; no privileged built-in path (D5)", "one `doctor` op on HTTP and MCP via Ops::add (crates/sc-command/src/ops.rs:115-149); skip list input", "deterministic tests with scripted checks"]
-records = ["new REQ-CMD doctor records", "ADR-RUN-0003", "D5"]
+items = ["Doctor check trait: name, async check() -> Vec<Finding{level: ok|warn|error, message, hint}> (D5)", "open registry: subsystems and consumers register checks through one public call at daemon composition; no privileged built-in path (D5)", "one `doctor` op on HTTP and MCP via Ops::add (crates/sc-command/src/ops.rs:115-149); skip list input", "deterministic tests with scripted checks", "configured skip list accepted as input alongside caller skip list (REQ-CMD-0028)"]
+records = ["REQ-CMD-0026..0028", "ADR-RUN-0003", "D5"]
 depends = []
 
 # Wave 2.
@@ -209,7 +209,7 @@ wave = 2
 module = "sc-runtime-db-sqlite"
 paths = ["crates/sc-runtime-db-sqlite/src/doctor.rs"]
 items = ["doctor check: writer thread alive, database file readable and writable (D5a)"]
-records = ["D5a"]
+records = ["REQ-DBSQ-0102", "D5a"]
 depends = ["doctor: Doctor trait and registry"]
 
 [[tracks]]
@@ -218,8 +218,17 @@ wave = 2
 module = "sc-runtime-db-sqlx"
 paths = ["crates/sc-runtime-db-sqlx/src/doctor.rs"]
 items = ["doctor check per backend (Postgres, MySQL): can connect, pool not exhausted (D5a)"]
-records = ["D5a"]
+records = ["REQ-DBSX-0008", "D5a"]
 depends = ["doctor: Doctor trait and registry"]
+
+[[tracks]]
+id = "doctor-cron"
+wave = 2
+module = "sc-cron"
+paths = ["crates/sc-cron/src/doctor.rs"]
+items = ["doctor check listing each job whose env source is unregistered or whose cwd is missing; run failures reach CronApp::on_result (D13.2)"]
+records = ["REQ-CRON-0126", "D5", "D4.12"]
+depends = ["doctor: Doctor trait and registry", "cron-env: source and cwd on schedules"]
 
 [[tracks]]
 id = "doctor-runtime"
@@ -227,7 +236,7 @@ wave = 2
 module = "sc-runtime"
 paths = ["crates/sc-runtime/src/doctor.rs", "crates/sc-runtime/src/router.rs"]
 items = ["doctor check: HTTP listener bound and serving (D5a)", "doctor check: MCP endpoint mounted and connected-client count; verify rmcp session-manager count, else count sessions in the /mcp mount (router.rs:579-600) (D5a)"]
-records = ["D5a", "ADR-RUN-0003"]
+records = ["REQ-RT-0045", "REQ-RT-0046", "D5a", "ADR-RUN-0003"]
 depends = ["doctor: Doctor trait and registry"]
 
 # Wave 3.
@@ -246,9 +255,9 @@ id = "template-ai"
 wave = 4
 module = "template"
 paths = ["template/**", ".github/workflows/template.yml"]
-items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests (D8 C-3): without ai, no sc-ai in Cargo.lock, no ai routes or OpenAPI paths, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "dotenv and config EnvSource adapters in daemon composition, editable by the consumer, registered as the built-in sources (D6)", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)", "Origin and Host checks on AI command routes (REQ-AI-0025, D12.7)", "Nuxt UI added to the generated ui package only when ai (D12.1)"]
-records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "REQ-RUN-0716..0724", "REQ-AI-0031"]
-depends = ["cfg-api: DirectoryCache, DotEnvSource, StandardContext::for_directory for the dotenv and config EnvSource adapters wired in daemon composition (D6)", "ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env callback"]
+items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests (D8 C-3): without ai, no sc-ai in Cargo.lock, no ai routes or OpenAPI paths, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "dotenv and config EnvSource adapters in daemon composition, editable by the consumer, registered as the built-in sources (D6)", "profile config section from sc-config with host CLI overrides (AI-13)", "editable CLI `doctor` subcommand, config skip list, one example consumer check registered in daemon composition (D5)", "cron on_result failure branch the consumer edits to notify agents (D4.11)", "Origin and Host checks on AI command routes (REQ-AI-0025, D12.7)", "Nuxt UI added to the generated ui package only when ai (D12.1)", "map+config adapter injects only the declared env table (REQ-CFG-0051); test the inclusion chain map < map+dotenv < map+config (REQ-INV-0017)", "template-registered config doctor check: daemon-cwd config resolves (REQ-RUN-0725, D13.3)"]
+records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "REQ-RUN-0716..0725", "REQ-AI-0031", "REQ-INV-0017", "REQ-CFG-0051"]
+depends = ["cfg-api: DirectoryCache, DotEnvSource, StandardContext::for_directory for the dotenv and config EnvSource adapters wired in daemon composition (D6)", "ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env source and map"]
 
 [[tracks]]
 id = "docs-upgrade"
