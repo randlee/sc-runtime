@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0121/cwd> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:21> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0121> .
+<urn:judge-jev:definition:sc-runtime/REQ-CRON-0121/Cron-add> a jj:Definition ; jj:term "Cron::add" ; jj:text "The operation that registers a schedule in sc-cron." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/REQ-CRON-0121/Cron-add> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0121/Cron-add> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0121> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0121/schedule> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0121> .
+
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0121/InvalidSpec> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0121> .

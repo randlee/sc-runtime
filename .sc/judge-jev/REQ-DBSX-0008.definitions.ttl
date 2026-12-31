@@ -1,0 +1,5 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:phase-n/dbsx0008/pg> a jj:Attachment ; jj:definition <urn:judge-jev:definition:amend1207-dbsx-pg> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0008> .
+<urn:judge-jev:attachment:phase-n/dbsx0008/my> a jj:Attachment ; jj:definition <urn:judge-jev:definition:amend1207-dbsx-my> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0008> .
+<urn:judge-jev:attachment:phase-n/dbsx0008/pool> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-pool> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0008> .
+<urn:judge-jev:attachment:phase-n/dbsx0008/Doctor> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n/cmd0026/Doctor> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0008> .

@@ -1,0 +1,3 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cfg53-errors> a jj:Definition ; jj:term "Dotenv errors" ; jj:text "Errors returned by sc-config while reading or parsing a directory’s .env file." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:cfg53-errors> .
+<urn:judge-jev:attachment:cfg53-errors> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0053> .

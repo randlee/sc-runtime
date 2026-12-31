@@ -1,9 +1,9 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0045; NFR-CFG-0001 through NFR-CFG-0008
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0053; NFR-CFG-0001 through NFR-CFG-0011
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -23,7 +23,9 @@ sets its status to Active.
 
 `sc-config` gives any Rust program its configuration: JSON files, and YAML
 and TOML files behind optional features, with environment-variable overrides,
-deserialised into the caller's own serde types.
+deserialised into the caller's own serde types. Phase-n also specifies
+dotenv capture and directory resolution through a caller-held DirectoryCache,
+with cached values refreshed on caller request after a file-stamp check.
 It is useful on its own, outside any sc-runtime daemon. In a generated project
 both the daemon and the CLI use it to load the same config files, which is how
 they agree on the endpoint and the instance root.
@@ -48,7 +50,9 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0038 through REQ-CFG-0040 | Requirements: split from REQ-CFG-0010 (phase-m, D36) | Active |
 | REQ-CFG-0041 | Requirements: split from REQ-CFG-0007 (phase-m, D36) | Active |
 | REQ-CFG-0042 through REQ-CFG-0045 | Requirements: split from REQ-CFG-0011 (phase-m, D36) | Active |
+| REQ-CFG-0046 through REQ-CFG-0053 | Requirements: dotenv, directory resolution and caching (phase-n) | Proposed |
 | NFR-CFG-0001 through NFR-CFG-0008 | Non-functional requirements | Active |
+| NFR-CFG-0009 through NFR-CFG-0011 | Non-functional requirements: caller-driven configuration (phase-n) | Proposed |
 
 ---
 
@@ -2010,11 +2014,12 @@ not valid Unicode, and `std::env::vars()` panics on it.
 
 ---
 
-## NFR-CFG-0002: `sc-config` depends on `serde`, `serde_json` and `sc-error`, plus two optional format crates
+## NFR-CFG-0002: `sc-config` depends on `serde`, `serde_json`, `sc-error` and `dotenvy`, plus two optional format crates
 
 **Status:** Active
 **Version:** 3.0.0
-**Last Updated:** 2026-12-27
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -2023,7 +2028,7 @@ Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-004, ANC-006): `sc-error` is ad
 
 **MUST statements:**
 
-- The `[dependencies]` table of `crates/sc-config/Cargo.toml` MUST contain exactly the keys `serde`, `serde_json`, `sc-error`, `serde-saphyr` and `toml`.
+- The `[dependencies]` table of `crates/sc-config/Cargo.toml` MUST contain exactly the keys `serde`, `serde_json`, `sc-error`, `dotenvy`, `serde-saphyr` and `toml`.
 - The `serde-saphyr` entry MUST set `optional = true`.
 - The `toml` entry MUST set `optional = true`.
 
@@ -2038,11 +2043,12 @@ third-party list. The forbidden edges of `sc-config` are `sc-observability`,
 `sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command` and
 `sc-runtime`; [NFR-CFG-0005](requirements.md) adds the `cargo tree` check.
 
-The design lists exactly `serde` and `serde_json` as the dependencies of
-`sc-config`. `sc-config` is the first thing a program calls and is linked
+The dependency list includes `dotenvy` for the dotenv layer approved by
+phase-n D3/D4. Its version requirement is minimum-only; this record does not
+specify a numeric floor. `sc-config` is the first thing a program calls and is linked
 into every CLI as well as every daemon, so it must not pull in an async
 runtime or a logging stack. The two format crates are optional, so a default
-build has only `serde`, `serde_json` and `sc-error` as direct dependencies. Cargo
+build has only `serde`, `serde_json`, `sc-error` and `dotenvy` as direct dependencies. Cargo
 unifies features across one build, so when one crate in a build enables
 `yaml` or `toml`, every crate in that build that uses `sc-config` gets that
 parser. Amended 2026-12-10 (owner ruling, GitHub #419): `serialize` and
@@ -2058,9 +2064,9 @@ obligation and split: the feature settings of the entries are
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[dependencies]` table has the keys `serde`, `serde_json`, `sc-error`, `serde-saphyr` and `toml` and no others, and `serde-saphyr` and `toml` are optional.
-- [ ] `cargo tree -p sc-config -e normal --depth 1`, run with default features, lists `serde`, `serde_json` and `sc-error` as the only direct dependencies.
-- [ ] `cargo tree -p sc-config -e normal --depth 1 --all-features` lists `serde`, `serde_json`, `sc-error`, `serde-saphyr` and `toml` as the only direct dependencies.
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[dependencies]` table has the keys `serde`, `serde_json`, `sc-error`, `dotenvy`, `serde-saphyr` and `toml` and no others, and `serde-saphyr` and `toml` are optional.
+- [ ] `cargo tree -p sc-config -e normal --depth 1`, run with default features, lists `serde`, `serde_json`, `sc-error` and `dotenvy` as the only direct dependencies.
+- [ ] `cargo tree -p sc-config -e normal --depth 1 --all-features` lists `serde`, `serde_json`, `sc-error`, `dotenvy`, `serde-saphyr` and `toml` as the only direct dependencies.
 
 ---
 
@@ -2181,47 +2187,43 @@ this record adds only the `cargo tree` check below.
 
 ## NFR-CFG-0003: `sc-config` API is synchronous in v0.1
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 This item binds all code under `crates/sc-config/src` for the first release
 (v0.1).
 
-1. Every public function and method of `sc-config` MUST be synchronous. A call
-   to `load` or `Layers::load` reads the files, applies the overrides,
-   deserialises, and returns on the calling thread.
-2. The crate MUST NOT contain an `async fn`, an `.await`, or a public function
-   that returns a `Future`.
-3. The crate MUST NOT watch files for changes.
-4. The crate MUST NOT reload configuration after a load has returned.
-5. The crate MUST NOT offer change notification: no callbacks, channels or
-   subscriptions.
-6. The crate MUST NOT spawn threads or tasks.
-7. Automatic reloading, change notification and async interop are out of
-   scope for v0.1. If they are built later they SHOULD go into a separate
-   crate, possibly named `sc-config-tokio`, that depends on `sc-config`.
+**MUST statements:**
 
+1. Every public function and method of sc-config MUST return on the calling thread.
+**MUST NOT statements:**
+
+1. The crate MUST NOT contain an `async fn`.
+2. The crate MUST NOT contain an `.await`.
+3. A public function of the crate MUST NOT return a `Future`.
 ### Rationale
 
-The design records automatic reloading, change notification and async interop
-as a note for later, possibly as a separate `sc-config-tokio` crate, and
-states they are not in the initial plan. Building them now would bring an
-async runtime and a file watcher into every program that reads its
-configuration once at start-up, which is every current user. A synchronous
-function can be called from `main` before a runtime exists and from inside an
-async `main` alike.
+A synchronous `load` or `Layers::load` reads the files, applies the overrides,
+deserialises, and returns on the calling thread.
+
+Automatic reloading, change notification and async interop remain outside the
+v0.1 implementation plan. If built later, they are recommended to live in a
+separate crate, possibly named `sc-config-tokio`, that depends on `sc-config`.
+Background watching is not built in this phase, but is not forbidden. Caller-
+initiated loads and cache refreshes are permitted. A synchronous function can
+be called from `main` before a runtime exists and from inside an async `main`
+alike.
 
 ### Success Criteria
 
 1. `grep -rnE "async fn|\.await|impl Future|dyn Future" crates/sc-config/src`
    returns no match.
-2. `grep -rn "thread::spawn" crates/sc-config/src` returns no match, and
-   `cargo tree -p sc-config -e normal --prefix none` prints no line beginning
-   with `tokio `, `async-std `, `futures ` or `notify `.
-3. A test calls `Layers::load` from a plain `#[test]` function with no async
+2. A test calls `Layers::load` from a plain `#[test]` function with no async
    runtime and asserts it returns `Ok`.
-4. A test loads, then rewrites `default.json` with a different value, and
-   asserts the value returned by the first load is unchanged and that a second
-   explicit load returns the new value.
+3. Inspection of the public API confirms that each public function and method
+   returns synchronously without returning a `Future`.

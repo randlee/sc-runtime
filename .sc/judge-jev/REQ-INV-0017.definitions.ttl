@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:inv0017-0> a jj:Definition ; jj:term "invoker kind" ; jj:text "One of monty-invoke, sc-invoke one-shot (time-limited), and sc-invoke long-running." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0017-0> .
+<urn:judge-jev:attachment:inv0017-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0017> .
+<urn:judge-jev:definition:inv0017-1> a jj:Definition ; jj:term "environment-source selection" ; jj:text "Choosing the environment-source option from the app default for an invoker kind or a job override." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0017-1> .
+<urn:judge-jev:attachment:inv0017-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0017> .
+<urn:judge-jev:definition:inv0017-2> a jj:Definition ; jj:term "map" ; jj:text "The environment-source option using the job saved map without directory dotenv or config inputs." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0017-2> .
+<urn:judge-jev:attachment:inv0017-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0017> .
+<urn:judge-jev:definition:inv0017-3> a jj:Definition ; jj:term "map+dotenv" ; jj:text "The environment-source option including the map inputs and dotenv inputs for the job working directory." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0017-3> .
+<urn:judge-jev:attachment:inv0017-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0017> .
+<urn:judge-jev:definition:inv0017-4> a jj:Definition ; jj:term "existing fast path" ; jj:text "The invocation path used before the directory environment-source options were added, selected by an empty map." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:inv0017-4> .
+<urn:judge-jev:attachment:inv0017-4> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0017> .
+<urn:judge-jev:attachment:inv0017-config> a jj:Attachment ; jj:definition <urn:judge-jev:definition:cfg0051-mapconfig> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0017> .

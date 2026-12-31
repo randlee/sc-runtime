@@ -1,0 +1,423 @@
+{
+  "schema": "plan-anchoring/anchors/1",
+  "plan": "phase-n",
+  "intent_ref": "docs/plans/phase-n/intent.md",
+  "locked_by": "Rand",
+  "locked_at": "2026-12-30",
+  "anchors": [
+    {
+      "id": "ANC-001",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-01",
+      "statement": "AI is a generation-time option.",
+      "quote": "AI is a generation-time option.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-01",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-002",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-02",
+      "statement": "Discover profiles, and keep each session bound to its selected backend and workspace.",
+      "quote": "Discover profiles, and keep each session bound to its selected backend and workspace.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-02",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-003",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-03",
+      "statement": "Session commands (create, send, stop, decide) are sc-command operations, available on HTTP, CLI and MCP. Accepted user input is persisted before backend dispatch, and turns within a session are serialized.",
+      "quote": "Session commands (create, send, stop, decide) are sc-command operations, available on HTTP, CLI and MCP. Accepted user input is persisted before backend dispatch, and turns within a session are serialized.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-03",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-004",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-04",
+      "statement": "Stream Ollama text and keep completed conversation context.",
+      "quote": "Stream Ollama text and keep completed conversation context.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-04",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-005",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-05",
+      "statement": "Render Codex text and tool activity, and continue through the same native thread.",
+      "quote": "Render Codex text and tool activity, and continue through the same native thread.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-05",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-006",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-06",
+      "statement": "Resolve Codex approvals through the matching native request.",
+      "quote": "Resolve Codex approvals through the matching native request.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-06",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-007",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-07",
+      "statement": "Stop acts on the active run and keeps its transcript.",
+      "quote": "Stop acts on the active run and keeps its transcript.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-07",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-008",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-08",
+      "statement": "Reconnect restores the same run and its pending approvals.",
+      "quote": "Reconnect restores the same run and its pending approvals.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-08",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-009",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-09",
+      "statement": "Recover persisted state after a daemon or child failure.",
+      "quote": "Recover persisted state after a daemon or child failure.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-09",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-010",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-10",
+      "statement": "The Codex child runs through `sc-invoke`, which owns launch, deadline, cancellation and reaping. Clean shutdown closes streaming connections.",
+      "quote": "The Codex child runs through `sc-invoke`, which owns launch, deadline, cancellation and reaping. Clean shutdown closes streaming connections.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-10",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-011",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-11",
+      "statement": "Keep the panel usable while streaming and under degraded conditions.",
+      "quote": "Keep the panel usable while streaming and under degraded conditions.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-11",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-012",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-12",
+      "statement": "Sessions, runs, events and approvals are stored through `sc-storage`. Each event and its projection commit in one transaction on the existing writer, using `retry_conflict`.",
+      "quote": "Sessions, runs, events and approvals are stored through `sc-storage`. Each event and its projection commit in one transaction on the existing writer, using `retry_conflict`.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-12",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-013",
+      "source_type": "PRD",
+      "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-13",
+      "statement": "A profile may add environment variables and command-line arguments for the child, from sc-config or from host CLI overrides. None is required.",
+      "quote": "A profile may add environment variables and command-line arguments for the child, from sc-config or from host CLI overrides. None is required.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "AI-13",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-014",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: \"this would be sufficient if the user can set the callback when he defines the cron job\").",
+      "quote": "named passthrough. We also need the ability to define environment variables for a hook (or cron job) so that different environment variables can be set at runtime. i.e. for cron, defining environment variables set as part of the defined cron job.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.'",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-015",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "\"environment variables should be supported at the sc-invoke layer if they are not today. this is an important detail for hook design as well as launching agent/cli's.\"",
+      "quote": "environment variables should be supported at the sc-invoke layer if they are not today. this is an important detail for hook design as well as launching agent/cli's.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Rand, verbatim",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-016",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "\"the ai must be defined as an optional addition that is generated if selected. Outside of a few critical traits, enums, structs, not including the ai feature should not add anything significant to the generated product.\"",
+      "quote": "the ai must be defined as an optional addition that is generated if selected. Outside of a few critical traits, enums, structs, not including the ai feature should not add anything significant to the generated product.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Rand, verbatim",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-017",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "\"the implementation should be designed to allow environment variables and custom command line arguments. I have specifics in mind for particular applications, nothing should be mandetory.\"",
+      "quote": "the implementation should be designed to allow environment variables and custom command line arguments. I have specifics in mind for particular applications, nothing should be mandetory.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Rand, verbatim",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-018",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-invoke gains a session mode (long-lived child, stdin writer, stdout line stream) reusing its spawn, cancel and reap code.",
+      "quote": "",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Q2 a",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-019",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "all AI code lives in one published crate, sc-ai.",
+      "quote": "",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Q3 a",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-020",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "the ai option requires a database; any sc-storage backend; tested on SQLite plus the storage contract tests.",
+      "quote": "",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Q4 a",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-021",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "event replay is a paged sc-command operation events_after(session, cursor); HTTP adds an SSE tail; CLI --follow polls the operation.",
+      "quote": "",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Q5 a",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-022",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "the panel uses Nuxt UI if the run-zbca spike shows it works under plain Vue/Vite; otherwise the template's own components.",
+      "quote": "",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Q6 a",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    },
+    {
+      "id": "ANC-023",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "waves 0-4 as approved (0 spikes; 1 sc-invoke env+session, sc-cron per-job env, sc-ai core + fixture adapter; 2 Ollama + panel; 3 Codex, approvals, decision token; 4 template ai option, generation tests, upgrade guide).",
+      "quote": "",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-30",
+      "context": "Q7",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      }
+    }
+  ]
+}

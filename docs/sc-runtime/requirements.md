@@ -1,9 +1,9 @@
 # `sc-runtime` Requirements
 
-**ID Range:** REQ-RT-0001 through REQ-RT-0014; NFR-RT-0001 through NFR-RT-0004  
+**ID Range:** REQ-RT-0001 through REQ-RT-0046; NFR-RT-0001 through NFR-RT-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-09-19  
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -27,8 +27,8 @@ of the CLI.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-RT-0001 through REQ-RT-0014 | Requirements | - |
-| NFR-RT-0001 through NFR-RT-0004 | Non-functional requirements | - |
+| REQ-RT-0001 through REQ-RT-0046 | Requirements | - |
+| NFR-RT-0001 through NFR-RT-0008 | Non-functional requirements | - |
 
 ---
 

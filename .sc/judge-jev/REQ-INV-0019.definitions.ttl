@@ -1,0 +1,13 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:inv19:> .
+@prefix a: <urn:judge-jev:attachment:inv19:> .
+@prefix r: <urn:raptor:repo:sc-runtime#> .
+a:invoke a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:0> ; jj:record r:REQ-INV-0019 .
+a:job a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:36> ; jj:record r:REQ-INV-0019 .
+a:registry a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmd27:registry> ; jj:record r:REQ-INV-0019 .
+d:source a jj:Definition ; jj:term "env source" ; jj:text "A named environment provider registered by the app in sc-invoke's registry; a job may select it by name." ; jj:source "docs/plans/phase-n/decisions.md#D3-D6" ; jj:attachedTo a:source .
+a:source a jj:Attachment ; jj:record r:REQ-INV-0019 .
+d:doctor a jj:Definition ; jj:term "Doctor" ; jj:text "The doctor operation on HTTP and MCP that runs registered checks in the daemon and returns findings." ; jj:source "docs/plans/phase-n/decisions.md#D5" ; jj:attachedTo a:doctor .
+a:doctor a jj:Attachment ; jj:record r:REQ-INV-0019 .
+
+a:callback a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record r:REQ-INV-0019 .

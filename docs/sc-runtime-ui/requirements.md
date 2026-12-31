@@ -1,9 +1,9 @@
 # `@synaptic-canvas/runtime-ui` Requirements
 
-**ID Range:** REQ-UI-0001 through REQ-UI-0002
+**ID Range:** REQ-UI-0001 through REQ-UI-0011
 **Status:** Proposed  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -20,16 +20,19 @@ Screens call operations through one port, `AppClient`. The package holds that po
 |---|---|---|
 | REQ-UI-0001 | Requirements: client port and adapters | - |
 | REQ-UI-0002 | Requirements: client wire types (split from REQ-UI-0001) | - |
+| REQ-UI-0003 through REQ-UI-0011 | Requirements: AI panel `./ai` entry point (phase-n, in `staging/`) | - |
 
 ---
 
 ## REQ-UI-0001: One npm package holds the client port, the three adapters and the fake
 
 **Status:** Proposed  
-**Version:** 1.1.1
-**Last Updated:** 2026-12-27
+**Version:** 1.2.0
+**Last Updated:** 2026-12-31
 
 ### Requirement Statement
+
+Amended 2026-12-31 (phase-n D14, D12 (1)): the `./ai` entry point adds Nuxt UI as an optional peer dependency ([REQ-UI-0003](staging/REQ-UI-0003/requirements.md)); this record's statements are unchanged.
 
 **MUST statements:**
 
