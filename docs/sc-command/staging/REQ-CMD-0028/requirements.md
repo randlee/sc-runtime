@@ -16,14 +16,15 @@
 
 **MUST statements:**
 
-- sc-command MUST expose one `doctor` operation through HTTP and MCP.
-- The `doctor` operation MUST execute in the daemon every registered Doctor check except those named in the caller-supplied or configured skip list.
+- sc-command MUST expose the `system.doctor` operation through HTTP at `/ops/system.doctor`.
+- sc-command MUST expose the `system.doctor` operation through MCP as `system_doctor`.
+- The `system.doctor` operation MUST execute in the daemon every registered Doctor check except those named in the union of the configured skip list passed at registry construction by daemon composition and the caller skip list supplied in the operation input.
 
 ### Rationale
 
-- One operation provides access to the daemon’s registered diagnostics through either transport, while the skip list selects checks to omit.
+- One operation provides access to the daemon’s registered diagnostics through either transport, while the skip list selects checks to omit. The CLI command remains `doctor`, owned by REQ-RUN-0720.
 
 ### Success Criteria
 
-- Invoke `doctor` over HTTP and MCP and verify that both reach the same operation.
-- Register scripted checks, invoke `doctor` with no skipped checks and with named checks skipped through caller input and configuration, and verify the executed checks in the daemon.
+- Invoke HTTP `/ops/system.doctor` and MCP `system_doctor` and verify that each reaches `system.doctor`.
+- Register deterministic scripted checks; supply different configured and caller skip lists, including a shared name, and verify that exactly the registered checks outside their union execute in the daemon.
