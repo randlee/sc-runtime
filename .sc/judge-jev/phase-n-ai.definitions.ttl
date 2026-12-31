@@ -168,8 +168,8 @@
 <urn:judge-jev:attachment:phase-n-ai-53-REQ-AI-0026> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0026> .
 <urn:judge-jev:definition:phase-n-ai-54> a jj:Definition ; jj:term "accepted user message" ; jj:text "A user message that a `send` call has admitted to a session." ; jj:source "docs/plans/phase-n/anchors.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-54-REQ-AI-0005> .
 <urn:judge-jev:attachment:phase-n-ai-54-REQ-AI-0005> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0005> .
-<urn:judge-jev:definition:phase-n-ai-55> a jj:Definition ; jj:term "accessible name" ; jj:text "The name assistive technology reports for a control." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-55-REQ-UI-0010> .
-<urn:judge-jev:attachment:phase-n-ai-55-REQ-UI-0010> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0010> .
+<urn:judge-jev:definition:phase-n-ai-55> a jj:Definition ; jj:term "accessible name" ; jj:text "The name assistive technology reports for a control." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-55-REQ-UI-0011> .
+<urn:judge-jev:attachment:phase-n-ai-55-REQ-UI-0011> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0011> .
 <urn:judge-jev:definition:phase-n-ai-56> a jj:Definition ; jj:term "acknowledged" ; jj:text "The approval card state shown after the backend confirms the decision's completion." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-56-REQ-UI-0009> .
 <urn:judge-jev:attachment:phase-n-ai-56-REQ-UI-0009> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0009> .
 <urn:judge-jev:definition:phase-n-ai-57> a jj:Definition ; jj:term "active run" ; jj:text "The run of a session that has started and has not yet reached a terminal state; a session has at most one." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-57-REQ-AI-0006>, <urn:judge-jev:attachment:phase-n-ai-57-REQ-AI-0016> .
@@ -315,10 +315,10 @@
 <urn:judge-jev:attachment:phase-n-ai-106-REQ-RUN-0719> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0719> .
 <urn:judge-jev:definition:phase-n-ai-107> a jj:Definition ; jj:term "optional peer dependency" ; jj:text "A package.json peer dependency marked optional under `peerDependenciesMeta`, installed only when the consuming app adds it." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-107-REQ-UI-0003> .
 <urn:judge-jev:attachment:phase-n-ai-107-REQ-UI-0003> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0003> .
-<urn:judge-jev:definition:phase-n-ai-108> a jj:Definition ; jj:term "panel control" ; jj:text "A button, input or link of the AI panel, such as Send, Stop, an approval choice or the composer." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0007>, <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0008>, <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0010> .
+<urn:judge-jev:definition:phase-n-ai-108> a jj:Definition ; jj:term "panel control" ; jj:text "A button, input or link of the AI panel, such as Send, Stop, an approval choice or the composer." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0007>, <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0008>, <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0011> .
 <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0007> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0007> .
 <urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0008> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0008> .
-<urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0010> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0010> .
+<urn:judge-jev:attachment:phase-n-ai-108-REQ-UI-0011> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0011> .
 <urn:judge-jev:definition:phase-n-ai-109> a jj:Definition ; jj:term "payload" ; jj:text "The request fields of a `create` or `send` call other than its request id." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-109-REQ-AI-0004>, <urn:judge-jev:attachment:phase-n-ai-109-REQ-AI-0027>, <urn:judge-jev:attachment:phase-n-ai-109-REQ-AI-0028> .
 <urn:judge-jev:attachment:phase-n-ai-109-REQ-AI-0004> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0004> .
 <urn:judge-jev:attachment:phase-n-ai-109-REQ-AI-0027> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0027> .
@@ -422,7 +422,7 @@
 <urn:judge-jev:attachment:phase-n-ai-142-REQ-AI-0023> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0023> .
 <urn:judge-jev:definition:phase-n-ai-143> a jj:Definition ; jj:term "unsupported native request" ; jj:text "A Codex app-server request that the Codex adapter does not handle." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-143-REQ-AI-0033> .
 <urn:judge-jev:attachment:phase-n-ai-143-REQ-AI-0033> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0033> .
-<urn:judge-jev:definition:phase-n-ai-144> a jj:Definition ; jj:term "visible focus indicator" ; jj:text "A visual mark showing which control has keyboard focus." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-144-REQ-UI-0010> .
-<urn:judge-jev:attachment:phase-n-ai-144-REQ-UI-0010> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0010> .
+<urn:judge-jev:definition:phase-n-ai-144> a jj:Definition ; jj:term "visible focus indicator" ; jj:text "A visual mark showing which control has keyboard focus." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-144-REQ-UI-0011> .
+<urn:judge-jev:attachment:phase-n-ai-144-REQ-UI-0011> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0011> .
 <urn:judge-jev:definition:phase-n-ai-145> a jj:Definition ; jj:term "workspace" ; jj:text "The directory a profile approves for a backend to work in, such as the Codex repository." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-145-REQ-AI-0014> .
 <urn:judge-jev:attachment:phase-n-ai-145-REQ-AI-0014> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0014> .

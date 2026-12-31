@@ -17,10 +17,12 @@
 **MUST statements:**
 
 - The Codex adapter MUST launch the Codex app-server through `sc-invoke` session mode.
+- The Codex adapter MUST cancel the Codex app-server through `sc-invoke` session mode.
+- The Codex adapter MUST leave reaping of the Codex app-server to `sc-invoke` session mode.
 
 ### Rationale
 
-AI-10, ANC-010 and ANC-018: `sc-invoke` owns launch, deadline, cancellation and reaping; `sc-ai` adds only the app-server protocol.
+AI-10, ANC-010 and ANC-018: `sc-invoke` owns the child's launch, cancellation and reaping, and `sc-ai` adds only the app-server protocol. Sessions are cancel-only (D9 B-5); one-shot invokes keep their deadline.
 
 ### Success Criteria
 
