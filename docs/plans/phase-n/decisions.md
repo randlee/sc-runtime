@@ -96,3 +96,60 @@ I accepted all nine hexide-review findings. The ai-codex sprint (wave 3.1) build
   - NFR-CFG-0011: "sc-config resolution and caching in this release MUST complete on the calling thread."
   - The MUST NOT statements are deleted. NFR-CFG-0003's "not forbidden" stands.
 - **(10) REQ-RT-0046:** the statement gains its MUST.
+
+## D14 — Records pass 2 triage (existing records against phase-n)
+
+Where possible, a design choice removes the conflict instead of an ADR change. ADR amendments are written as Proposed, and Rand ratifies them. The phase does not wait for ratification.
+
+### Design rulings
+
+- **(1) Database health:** the database adapters expose a health probe as a method on their existing handle (SQLite: writer alive, file readable and writable; sqlx: connect, pool not exhausted). They add no crate-root export and no sc-command edge. The template wraps each probe as a `Doctor` check (REQ-RUN-0720). This amends REQ-DBSQ-0102 and REQ-DBSX-0008, and leaves REQ-DBSQ-0021, REQ-RUN-0005's database rows and ADR-RUN-0003 unchanged for the adapters.
+- **(2) sc-runtime checks:** sc-runtime registers its HTTP and MCP checks internally during `run` through REQ-CMD-0027's call. It adds no public item, so NFR-RT-0001 holds.
+- **(3) MCP check (REQ-RT-0046):** reports the endpoint as mounted, plus the connected-client count only when rmcp exposes it. Otherwise it reports the count as unavailable. sc-runtime keeps no session counter, so ADR-RT-0003 holds.
+- **(4) FileStamp and the TTL clock:** crate-private test seams. `pub use` exports DotEnvSource, DirectoryCache and the new accessors only, so ADR-CFG-0004 holds.
+- **(5) Generated CLI:** it does not depend on sc-ai. Its AI request and response shapes are plain structs and consts in the template's `api-types`, as for cron. D12(2) covers published crates; `api-types` is consumer code. This amends REQ-RUN-0723, and NFR-RUN-0001 holds.
+- **(6) Cron add rejections (REQ-CRON-0121, 0123, 0125):** they return the sc-invoke `InvalidSpec` code as `sc_error::Error`, so REQ-CRON-0005 holds.
+- **(7) REQ-INV-0020:** sc-invoke passes the merged map to every invoker, MontyInvoker included, read-only. The Monty side is REQ-MINV-0006: the merged map, read-only, and the deadline starts after environment resolution.
+- **(8) REQ-INV-0023:** a panicking source yields a typed env-source error, never `Panicked`.
+
+### Record amendments, via req-author
+
+- **sc-cron:**
+  - REQ-CRON-0101: the acceptance criterion shows env as names only.
+  - REQ-CRON-0109:
+    - new title "Each run gets the environment resolved from its source, passthrough and saved map", version 0.2.0;
+    - uses the kind's default source when none is named;
+    - one MUST merging source < passthrough < saved map (REQ-INV-0018).
+  - REQ-CRON-0124: logs at the levels REQ-CRON-0110 allows.
+- **sc-invoke:** REQ-INV-0005's rationale covers PATH in the job map.
+- **Template:**
+  - REQ-RUN-0366: `ai` is the tenth option.
+  - REQ-RUN-0005, NFR-CMD-0002: an sc-ai row and allowed dependents (sc-invoke, sc-storage, sc-command).
+  - NFR-RUN-0003: rows for `@nuxt/ui` >=4.7.0 with Tailwind and vue-router, and for `dotenvy`.
+- **Metadata and purpose lines:**
+  - REQ-CMD-0001 and REQ-CFG-0001 ID ranges and purpose;
+  - the NFR-RT-0001 ID range;
+  - the REQ-DBSX-0001 status list;
+  - REQ-UI-0001: the `./ai` entry adds an optional Nuxt UI peer.
+- **Proposed ADR amendments, for Rand to ratify:**
+  - ADR-RUN-0001 point 4 and ADR-CMD-0002: the bounded Doctor exception (check trait, finding type, one registry of checks, one `doctor` op through `Ops::add`). Named registries of checks, env sources and backends are not operation registries.
+  - ADR-RUN-0003: sc-ai → sc-invoke, sc-storage, sc-command; sc-invoke's allowed dependents gain sc-ai.
+  - ADR-CFG-0003 items 3–5: DirectoryCache is a value the caller holds, there is no process-global state, and threads and tasks are not built and not forbidden.
+  - ADR-RT-0003: database health comes through the adapters' probes and the template's checks.
+
+### Superseded documents
+
+- `docs/architecture.md` B17 section and `docs/sc-cron/monty-generated-example.md`: each gets a header saying it is superseded by ADR-RUN-0025 and phase-n D3/D9. Nothing is deleted.
+
+### Plan changes
+
+- invoke-session cites REQ-INV-0015.
+- template-ai:
+  - adds the `wizard/answers.schema.json` path;
+  - adds the `ai` schema key;
+  - lists REQ-RUN-0366 and REQ-RUN-0005;
+  - wraps the database probes as checks.
+- doctor-db-*: the probe method only.
+- doctor-runtime: internal registration.
+- cfg-api: FileStamp is private.
+- ai-core: lists REQ-RUN-0005.
