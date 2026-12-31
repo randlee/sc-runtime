@@ -1,6 +1,7 @@
 pub mod sc_runtime_db_sqlx
 pub struct sc_runtime_db_sqlx::MySqlStore
 impl sc_runtime_db_sqlx::MySqlStore
+pub async fn sc_runtime_db_sqlx::MySqlStore::health_check(&self) -> core::result::Result<(), sc_error::error::Error>
 pub fn sc_runtime_db_sqlx::MySqlStore::new(sqlx_mysql::MySqlPool) -> Self
 impl sc_storage::asynchronous::Transactional for sc_runtime_db_sqlx::MySqlStore
 pub type sc_runtime_db_sqlx::MySqlStore::Tx = sc_runtime_db_sqlx::MySqlTx
@@ -29,6 +30,7 @@ pub fn sc_runtime_db_sqlx::MySqlTx::select<'life0, 'life1, 'async_trait, T>(&'li
 pub fn sc_runtime_db_sqlx::MySqlTx::upsert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub struct sc_runtime_db_sqlx::PostgresStore
 impl sc_runtime_db_sqlx::PostgresStore
+pub async fn sc_runtime_db_sqlx::PostgresStore::health_check(&self) -> core::result::Result<(), sc_error::error::Error>
 pub fn sc_runtime_db_sqlx::PostgresStore::new(sqlx_postgres::PgPool) -> Self
 impl sc_storage::asynchronous::Transactional for sc_runtime_db_sqlx::PostgresStore
 pub type sc_runtime_db_sqlx::PostgresStore::Tx = sc_runtime_db_sqlx::PostgresTx
