@@ -16,7 +16,7 @@
 
 **MUST statements:**
 
-- When a schedule specifies a source name not registered in EnvSources, Cron::add MUST reject the schedule.
+- When a schedule specifies a source name not registered in EnvSources, Cron::add MUST reject the schedule by returning the sc-invoke `InvalidSpec` code as `sc_error::Error`.
 
 ### Rationale
 
@@ -24,4 +24,4 @@ Rejecting an unknown source at registration detects invalid schedule configurati
 
 ### Success Criteria
 
-- Adding a schedule that names an unregistered environment source fails.
+- Adding a schedule that names an unregistered environment source returns the sc-invoke `InvalidSpec` code as `sc_error::Error`.

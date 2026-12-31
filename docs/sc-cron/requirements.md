@@ -124,7 +124,7 @@ Saved environment, working directory, and source persistence are specified separ
 
 **Acceptance Criteria:**
 
-- [ ] A schedule written with `add` and read back with `list` has the same field values, against the SQLite adapter and an in-memory test adapter.
+- [ ] A schedule written with `add` and read back with `list` has the same field values except that environment maps are compared by names only (no map values are exposed), against the SQLite adapter and an in-memory test adapter.
 
 ## REQ-CRON-0102: add accepts seconds-first cron fields and rejects any expression outside the required grammar
 
@@ -522,10 +522,10 @@ Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
 - [ ] After a run, the schedule row holds no hook output lines.
 
 
-## REQ-CRON-0109: Each run gets the environment the app builds
+## REQ-CRON-0109: Each run gets the environment resolved from its source, passthrough and saved map
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-31
 **Owner:** arch-ai
@@ -534,8 +534,8 @@ Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
 
 **MUST statements:**
 
-- Before invoking a schedule's job on each run that selects a source, sc-cron MUST resolve the environment through the registered `EnvSource` selected by the schedule's source name.
-- When environment resolution succeeds, sc-cron MUST pass the resulting environment to `invoke`.
+- Before invoking a schedule's job on each run, sc-cron MUST resolve the source environment through the registered `EnvSource` selected by the schedule's source name, or the invoker kind's default source when no source is named.
+- When environment resolution succeeds, sc-cron MUST pass to `invoke` the merged environment whose entries follow REQ-INV-0018 precedence, with later layers taking precedence: source environment; daemon environment entries selected by `env_passthrough`; the job's saved map.
 - When environment resolution fails, sc-cron MUST use the typed environment error as the run's result for delivery through `CronApp::on_result` under REQ-CRON-0119.
 
 **MUST NOT statements:**

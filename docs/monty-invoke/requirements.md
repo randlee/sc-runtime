@@ -167,7 +167,7 @@ sc-cron and monty-invoke never depend on each other (phase-h PRD section 3).
 **Status:** Proposed
 **Version:** 0.2.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-31
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -176,21 +176,21 @@ Split from REQ-MINV-0003 on 2026-12-23 (phase-l, architect ruling pyr 3); the th
 
 **MUST statements:**
 
-- `MontyInvoker` MUST pass the invocation environment in `HostCtx` to the host function.
+- `MontyInvoker` MUST pass the invocation's merged environment map read-only in `HostCtx` to the host function.
 - `MontyInvoker` MUST pass the invocation deadline in `HostCtx` to the host function.
-- The `HostCtx` deadline MUST be a `tokio::time::Instant` equal to `tokio::time::Instant::now()` at call entry plus the job's `timeout`.
+- The `HostCtx` deadline MUST be a `tokio::time::Instant` equal to `tokio::time::Instant::now()` at post-resolution call entry, after environment resolution, plus the job's `timeout`.
 - `MontyInvoker` MUST pass the invocation cancellation token in `HostCtx` to the host function.
 
 ### Rationale
 
-A host function that waits or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it; it can only do so if it receives them (phase-h PRD section 2, Monty). The deadline is on the tokio clock and is fixed at call entry, before any await, so a host function can pass it to `tokio::time::timeout_at` and a test with a paused tokio clock observes it exactly.
+A host function that waits or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it; it can only do so if it receives them (phase-h PRD section 2, Monty). The deadline is on the tokio clock and is fixed at post-resolution call entry, after environment resolution, so a host function can pass it to `tokio::time::timeout_at` and a test with a paused tokio clock observes it exactly.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A registered host function sees the invocation's `env` and a deadline equal to the call start plus the job's timeout.
-- [ ] With the tokio clock paused, a registered host function sees a `HostCtx` deadline exactly equal to the tokio `Instant` before the call plus the job's `timeout`.
+- [ ] A registered host function sees the invocation's merged `env` map read-only, the invocation cancellation token, and a deadline equal to post-resolution call entry plus the job's timeout.
+- [ ] With a paused tokio clock and environment resolution held at a controlled barrier, advance the clock during resolution, then release it. A registered host function sees a `HostCtx` deadline exactly equal to the tokio `Instant` at post-resolution call entry plus the job's `timeout`.
 
 ## REQ-MINV-0007: MontyInvoker::invoke_value returns the final expression as any JSON value
 

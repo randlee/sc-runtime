@@ -1,9 +1,9 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0045; NFR-CFG-0001 through NFR-CFG-0008
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0053; NFR-CFG-0001 through NFR-CFG-0011
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -23,7 +23,9 @@ sets its status to Active.
 
 `sc-config` gives any Rust program its configuration: JSON files, and YAML
 and TOML files behind optional features, with environment-variable overrides,
-deserialised into the caller's own serde types.
+deserialised into the caller's own serde types. Phase-n also specifies
+dotenv capture and directory resolution through a caller-held DirectoryCache,
+with cached values refreshed on caller request after a file-stamp check.
 It is useful on its own, outside any sc-runtime daemon. In a generated project
 both the daemon and the CLI use it to load the same config files, which is how
 they agree on the endpoint and the instance root.
@@ -48,7 +50,9 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0038 through REQ-CFG-0040 | Requirements: split from REQ-CFG-0010 (phase-m, D36) | Active |
 | REQ-CFG-0041 | Requirements: split from REQ-CFG-0007 (phase-m, D36) | Active |
 | REQ-CFG-0042 through REQ-CFG-0045 | Requirements: split from REQ-CFG-0011 (phase-m, D36) | Active |
+| REQ-CFG-0046 through REQ-CFG-0053 | Requirements: dotenv, directory resolution and caching (phase-n) | Proposed |
 | NFR-CFG-0001 through NFR-CFG-0008 | Non-functional requirements | Active |
+| NFR-CFG-0009 through NFR-CFG-0011 | Non-functional requirements: caller-driven configuration (phase-n) | Proposed |
 
 ---
 

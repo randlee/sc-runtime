@@ -16,12 +16,12 @@
 
 **MUST statements:**
 
-- The SQLite adapter's Doctor check MUST return findings reporting whether its writer thread is alive, whether its database file is readable, and whether its database file is writable.
+- The SQLite adapter MUST provide a health probe method on its existing database handle that returns findings reporting three health states: writer-thread liveness, database-file readability and database-file writability.
 
 ### Rationale
 
-Database diagnostics expose the SQLite writer and file access state through the shared doctor contract. The check contract is specified by REQ-CMD-0026; public registration uses REQ-CMD-0027.
+The probe exposes SQLite writer and file access state without adding a crate-root export or an sc-command dependency. The template wraps the probe as a Doctor check under REQ-RUN-0720. REQ-DBSQ-0021, the database rows of REQ-RUN-0005 and ADR-RUN-0003 retain their existing adapter boundaries.
 
 ### Success Criteria
 
-- Exercise the check with controlled writer liveness and database file access states; findings report each of the three states.
+- Exercise the existing handle’s health probe method with controlled writer liveness and database file access states; findings report each of the three states.

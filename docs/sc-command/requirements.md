@@ -1,9 +1,9 @@
 # `sc-command` Requirements
 
-**ID Range:** REQ-CMD-0001 through REQ-CMD-0025 (REQ-CMD-0020 unused); NFR-CMD-0001 through NFR-CMD-0012
+**ID Range:** REQ-CMD-0001 through REQ-CMD-0028 (REQ-CMD-0020 unused); NFR-CMD-0001 through NFR-CMD-0012
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -21,13 +21,15 @@ is binding and is never reused.
 `sc-command` is the sc-ai-cli response envelope for any JSON-first CLI or API,
 together with the two conversions that put it on the wire: into an axum
 response and into an rmcp tool result. The daemon uses it to answer; the CLI
-uses it to parse the answer and to print it for `--json`.
+uses it to parse the answer and to print it for `--json`. Phase-n also
+specifies the Doctor check trait, its open check registry and the `doctor`
+operation; that registry holds checks rather than operations.
 
 ## ID Ranges
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-CMD-0001 through REQ-CMD-0025 (REQ-CMD-0020 unused) | Requirements | - |
+| REQ-CMD-0001 through REQ-CMD-0028 (REQ-CMD-0020 unused) | Requirements | - |
 | NFR-CMD-0001 through NFR-CMD-0012 | Non-functional requirements | - |
 
 ---

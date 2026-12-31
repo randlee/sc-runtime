@@ -1,0 +1,4 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:sc-runtime/minv0006-d14-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:7> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0006> .
+<urn:judge-jev:attachment:sc-runtime/minv0006-d14-1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0006> .
+<urn:judge-jev:attachment:sc-runtime/minv0006-d14-2> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:59> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0006> .

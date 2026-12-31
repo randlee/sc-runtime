@@ -16,8 +16,8 @@
 
 **MUST statements:**
 
-- `Cron::add` MUST reject a schedule whose supplied `cwd` is a relative path.
-- `Cron::add` MUST reject a schedule whose supplied `cwd` names a folder that does not exist at registration.
+- `Cron::add` MUST reject a schedule whose supplied `cwd` is a relative path by returning the sc-invoke `InvalidSpec` code as `sc_error::Error`.
+- `Cron::add` MUST reject a schedule whose supplied `cwd` names a folder that does not exist at registration by returning the sc-invoke `InvalidSpec` code as `sc_error::Error`.
 
 ### Rationale
 
@@ -27,5 +27,5 @@
 
 **Acceptance Criteria:**
 
-- Registration rejects a relative working-directory path even when the folder exists.
-- Registration rejects an absolute working-directory path naming a missing folder.
+- Registration rejects a relative working-directory path even when the folder exists, returning the sc-invoke `InvalidSpec` code as `sc_error::Error`.
+- Registration rejects an absolute working-directory path naming a missing folder, returning the sc-invoke `InvalidSpec` code as `sc_error::Error`.

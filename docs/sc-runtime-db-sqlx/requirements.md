@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l), REQ-DBSX-0006 and REQ-DBSX-0007 (split from REQ-DBSX-0002, phase-m) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 and REQ-DBSX-0005 are Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l), REQ-DBSX-0006 and REQ-DBSX-0007 (split from REQ-DBSX-0002, phase-m), REQ-DBSX-0008 (phase-n health probes) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 and REQ-DBSX-0005 are Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- Statuses are tracked per record below. -->
 

@@ -15,3 +15,7 @@
 <urn:judge-jev:attachment:cron125-6> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
 <urn:judge-jev:definition:cron125-7> a jj:Definition ; jj:term "config" ; jj:text "An environment source that injects a declared env table of string keys and values." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-7> .
 <urn:judge-jev:attachment:cron125-7> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+
+<urn:judge-jev:attachment:cron125-invalidspec-d14> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+
+<urn:judge-jev:attachment:cron125-error-d14> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-se:sc-error-error> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .

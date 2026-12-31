@@ -16,12 +16,12 @@
 
 **MUST statements:**
 
-- sc-invoke MUST give Monty read-only access to the merged environment map for each selected environment-source option.
+- sc-invoke MUST pass the merged environment map to every invoker, including MontyInvoker, as read-only for each selected environment-source option.
 
 ### Rationale
 
-Monty jobs need the resolved environment regardless of which source option the job uses, without allowing the script to change that map.
+Every invoker needs the resolved environment regardless of which source option the job uses, without allowing changes to that map. REQ-MINV-0006 owns the Monty-side HostCtx handoff and deadline after environment resolution.
 
 ### Success Criteria
 
-- For map, map+dotenv and map+config, a Monty job can read the resolved entries and cannot change the supplied map.
+- For map, map+dotenv and map+config, each invoker, including MontyInvoker, receives the resolved entries in a read-only map.

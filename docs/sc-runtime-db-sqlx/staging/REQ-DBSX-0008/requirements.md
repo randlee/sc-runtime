@@ -16,14 +16,14 @@
 
 **MUST statements:**
 
-- The Postgres adapter's `Doctor` check MUST return a finding stating whether it can connect to its database.
-- The Postgres adapter's `Doctor` check MUST return a finding stating whether its pool is exhausted.
-- The MySQL adapter's `Doctor` check MUST return a finding stating whether it can connect to its database.
-- The MySQL adapter's `Doctor` check MUST return a finding stating whether its pool is exhausted.
+- The Postgres adapter's health probe method on its existing handle MUST return a finding stating whether it can connect to its database.
+- The Postgres adapter's health probe method on its existing handle MUST return a finding stating whether its pool is exhausted.
+- The MySQL adapter's health probe method on its existing handle MUST return a finding stating whether it can connect to its database.
+- The MySQL adapter's health probe method on its existing handle MUST return a finding stating whether its pool is exhausted.
 
 ### Rationale
 
-Decision D5a extends daemon diagnostics to both SQLx adapters. These checks use the `Doctor` trait and public registry specified by D5; they do not establish a new connection policy or timeout.
+Decision D14(1) amends D5a: each SQLx adapter exposes its health probe as a method on its existing handle, with no new crate-root export or sc-command dependency edge. The template wraps each probe as a `Doctor` check under REQ-RUN-0720. The probes do not establish a new connection policy or timeout.
 
 ### Success Criteria
 
