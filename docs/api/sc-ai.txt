@@ -1,0 +1,550 @@
+pub mod sc_ai
+pub mod sc_ai::error
+pub enum sc_ai::error::AiError<'a>
+pub sc_ai::error::AiError::ApprovalNotFound
+pub sc_ai::error::AiError::ApprovalNotFound::id: i64
+pub sc_ai::error::AiError::ApprovalStale
+pub sc_ai::error::AiError::ApprovalStale::id: i64
+pub sc_ai::error::AiError::BackendUnavailable
+pub sc_ai::error::AiError::BackendUnavailable::backend: &'a str
+pub sc_ai::error::AiError::Backpressure
+pub sc_ai::error::AiError::CodexUnauthenticated
+pub sc_ai::error::AiError::CommandConflict
+pub sc_ai::error::AiError::DecisionTokenInvalid
+pub sc_ai::error::AiError::InvalidCursor
+pub sc_ai::error::AiError::InvalidCursor::cursor: &'a str
+pub sc_ai::error::AiError::ModelMissing
+pub sc_ai::error::AiError::ModelMissing::model: &'a str
+pub sc_ai::error::AiError::OutcomeUnknown
+pub sc_ai::error::AiError::ProfileNotFound
+pub sc_ai::error::AiError::ProfileNotFound::profile: &'a str
+pub sc_ai::error::AiError::SessionNotFound
+pub sc_ai::error::AiError::SessionNotFound::id: i64
+pub sc_ai::error::AiError::TextTooLong
+pub sc_ai::error::AiError::WorkspaceRefused
+pub sc_ai::error::AiError::WorkspaceRefused::workspace: &'a str
+impl<'a> sc_ai::error::AiError<'a>
+pub const fn sc_ai::error::AiError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_ai::error::AiError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_ai::error::AiError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_ai::error::AiError<'a>) -> Self
+impl<'a> core::error::Error for sc_ai::error::AiError<'a>
+impl<'a> core::fmt::Display for sc_ai::error::AiError<'a>
+pub fn sc_ai::error::AiError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const sc_ai::error::ALL: &[sc_error::row::Code]
+pub const sc_ai::error::APPROVAL_NOT_FOUND: sc_error::row::Code
+pub const sc_ai::error::APPROVAL_STALE: sc_error::row::Code
+pub const sc_ai::error::BACKEND_UNAVAILABLE: sc_error::row::Code
+pub const sc_ai::error::BACKPRESSURE: sc_error::row::Code
+pub const sc_ai::error::CATALOG: sc_error::macros::Catalog
+pub const sc_ai::error::CLASSES: &[sc_error::row::Class]
+pub const sc_ai::error::CODEX_UNAUTHENTICATED: sc_error::row::Code
+pub const sc_ai::error::COMMAND_CONFLICT: sc_error::row::Code
+pub const sc_ai::error::CONFLICT: sc_error::row::Class
+pub const sc_ai::error::DECISION_TOKEN_INVALID: sc_error::row::Code
+pub const sc_ai::error::FORBIDDEN: sc_error::row::Class
+pub const sc_ai::error::INVALID_CURSOR: sc_error::row::Code
+pub const sc_ai::error::INVALID_INPUT: sc_error::row::Class
+pub const sc_ai::error::MODEL_MISSING: sc_error::row::Code
+pub const sc_ai::error::NOT_FOUND: sc_error::row::Class
+pub const sc_ai::error::OUTCOME_UNKNOWN: sc_error::row::Code
+pub const sc_ai::error::PROFILE_NOT_FOUND: sc_error::row::Code
+pub const sc_ai::error::SESSION_NOT_FOUND: sc_error::row::Code
+pub const sc_ai::error::TEXT_TOO_LONG: sc_error::row::Code
+pub const sc_ai::error::UNAUTHENTICATED: sc_error::row::Class
+pub const sc_ai::error::UNAVAILABLE: sc_error::row::Class
+pub const sc_ai::error::WORKSPACE_REFUSED: sc_error::row::Code
+pub fn sc_ai::error::approval_not_found(i64) -> sc_error::error::Error
+pub fn sc_ai::error::approval_stale(i64) -> sc_error::error::Error
+pub fn sc_ai::error::backend_unavailable(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_ai::error::backpressure() -> sc_error::error::Error
+pub fn sc_ai::error::codex_unauthenticated() -> sc_error::error::Error
+pub fn sc_ai::error::command_conflict() -> sc_error::error::Error
+pub fn sc_ai::error::decision_token_invalid() -> sc_error::error::Error
+pub fn sc_ai::error::invalid_cursor(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_ai::error::model_missing(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_ai::error::outcome_unknown() -> sc_error::error::Error
+pub fn sc_ai::error::profile_not_found(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_ai::error::session_not_found(i64) -> sc_error::error::Error
+pub fn sc_ai::error::text_too_long() -> sc_error::error::Error
+pub fn sc_ai::error::workspace_refused(impl core::fmt::Display) -> sc_error::error::Error
+pub enum sc_ai::AiError<'a>
+pub sc_ai::AiError::ApprovalNotFound
+pub sc_ai::AiError::ApprovalNotFound::id: i64
+pub sc_ai::AiError::ApprovalStale
+pub sc_ai::AiError::ApprovalStale::id: i64
+pub sc_ai::AiError::BackendUnavailable
+pub sc_ai::AiError::BackendUnavailable::backend: &'a str
+pub sc_ai::AiError::Backpressure
+pub sc_ai::AiError::CodexUnauthenticated
+pub sc_ai::AiError::CommandConflict
+pub sc_ai::AiError::DecisionTokenInvalid
+pub sc_ai::AiError::InvalidCursor
+pub sc_ai::AiError::InvalidCursor::cursor: &'a str
+pub sc_ai::AiError::ModelMissing
+pub sc_ai::AiError::ModelMissing::model: &'a str
+pub sc_ai::AiError::OutcomeUnknown
+pub sc_ai::AiError::ProfileNotFound
+pub sc_ai::AiError::ProfileNotFound::profile: &'a str
+pub sc_ai::AiError::SessionNotFound
+pub sc_ai::AiError::SessionNotFound::id: i64
+pub sc_ai::AiError::TextTooLong
+pub sc_ai::AiError::WorkspaceRefused
+pub sc_ai::AiError::WorkspaceRefused::workspace: &'a str
+impl<'a> sc_ai::error::AiError<'a>
+pub const fn sc_ai::error::AiError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_ai::error::AiError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_ai::error::AiError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_ai::error::AiError<'a>) -> Self
+impl<'a> core::error::Error for sc_ai::error::AiError<'a>
+impl<'a> core::fmt::Display for sc_ai::error::AiError<'a>
+pub fn sc_ai::error::AiError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum sc_ai::ApprovalKind
+pub sc_ai::ApprovalKind::Command
+pub sc_ai::ApprovalKind::FileChange
+impl utoipa::ToSchema for sc_ai::ApprovalKind
+pub fn sc_ai::ApprovalKind::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::ApprovalKind::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::ApprovalKind
+pub fn sc_ai::ApprovalKind::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub enum sc_ai::ApprovalState
+pub sc_ai::ApprovalState::Approved
+pub sc_ai::ApprovalState::Declined
+pub sc_ai::ApprovalState::Expired
+pub sc_ai::ApprovalState::Pending
+pub sc_ai::ApprovalState::Unknown
+impl utoipa::ToSchema for sc_ai::ApprovalState
+pub fn sc_ai::ApprovalState::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::ApprovalState::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::ApprovalState
+pub fn sc_ai::ApprovalState::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub enum sc_ai::BackendEvent
+pub sc_ai::BackendEvent::ApprovalRequested
+pub sc_ai::BackendEvent::ApprovalRequested::kind: sc_ai::ApprovalKind
+pub sc_ai::BackendEvent::ApprovalRequested::native_request: alloc::string::String
+pub sc_ai::BackendEvent::ApprovalRequested::summary: alloc::string::String
+pub sc_ai::BackendEvent::Finished(sc_ai::RunOutcome)
+pub sc_ai::BackendEvent::TextDelta
+pub sc_ai::BackendEvent::TextDelta::text: alloc::string::String
+pub sc_ai::BackendEvent::ToolFinished
+pub sc_ai::BackendEvent::ToolFinished::ok: bool
+pub sc_ai::BackendEvent::ToolFinished::tool_id: alloc::string::String
+pub sc_ai::BackendEvent::ToolStarted
+pub sc_ai::BackendEvent::ToolStarted::input: alloc::string::String
+pub sc_ai::BackendEvent::ToolStarted::name: alloc::string::String
+pub sc_ai::BackendEvent::ToolStarted::tool_id: alloc::string::String
+pub enum sc_ai::Decision
+pub sc_ai::Decision::Approve
+pub sc_ai::Decision::Decline
+impl utoipa::ToSchema for sc_ai::Decision
+pub fn sc_ai::Decision::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::Decision::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::Decision
+pub fn sc_ai::Decision::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub enum sc_ai::EventPayload
+pub sc_ai::EventPayload::ApprovalRequested
+pub sc_ai::EventPayload::ApprovalRequested::approval_id: sc_ai::ApprovalId
+pub sc_ai::EventPayload::ApprovalRequested::kind: sc_ai::ApprovalKind
+pub sc_ai::EventPayload::ApprovalRequested::summary: alloc::string::String
+pub sc_ai::EventPayload::ApprovalResolved
+pub sc_ai::EventPayload::ApprovalResolved::approval_id: sc_ai::ApprovalId
+pub sc_ai::EventPayload::ApprovalResolved::decision: sc_ai::Decision
+pub sc_ai::EventPayload::OutcomeUnknown
+pub sc_ai::EventPayload::RunFinished
+pub sc_ai::EventPayload::RunFinished::code: core::option::Option<alloc::string::String>
+pub sc_ai::EventPayload::RunFinished::state: sc_ai::RunState
+pub sc_ai::EventPayload::RunStarted
+pub sc_ai::EventPayload::TextDelta
+pub sc_ai::EventPayload::TextDelta::text: alloc::string::String
+pub sc_ai::EventPayload::ToolFinished
+pub sc_ai::EventPayload::ToolFinished::ok: bool
+pub sc_ai::EventPayload::ToolFinished::tool_id: u64
+pub sc_ai::EventPayload::ToolStarted
+pub sc_ai::EventPayload::ToolStarted::input: alloc::string::String
+pub sc_ai::EventPayload::ToolStarted::name: alloc::string::String
+pub sc_ai::EventPayload::ToolStarted::tool_id: u64
+pub sc_ai::EventPayload::UserMessage
+pub sc_ai::EventPayload::UserMessage::text: alloc::string::String
+impl utoipa::ToSchema for sc_ai::EventPayload
+pub fn sc_ai::EventPayload::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::EventPayload::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::EventPayload
+pub fn sc_ai::EventPayload::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub enum sc_ai::Role
+pub sc_ai::Role::Assistant
+pub sc_ai::Role::User
+pub enum sc_ai::RunOutcome
+pub sc_ai::RunOutcome::Completed
+pub sc_ai::RunOutcome::Failed
+pub sc_ai::RunOutcome::Failed::code: sc_error::row::Code
+pub sc_ai::RunOutcome::Interrupted
+pub sc_ai::RunOutcome::Unknown
+pub enum sc_ai::RunState
+pub sc_ai::RunState::Accepted
+pub sc_ai::RunState::Completed
+pub sc_ai::RunState::Failed
+pub sc_ai::RunState::Interrupted
+pub sc_ai::RunState::Running
+pub sc_ai::RunState::Unknown
+impl sc_ai::RunState
+pub fn sc_ai::RunState::is_active(self) -> bool
+impl utoipa::ToSchema for sc_ai::RunState
+pub fn sc_ai::RunState::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::RunState::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::RunState
+pub fn sc_ai::RunState::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::AdapterRegistry(_)
+impl sc_ai::AdapterRegistry
+pub fn sc_ai::AdapterRegistry::get(&self, &sc_ai::BackendName) -> core::option::Option<&alloc::rcs::arc::Arc<dyn sc_ai::AiAdapter>>
+pub fn sc_ai::AdapterRegistry::new() -> Self
+pub fn sc_ai::AdapterRegistry::with(self, sc_ai::BackendName, alloc::rcs::arc::Arc<dyn sc_ai::AiAdapter>) -> Self
+pub struct sc_ai::Ai<S>
+impl<S: sc_ai::AiStore> sc_ai::Ai<S>
+pub async fn sc_ai::Ai<S>::create(&self, sc_ai::CreateRequest) -> core::result::Result<sc_ai::SessionSnapshot, sc_error::error::Error>
+pub async fn sc_ai::Ai<S>::events_after(&self, sc_ai::EventsAfterRequest) -> core::result::Result<sc_ai::EventsPage, sc_error::error::Error>
+pub async fn sc_ai::Ai<S>::new(S, alloc::collections::btree::map::BTreeMap<alloc::string::String, sc_ai::Profile>, sc_ai::AdapterRegistry, sc_invoke::env::EnvSources, alloc::rcs::arc::Arc<dyn sc_ai::AiHost>) -> core::result::Result<Self, sc_error::error::Error>
+pub async fn sc_ai::Ai<S>::profiles(&self, ()) -> core::result::Result<alloc::vec::Vec<sc_ai::ProfileView>, sc_error::error::Error>
+pub fn sc_ai::Ai<S>::register_doctor(&self, &sc_command::doctor::Doctors)
+pub async fn sc_ai::Ai<S>::send(&self, sc_ai::SendRequest) -> core::result::Result<sc_ai::SendResponse, sc_error::error::Error>
+pub async fn sc_ai::Ai<S>::snapshot(&self, sc_ai::SessionId) -> core::result::Result<sc_ai::SessionSnapshot, sc_error::error::Error>
+impl<S: sc_ai::AiStore> sc_ai::Ai<S>
+pub async fn sc_ai::Ai<S>::decide(&self, sc_ai::DecideRequest) -> core::result::Result<sc_ai::DecideResponse, sc_error::error::Error>
+pub async fn sc_ai::Ai<S>::stop(&self, sc_ai::StopRequest) -> core::result::Result<sc_ai::StopResponse, sc_error::error::Error>
+impl<S: sc_ai::AiStore> sc_command::doctor::Doctor for sc_ai::Ai<S>
+pub fn sc_ai::Ai<S>::check(&self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = alloc::vec::Vec<sc_command::doctor::Finding>> + core::marker::Send + '_)>>
+pub fn sc_ai::Ai<S>::name(&self) -> &str
+impl<S> core::clone::Clone for sc_ai::Ai<S>
+pub fn sc_ai::Ai<S>::clone(&self) -> Self
+pub struct sc_ai::Approval
+pub sc_ai::Approval::id: sc_ai::ApprovalId
+pub sc_ai::Approval::kind: sc_ai::ApprovalKind
+pub sc_ai::Approval::native_request: alloc::string::String
+pub sc_ai::Approval::requested_ms: i64
+pub sc_ai::Approval::resolved_ms: core::option::Option<i64>
+pub sc_ai::Approval::run_id: sc_ai::RunId
+pub sc_ai::Approval::session_id: sc_ai::SessionId
+pub sc_ai::Approval::state: sc_ai::ApprovalState
+pub sc_ai::Approval::summary: alloc::string::String
+impl sc_storage::StorageRow for sc_ai::Approval
+pub const sc_ai::Approval::COLUMNS: &'static [&'static str]
+pub const sc_ai::Approval::GENERATED_KEY: bool
+pub const sc_ai::Approval::KEY_COLUMNS: &'static [&'static str]
+pub const sc_ai::Approval::TABLE: &'static str
+pub fn sc_ai::Approval::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_ai::Approval::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_error::error::Error>
+pub struct sc_ai::ApprovalId(_)
+impl sc_ai::ApprovalId
+pub fn sc_ai::ApprovalId::get(self) -> i64
+impl core::convert::From<i64> for sc_ai::ApprovalId
+pub fn sc_ai::ApprovalId::from(i64) -> Self
+impl utoipa::ToSchema for sc_ai::ApprovalId
+pub fn sc_ai::ApprovalId::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::ApprovalId::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::ApprovalId
+pub fn sc_ai::ApprovalId::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::ApprovalResolution
+pub sc_ai::ApprovalResolution::decision: sc_ai::Decision
+pub sc_ai::ApprovalResolution::native_request: alloc::string::String
+pub struct sc_ai::ApprovalView
+pub sc_ai::ApprovalView::id: sc_ai::ApprovalId
+pub sc_ai::ApprovalView::kind: sc_ai::ApprovalKind
+pub sc_ai::ApprovalView::run_id: sc_ai::RunId
+pub sc_ai::ApprovalView::state: sc_ai::ApprovalState
+pub sc_ai::ApprovalView::summary: alloc::string::String
+impl utoipa::ToSchema for sc_ai::ApprovalView
+pub fn sc_ai::ApprovalView::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::ApprovalView::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::ApprovalView
+pub fn sc_ai::ApprovalView::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::BackendName(_)
+impl sc_ai::BackendName
+pub fn sc_ai::BackendName::as_str(&self) -> &str
+pub fn sc_ai::BackendName::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl utoipa::ToSchema for sc_ai::BackendName
+pub fn sc_ai::BackendName::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::BackendName::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::BackendName
+pub fn sc_ai::BackendName::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::Capabilities
+pub sc_ai::Capabilities::approvals: bool
+pub sc_ai::Capabilities::stop: bool
+impl utoipa::ToSchema for sc_ai::Capabilities
+pub fn sc_ai::Capabilities::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::Capabilities::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::Capabilities
+pub fn sc_ai::Capabilities::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::CreateRequest
+pub sc_ai::CreateRequest::profile: alloc::string::String
+pub sc_ai::CreateRequest::request_id: sc_ai::RequestId
+pub sc_ai::CreateRequest::title: core::option::Option<alloc::string::String>
+impl utoipa::ToSchema for sc_ai::CreateRequest
+pub fn sc_ai::CreateRequest::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::CreateRequest::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::CreateRequest
+pub fn sc_ai::CreateRequest::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::DecideRequest
+pub sc_ai::DecideRequest::approval_id: sc_ai::ApprovalId
+pub sc_ai::DecideRequest::decision: sc_ai::Decision
+pub sc_ai::DecideRequest::decision_token: sc_ai::DecisionToken
+pub sc_ai::DecideRequest::session_id: sc_ai::SessionId
+impl utoipa::ToSchema for sc_ai::DecideRequest
+pub fn sc_ai::DecideRequest::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::DecideRequest::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::DecideRequest
+pub fn sc_ai::DecideRequest::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::DecideResponse
+pub sc_ai::DecideResponse::approval_id: sc_ai::ApprovalId
+pub sc_ai::DecideResponse::state: sc_ai::ApprovalState
+impl utoipa::ToSchema for sc_ai::DecideResponse
+pub fn sc_ai::DecideResponse::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::DecideResponse::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::DecideResponse
+pub fn sc_ai::DecideResponse::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::DecisionToken(_)
+impl sc_ai::DecisionToken
+pub fn sc_ai::DecisionToken::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::fmt::Debug for sc_ai::DecisionToken
+pub fn sc_ai::DecisionToken::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl utoipa::ToSchema for sc_ai::DecisionToken
+pub fn sc_ai::DecisionToken::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::DecisionToken::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::DecisionToken
+pub fn sc_ai::DecisionToken::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::Event
+pub sc_ai::Event::at_ms: i64
+pub sc_ai::Event::payload: sc_ai::EventPayload
+pub sc_ai::Event::run_id: core::option::Option<sc_ai::RunId>
+pub sc_ai::Event::seq: u64
+pub sc_ai::Event::session_id: sc_ai::SessionId
+impl sc_storage::StorageRow for sc_ai::Event
+pub const sc_ai::Event::COLUMNS: &'static [&'static str]
+pub const sc_ai::Event::GENERATED_KEY: bool
+pub const sc_ai::Event::KEY_COLUMNS: &'static [&'static str]
+pub const sc_ai::Event::TABLE: &'static str
+pub fn sc_ai::Event::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_ai::Event::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_error::error::Error>
+impl utoipa::ToSchema for sc_ai::Event
+pub fn sc_ai::Event::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::Event::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::Event
+pub fn sc_ai::Event::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::EventSink(_)
+impl sc_ai::EventSink
+pub fn sc_ai::EventSink::send(&self, sc_ai::BackendEvent) -> core::result::Result<(), sc_error::error::Error>
+pub struct sc_ai::EventStream(_)
+impl sc_ai::EventStream
+pub async fn sc_ai::EventStream::recv(&mut self) -> core::option::Option<sc_ai::BackendEvent>
+pub struct sc_ai::EventsAfterRequest
+pub sc_ai::EventsAfterRequest::cursor: u64
+pub sc_ai::EventsAfterRequest::limit: core::option::Option<u32>
+pub sc_ai::EventsAfterRequest::session_id: sc_ai::SessionId
+impl utoipa::ToSchema for sc_ai::EventsAfterRequest
+pub fn sc_ai::EventsAfterRequest::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::EventsAfterRequest::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::EventsAfterRequest
+pub fn sc_ai::EventsAfterRequest::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::EventsPage
+pub sc_ai::EventsPage::events: alloc::vec::Vec<sc_ai::Event>
+pub sc_ai::EventsPage::has_more: bool
+pub sc_ai::EventsPage::next_cursor: u64
+pub sc_ai::EventsPage::version: u32
+impl utoipa::ToSchema for sc_ai::EventsPage
+pub fn sc_ai::EventsPage::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::EventsPage::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::EventsPage
+pub fn sc_ai::EventsPage::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::FixtureAdapter
+impl sc_ai::FixtureAdapter
+pub fn sc_ai::FixtureAdapter::bindings(&self) -> alloc::vec::Vec<sc_ai::SessionBinding>
+pub fn sc_ai::FixtureAdapter::decisions(&self) -> alloc::vec::Vec<sc_ai::ApprovalResolution>
+pub fn sc_ai::FixtureAdapter::emit(&self, sc_ai::BackendEvent) -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_ai::FixtureAdapter::emit_for(&self, sc_ai::SessionId, sc_ai::BackendEvent) -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_ai::FixtureAdapter::interrupts(&self) -> alloc::vec::Vec<sc_ai::RunId>
+pub fn sc_ai::FixtureAdapter::new(alloc::vec::Vec<sc_ai::BackendEvent>) -> Self
+pub fn sc_ai::FixtureAdapter::starts(&self) -> alloc::vec::Vec<sc_ai::RunStart>
+pub fn sc_ai::FixtureAdapter::unavailable(self) -> Self
+impl sc_ai::AiAdapter for sc_ai::FixtureAdapter
+pub fn sc_ai::FixtureAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::FixtureAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_ai::FixtureAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub struct sc_ai::Message
+pub sc_ai::Message::role: sc_ai::Role
+pub sc_ai::Message::text: alloc::string::String
+pub struct sc_ai::Opened
+pub sc_ai::Opened::handle: alloc::boxed::Box<dyn sc_ai::AiSessionHandle>
+pub sc_ai::Opened::native_ref: core::option::Option<alloc::string::String>
+pub struct sc_ai::Profile
+pub sc_ai::Profile::backend: sc_ai::BackendName
+pub sc_ai::Profile::launch: sc_invoke::session::LaunchSpec
+pub sc_ai::Profile::workspace: core::option::Option<alloc::string::String>
+pub struct sc_ai::ProfileView
+pub sc_ai::ProfileView::backend: sc_ai::BackendName
+pub sc_ai::ProfileView::capabilities: sc_ai::Capabilities
+pub sc_ai::ProfileView::id: alloc::string::String
+impl utoipa::ToSchema for sc_ai::ProfileView
+pub fn sc_ai::ProfileView::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::ProfileView::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::ProfileView
+pub fn sc_ai::ProfileView::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::RequestId(_)
+impl sc_ai::RequestId
+pub fn sc_ai::RequestId::as_str(&self) -> &str
+pub fn sc_ai::RequestId::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl utoipa::ToSchema for sc_ai::RequestId
+pub fn sc_ai::RequestId::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::RequestId::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::RequestId
+pub fn sc_ai::RequestId::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::Run
+pub sc_ai::Run::accepted_seq: u64
+pub sc_ai::Run::ended_ms: core::option::Option<i64>
+pub sc_ai::Run::id: sc_ai::RunId
+pub sc_ai::Run::input: alloc::string::String
+pub sc_ai::Run::request_id: sc_ai::RequestId
+pub sc_ai::Run::session_id: sc_ai::SessionId
+pub sc_ai::Run::started_ms: i64
+pub sc_ai::Run::state: sc_ai::RunState
+impl sc_storage::StorageRow for sc_ai::Run
+pub const sc_ai::Run::COLUMNS: &'static [&'static str]
+pub const sc_ai::Run::GENERATED_KEY: bool
+pub const sc_ai::Run::KEY_COLUMNS: &'static [&'static str]
+pub const sc_ai::Run::TABLE: &'static str
+pub fn sc_ai::Run::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_ai::Run::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_error::error::Error>
+pub struct sc_ai::RunId(_)
+impl sc_ai::RunId
+pub fn sc_ai::RunId::get(self) -> i64
+impl core::convert::From<i64> for sc_ai::RunId
+pub fn sc_ai::RunId::from(i64) -> Self
+impl utoipa::ToSchema for sc_ai::RunId
+pub fn sc_ai::RunId::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::RunId::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::RunId
+pub fn sc_ai::RunId::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::RunStart
+pub sc_ai::RunStart::history: alloc::vec::Vec<sc_ai::Message>
+pub sc_ai::RunStart::input: alloc::string::String
+pub sc_ai::RunStart::run_id: sc_ai::RunId
+pub struct sc_ai::RunView
+pub sc_ai::RunView::id: sc_ai::RunId
+pub sc_ai::RunView::state: sc_ai::RunState
+impl utoipa::ToSchema for sc_ai::RunView
+pub fn sc_ai::RunView::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::RunView::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::RunView
+pub fn sc_ai::RunView::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::SendRequest
+pub sc_ai::SendRequest::request_id: sc_ai::RequestId
+pub sc_ai::SendRequest::session_id: sc_ai::SessionId
+pub sc_ai::SendRequest::text: alloc::string::String
+impl utoipa::ToSchema for sc_ai::SendRequest
+pub fn sc_ai::SendRequest::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::SendRequest::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::SendRequest
+pub fn sc_ai::SendRequest::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::SendResponse
+pub sc_ai::SendResponse::accepted_seq: u64
+pub sc_ai::SendResponse::replayed: bool
+pub sc_ai::SendResponse::run_id: sc_ai::RunId
+impl utoipa::ToSchema for sc_ai::SendResponse
+pub fn sc_ai::SendResponse::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::SendResponse::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::SendResponse
+pub fn sc_ai::SendResponse::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::Session
+pub sc_ai::Session::backend: sc_ai::BackendName
+pub sc_ai::Session::created_ms: i64
+pub sc_ai::Session::decision_token: sc_ai::DecisionToken
+pub sc_ai::Session::id: sc_ai::SessionId
+pub sc_ai::Session::last_seq: u64
+pub sc_ai::Session::native_ref: core::option::Option<alloc::string::String>
+pub sc_ai::Session::profile: alloc::string::String
+pub sc_ai::Session::request_id: sc_ai::RequestId
+pub sc_ai::Session::title: core::option::Option<alloc::string::String>
+pub sc_ai::Session::workspace: core::option::Option<alloc::string::String>
+impl sc_storage::StorageRow for sc_ai::Session
+pub const sc_ai::Session::COLUMNS: &'static [&'static str]
+pub const sc_ai::Session::GENERATED_KEY: bool
+pub const sc_ai::Session::KEY_COLUMNS: &'static [&'static str]
+pub const sc_ai::Session::TABLE: &'static str
+pub fn sc_ai::Session::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_ai::Session::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_error::error::Error>
+pub struct sc_ai::SessionBinding
+pub sc_ai::SessionBinding::env: sc_invoke::env::JobEnv
+pub sc_ai::SessionBinding::native_ref: core::option::Option<alloc::string::String>
+pub sc_ai::SessionBinding::profile: sc_ai::Profile
+pub sc_ai::SessionBinding::session_id: sc_ai::SessionId
+pub struct sc_ai::SessionId(_)
+impl sc_ai::SessionId
+pub fn sc_ai::SessionId::get(self) -> i64
+impl core::convert::From<i64> for sc_ai::SessionId
+pub fn sc_ai::SessionId::from(i64) -> Self
+impl utoipa::ToSchema for sc_ai::SessionId
+pub fn sc_ai::SessionId::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::SessionId::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::SessionId
+pub fn sc_ai::SessionId::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::SessionSnapshot
+pub sc_ai::SessionSnapshot::backend: sc_ai::BackendName
+pub sc_ai::SessionSnapshot::decision_token: sc_ai::DecisionToken
+pub sc_ai::SessionSnapshot::last_seq: u64
+pub sc_ai::SessionSnapshot::pending_approvals: alloc::vec::Vec<sc_ai::ApprovalView>
+pub sc_ai::SessionSnapshot::profile: alloc::string::String
+pub sc_ai::SessionSnapshot::runs: alloc::vec::Vec<sc_ai::RunView>
+pub sc_ai::SessionSnapshot::session_id: sc_ai::SessionId
+pub sc_ai::SessionSnapshot::title: core::option::Option<alloc::string::String>
+pub sc_ai::SessionSnapshot::workspace: core::option::Option<alloc::string::String>
+impl utoipa::ToSchema for sc_ai::SessionSnapshot
+pub fn sc_ai::SessionSnapshot::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::SessionSnapshot::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::SessionSnapshot
+pub fn sc_ai::SessionSnapshot::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::StopRequest
+pub sc_ai::StopRequest::session_id: sc_ai::SessionId
+impl utoipa::ToSchema for sc_ai::StopRequest
+pub fn sc_ai::StopRequest::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::StopRequest::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::StopRequest
+pub fn sc_ai::StopRequest::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::StopResponse
+pub sc_ai::StopResponse::run_id: core::option::Option<sc_ai::RunId>
+pub sc_ai::StopResponse::state: core::option::Option<sc_ai::RunState>
+impl utoipa::ToSchema for sc_ai::StopResponse
+pub fn sc_ai::StopResponse::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_ai::StopResponse::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_ai::StopResponse
+pub fn sc_ai::StopResponse::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub const sc_ai::AI_CREATE: &str
+pub const sc_ai::AI_DECIDE: &str
+pub const sc_ai::AI_EVENTS_AFTER: &str
+pub const sc_ai::AI_PROFILES: &str
+pub const sc_ai::AI_SEND: &str
+pub const sc_ai::AI_STOP: &str
+pub const sc_ai::DEFAULT_PAGE: u32
+pub const sc_ai::EVENT_CAPACITY: usize
+pub const sc_ai::EVENT_VERSION: u32
+pub const sc_ai::MAX_PAGE: u32
+pub const sc_ai::MAX_TEXT_BYTES: usize
+pub const sc_ai::MYSQL_SCHEMA: &str
+pub const sc_ai::POSTGRES_SCHEMA: &str
+pub const sc_ai::SQLITE_SCHEMA: &str
+pub trait sc_ai::AiAdapter: core::marker::Send + core::marker::Sync
+pub fn sc_ai::AiAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::AiAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_ai::AiAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+impl sc_ai::AiAdapter for sc_ai::FixtureAdapter
+pub fn sc_ai::FixtureAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::FixtureAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_ai::FixtureAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub trait sc_ai::AiHost: core::marker::Send + core::marker::Sync
+pub fn sc_ai::AiHost::new_token(&self) -> sc_ai::DecisionToken
+pub fn sc_ai::AiHost::now_ms(&self) -> i64
+pub trait sc_ai::AiSessionHandle: core::marker::Send
+pub fn sc_ai::AiSessionHandle::close<'life0, 'async_trait>(&'life0 mut self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::AiSessionHandle::decide<'life0, 'async_trait>(&'life0 mut self, sc_ai::ApprovalResolution) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::AiSessionHandle::interrupt<'life0, 'async_trait>(&'life0 mut self, sc_ai::RunId) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::AiSessionHandle::start_run<'life0, 'async_trait>(&'life0 mut self, sc_ai::RunStart, sc_ai::EventSink) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub trait sc_ai::AiStore: sc_storage::asynchronous::Writer<sc_ai::Session> + sc_storage::asynchronous::Writer<sc_ai::Run> + sc_storage::asynchronous::Writer<sc_ai::Event> + sc_storage::asynchronous::Writer<sc_ai::Approval> + sc_storage::asynchronous::Transactional + 'static
+impl<S> sc_ai::AiStore for S where S: sc_storage::asynchronous::Writer<sc_ai::Session> + sc_storage::asynchronous::Writer<sc_ai::Run> + sc_storage::asynchronous::Writer<sc_ai::Event> + sc_storage::asynchronous::Writer<sc_ai::Approval> + sc_storage::asynchronous::Transactional + 'static
+pub fn sc_ai::event_channel() -> (sc_ai::EventSink, sc_ai::EventStream)
+pub fn sc_ai::register<X: core::marker::Send + core::marker::Sync + 'static, S: sc_ai::AiStore>(&mut sc_command::ops::Ops<X>, sc_command::ops::Surfaces, sc_ai::Ai<S>) -> core::result::Result<(), sc_error::error::Error>
