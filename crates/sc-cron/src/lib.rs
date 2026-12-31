@@ -1,14 +1,18 @@
 #![forbid(unsafe_code)]
 pub mod codes;
 use sc_error::Error;
-use sc_invoke::{Env, Invokers, Job, Output};
+use sc_invoke::{Env, EnvSourceName, Invokers, Job, JobEnv, Output};
 use sc_observability_types::Level::{Error as LogError, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
 use sc_storage::{StorageRow, StorageValue};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use std::{collections::HashMap, num::NonZeroU64, time::Instant};
+use std::{
+    collections::{BTreeMap, HashMap},
+    num::NonZeroU64,
+    time::Instant,
+};
 use tokio::{sync::Notify, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 const DRAIN_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
@@ -77,12 +81,74 @@ pub struct Schedule {
     pub next_due_at: Timestamp,
     pub last_run_at: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
+    #[serde(default, serialize_with = "serialize_env_names")]
+    pub env: JobEnv,
+    #[serde(default)]
+    pub env_source: Option<String>,
+    #[serde(default)]
+    pub env_passthrough: Vec<String>,
 }
+fn serialize_env_names<S: serde::Serializer>(
+    env: &JobEnv,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let names: BTreeMap<_, _> = env.names().map(|name| (name, "<redacted>")).collect();
+    names.serialize(serializer)
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NewSchedule {
     pub name: String,
     pub cron: String,
     pub job: Job,
     pub input: serde_json::Value,
+    #[serde(default)]
+    pub env: JobEnv,
+    #[serde(default)]
+    pub env_source: Option<String>,
+    #[serde(default)]
+    pub env_passthrough: Vec<String>,
+}
+async fn validate_repo_cwd(spec: &serde_json::Value) -> Result<String, Error> {
+    let cwd = spec
+        .get("cwd")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| {
+            sc_invoke::codes::invalid_spec("a named environment source requires an absolute cwd")
+        })?;
+    let path = std::path::PathBuf::from(cwd);
+    if !path.is_absolute() {
+        return Err(sc_invoke::codes::invalid_spec(
+            "a named environment source requires an absolute cwd",
+        ));
+    }
+    tokio::task::spawn_blocking(move || {
+        let cwd = std::fs::canonicalize(path)
+            .map_err(|_| sc_invoke::codes::invalid_spec("cwd does not exist"))?;
+        if !cwd.is_dir() {
+            return Err(sc_invoke::codes::invalid_spec("cwd is not a directory"));
+        }
+        let output = std::process::Command::new("git")
+            .current_dir(&cwd)
+            .args(["rev-parse", "--show-toplevel"])
+            .output()
+            .map_err(|_| sc_invoke::codes::invalid_spec("cwd is not inside a git work tree"))?;
+        if !output.status.success() {
+            return Err(sc_invoke::codes::invalid_spec(
+                "cwd is not inside a git work tree",
+            ));
+        }
+        let root = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        let root = std::fs::canonicalize(root)
+            .map_err(|_| sc_invoke::codes::invalid_spec("git work tree root is unavailable"))?;
+        if !cwd.starts_with(root) {
+            return Err(sc_invoke::codes::invalid_spec(
+                "cwd is not inside a git work tree",
+            ));
+        }
+        Ok(cwd.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|_| sc_invoke::codes::invalid_spec("cwd validation failed"))?
 }
 pub use codes::CronError;
 impl StorageRow for Schedule {
@@ -91,10 +157,18 @@ impl StorageRow for Schedule {
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
     const GENERATED_KEY: bool = true;
     fn encode(&self) -> Result<Vec<StorageValue>, Error> {
+        let mut body = serde_json::to_value(self).map_err(codec_error)?;
+        let object = body
+            .as_object_mut()
+            .ok_or_else(|| codec_error("schedule did not serialize as an object"))?;
+        object.insert(
+            "env".into(),
+            serde_json::to_value(self.env.expose()).map_err(codec_error)?,
+        );
         Ok(vec![
             StorageValue::Integer(self.id.0),
             StorageValue::Text(self.name.clone()),
-            StorageValue::Text(serde_json::to_string(self).map_err(codec_error)?),
+            StorageValue::Text(serde_json::to_string(&body).map_err(codec_error)?),
         ])
     }
     fn decode(values: Vec<StorageValue>) -> Result<Self, Error> {
@@ -122,7 +196,6 @@ fn codec_error(e: impl std::fmt::Display) -> Error {
 
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
-    fn env(&self, schedule: &Schedule) -> Result<Env, Error>;
     async fn on_result(&self, _schedule: &Schedule, _result: &Result<Output, Error>) {}
 }
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
@@ -206,13 +279,32 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     }
     pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, Error> {
         let cron = CronExpr::parse(&new.cron)?;
+        let mut job = new.job;
+        if let Some(spec) = job.spec.as_object_mut() {
+            spec.remove("env_source");
+            spec.remove("env");
+            spec.remove("env_passthrough");
+        }
         let invoker = self
             .invokers
-            .get(&new.job.kind)
-            .ok_or_else(|| sc_invoke::codes::unknown_kind(new.job.kind.as_str()))?;
-        invoker.validate(&new.job.spec)?;
+            .get(&job.kind)
+            .ok_or_else(|| sc_invoke::codes::unknown_kind(job.kind.as_str()))?;
+        invoker.validate(&job.spec)?;
+        let selected_cwd =
+            if let Some(source) = new.env_source.as_deref().filter(|source| *source != "map") {
+                let name = EnvSourceName::new(source.to_owned())
+                    .map_err(|error| sc_invoke::codes::invalid_spec(error.to_string()))?;
+                if self.invokers.env_sources().get(&name).is_none() {
+                    return Err(sc_invoke::codes::invalid_spec(format!(
+                        "environment source `{source}` is not registered"
+                    )));
+                }
+                Some(validate_repo_cwd(&job.spec).await?)
+            } else {
+                None
+            };
         if !(std::time::Duration::from_millis(1)..=std::time::Duration::from_secs(86400))
-            .contains(&new.job.timeout)
+            .contains(&job.timeout)
         {
             return Err(sc_invoke::codes::invalid_spec(
                 "Timeout must be 1 ms through 24 h",
@@ -220,16 +312,24 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         }
         let next_due_at = due_after(&cron, self.clock.now());
         let limit = self.max_schedules;
+        if let Some(cwd) = selected_cwd
+            && let Some(spec) = job.spec.as_object_mut()
+        {
+            spec.insert("cwd".into(), serde_json::Value::String(cwd));
+        }
         let template = Schedule {
             id: ScheduleId(0),
             name: new.name,
             cron,
-            job: new.job,
+            job,
             input: new.input,
             enabled: true,
             next_due_at,
             last_run_at: None,
             last_error: None,
+            env: new.env,
+            env_source: new.env_source,
+            env_passthrough: new.env_passthrough,
         };
         let id = self
             .storage
@@ -303,12 +403,37 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     async fn invoke(&self, row: Schedule, cancel: CancellationToken) -> Result<Output, Error> {
         let start = Instant::now();
         let future = async {
-            let env = self.app.env(&row)?;
-            let invoker = self
-                .invokers
-                .get(&row.job.kind)
-                .ok_or_else(|| sc_invoke::codes::unknown_kind(row.job.kind.as_str()))?;
-            invoker.invoke(&row.job, &row.input, &env, cancel).await
+            let mut job = row.job.clone();
+            let selected_cwd = if row
+                .env_source
+                .as_deref()
+                .is_some_and(|source| source != "map")
+            {
+                Some(validate_repo_cwd(&job.spec).await?)
+            } else {
+                None
+            };
+            let spec = job.spec.as_object_mut().ok_or_else(|| {
+                sc_invoke::codes::invalid_spec("scheduled job spec must be an object")
+            })?;
+            if let Some(cwd) = selected_cwd {
+                spec.insert("cwd".into(), serde_json::Value::String(cwd));
+            }
+            spec.insert(
+                "env_source".into(),
+                serde_json::Value::String(row.env_source.as_deref().unwrap_or("map").into()),
+            );
+            spec.insert(
+                "env".into(),
+                serde_json::to_value(row.env.expose()).map_err(codec_error)?,
+            );
+            spec.insert(
+                "env_passthrough".into(),
+                serde_json::to_value(&row.env_passthrough).map_err(codec_error)?,
+            );
+            self.invokers
+                .invoke(&job, &row.input, &Env::new(), cancel)
+                .await
         };
         let result = future.await;
         let when = self.clock.now();

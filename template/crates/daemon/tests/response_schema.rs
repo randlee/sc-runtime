@@ -165,6 +165,9 @@ async fn seed_cron(project: &project::Project) -> Vec<i64> {
                     timeout: item.job.timeout,
                 },
                 input: item.input,
+                env: sc_invoke::JobEnv::default(),
+                env_source: None,
+                env_passthrough: Vec::new(),
             })
             .await
             .expect("seed cron schedule");

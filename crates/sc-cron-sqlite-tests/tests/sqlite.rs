@@ -17,11 +17,7 @@ impl Clock for ManualClock {
 }
 struct App;
 #[async_trait::async_trait]
-impl CronApp for App {
-    fn env(&self, row: &Schedule) -> Result<Env, InvokeError> {
-        Ok(Env::from([("SCHEDULE".into(), row.name.clone())]))
-    }
-}
+impl CronApp for App {}
 struct TestInvoker;
 #[async_trait::async_trait]
 impl Invoker for TestInvoker {
@@ -38,7 +34,7 @@ impl Invoker for TestInvoker {
         _: &Env,
         _: CancellationToken,
     ) -> Result<Output, InvokeError> {
-        if job.spec == serde_json::json!("fail") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("fail") {
             Err(codes::exited(3, "failed"))
         } else {
             Ok(vec![input.clone()])
@@ -65,10 +61,13 @@ fn new(name: &str, spec: &str) -> NewSchedule {
         cron: "0 * * * * *".into(),
         job: Job {
             kind: JobKind::new("test").unwrap(),
-            spec: serde_json::json!(spec),
+            spec: serde_json::json!({"mode": spec}),
             timeout: Duration::from_secs(10),
         },
         input: serde_json::json!({"ok": true}),
+        env: sc_invoke::JobEnv::default(),
+        env_source: None,
+        env_passthrough: Vec::new(),
     }
 }
 async fn guard(future: impl std::future::Future<Output = ()>) {
