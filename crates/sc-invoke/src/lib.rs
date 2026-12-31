@@ -66,7 +66,7 @@ mod env;
 mod invoker;
 mod process;
 mod session;
-pub use session::LaunchSpec;
+pub use session::{LaunchSpec, Session, SessionExit, spawn_session};
 mod spec;
 pub use env::{EnvSource, EnvSourceName, EnvSources, JobEnv};
 pub use invoker::{Invoker, Invokers, ProcessInvoker, PythonInvoker};

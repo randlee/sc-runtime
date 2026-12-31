@@ -107,6 +107,14 @@ pub fn sc_error::error::Error::from(sc_invoke::codes::InvokeError<'a>) -> Self
 impl<'a> core::error::Error for sc_invoke::codes::InvokeError<'a>
 impl<'a> core::fmt::Display for sc_invoke::codes::InvokeError<'a>
 pub fn sc_invoke::codes::InvokeError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum sc_invoke::SessionExit
+pub sc_invoke::SessionExit::Cancelled
+pub sc_invoke::SessionExit::Cancelled::stderr: alloc::vec::Vec<u8>
+pub sc_invoke::SessionExit::Cancelled::stderr_truncated: bool
+pub sc_invoke::SessionExit::Exited
+pub sc_invoke::SessionExit::Exited::status: std::process::ExitStatus
+pub sc_invoke::SessionExit::Exited::stderr: alloc::vec::Vec<u8>
+pub sc_invoke::SessionExit::Exited::stderr_truncated: bool
 pub struct sc_invoke::EnvSourceName(_)
 impl sc_invoke::EnvSourceName
 pub fn sc_invoke::EnvSourceName::as_str(&self) -> &str
@@ -153,6 +161,15 @@ pub fn alloc::string::String::from(sc_invoke::JobKind) -> Self
 impl core::convert::TryFrom<alloc::string::String> for sc_invoke::JobKind
 pub type sc_invoke::JobKind::Error = sc_error::error::Error
 pub fn sc_invoke::JobKind::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
+pub struct sc_invoke::LaunchSpec
+pub sc_invoke::LaunchSpec::args: alloc::vec::Vec<alloc::string::String>
+pub sc_invoke::LaunchSpec::cwd: core::option::Option<std::path::PathBuf>
+pub sc_invoke::LaunchSpec::env: sc_invoke::JobEnv
+pub sc_invoke::LaunchSpec::env_passthrough: alloc::vec::Vec<alloc::string::String>
+pub sc_invoke::LaunchSpec::env_source: core::option::Option<sc_invoke::EnvSourceName>
+pub sc_invoke::LaunchSpec::program: core::option::Option<alloc::string::String>
+impl core::fmt::Debug for sc_invoke::LaunchSpec
+pub fn sc_invoke::LaunchSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_invoke::ProcessInvoker
 impl sc_invoke::Invoker for sc_invoke::ProcessInvoker
 pub fn sc_invoke::ProcessInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
@@ -163,6 +180,12 @@ impl sc_invoke::Invoker for sc_invoke::PythonInvoker
 pub fn sc_invoke::PythonInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
 pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
 pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_error::error::Error>
+pub struct sc_invoke::Session
+impl sc_invoke::Session
+pub async fn sc_invoke::Session::kill(&mut self) -> core::result::Result<sc_invoke::SessionExit, sc_error::error::Error>
+pub async fn sc_invoke::Session::next_line(&mut self) -> core::result::Result<core::option::Option<alloc::string::String>, sc_error::error::Error>
+pub fn sc_invoke::Session::take_stdin(&mut self) -> core::option::Option<tokio::process::ChildStdin>
+pub async fn sc_invoke::Session::wait(&mut self) -> core::result::Result<sc_invoke::SessionExit, sc_error::error::Error>
 pub const sc_invoke::MAX_OUTPUT_BYTES: usize
 pub trait sc_invoke::EnvSource: core::marker::Send + core::marker::Sync
 pub fn sc_invoke::EnvSource::name(&self) -> &str
@@ -180,5 +203,6 @@ pub fn sc_invoke::PythonInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_t
 pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
 pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_error::error::Error>
 pub fn sc_invoke::bound_error(sc_error::error::Error) -> sc_error::error::Error
+pub async fn sc_invoke::spawn_session(&sc_invoke::LaunchSpec, sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<sc_invoke::Session, sc_error::error::Error>
 pub type sc_invoke::Env = alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
 pub type sc_invoke::Output = alloc::vec::Vec<serde_json::value::Value>
