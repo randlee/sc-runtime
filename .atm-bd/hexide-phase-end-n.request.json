@@ -3,9 +3,9 @@
  "operation": "attach",
  "parent": "run-phase-n",
  "ref": "phase_end",
- "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan-n-d12",
  "template": ".atm-bd/hexide-bd-base/formulas/hexide-phase-end.formula.toml.j2",
- "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n/.atm-bd/hexide-phase-end-n.formula.toml",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan-n-d12/.atm-bd/hexide-phase-end-n.formula.toml",
  "formula_name": "hexide-phase-end",
  "compose_variables": {
   "phase": "n",

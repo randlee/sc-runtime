@@ -3,9 +3,9 @@
  "operation": "attach",
  "parent": "run-phase-n.waves-wave_2",
  "ref": "wave_end",
- "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan-n-d12",
  "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
- "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n/.atm-bd/hexide-wave-end-n-2.formula.toml",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan-n-d12/.atm-bd/hexide-wave-end-n-2.formula.toml",
  "formula_name": "hexide-wave-end",
  "compose_variables": {
   "phase": "n",
@@ -21,6 +21,7 @@
   "report_bead": "quality_wave_review",
   "scope": [
    "sc-ai",
+   "sc-cron",
    "sc-runtime",
    "sc-runtime-db-sqlite",
    "sc-runtime-db-sqlx",
@@ -34,38 +35,39 @@
    "run-phase-n.waves-wave_2.3",
    "run-phase-n.waves-wave_2.4",
    "run-phase-n.waves-wave_2.5",
-   "run-phase-n.waves-wave_2.6"
+   "run-phase-n.waves-wave_2.6",
+   "run-phase-n.waves-wave_2.7"
   ]
  },
  "bead_variables": {},
  "relations": [
   {
-   "from": "step:hexide_wave_review_2",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_2.1",
    "type": "blocks"
   },
   {
-   "from": "step:hexide_wave_review_2",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_2.2",
    "type": "blocks"
   },
   {
-   "from": "step:hexide_wave_review_2",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_2.3",
    "type": "blocks"
   },
   {
-   "from": "step:hexide_wave_review_2",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_2.4",
    "type": "blocks"
   },
   {
-   "from": "step:hexide_wave_review_2",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_2.5",
    "type": "blocks"
   },
   {
-   "from": "step:hexide_wave_review_2",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_2.6",
    "type": "blocks"
   },
@@ -97,6 +99,16 @@
   {
    "from": "step:quality_wave_review",
    "to": "bead:run-phase-n.waves-wave_2.6",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-n.waves-wave_2.7",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.7",
    "type": "blocks"
   }
  ],

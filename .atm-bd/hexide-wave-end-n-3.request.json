@@ -3,9 +3,9 @@
  "operation": "attach",
  "parent": "run-phase-n.waves-wave_3",
  "ref": "wave_end",
- "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan-n-d12",
  "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
- "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n/.atm-bd/hexide-wave-end-n-3.formula.toml",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan-n-d12/.atm-bd/hexide-wave-end-n-3.formula.toml",
  "formula_name": "hexide-wave-end",
  "compose_variables": {
   "phase": "n",
@@ -31,7 +31,7 @@
  "bead_variables": {},
  "relations": [
   {
-   "from": "step:hexide_wave_review_3",
+   "from": "step:hexide_wave_review_1",
    "to": "bead:run-phase-n.waves-wave_3.1",
    "type": "blocks"
   },
