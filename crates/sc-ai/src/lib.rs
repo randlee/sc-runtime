@@ -20,7 +20,13 @@ pub use adapter::{
 pub use error::AiError;
 #[cfg(any(test, feature = "test-util"))]
 pub use fixture::FixtureAdapter;
-pub use model::*;
+pub use model::{
+    ApprovalId, ApprovalKind, ApprovalState, ApprovalView, BackendName, Capabilities,
+    CreateRequest, DecideRequest, DecideResponse, Decision, DecisionToken, EVENT_VERSION,
+    EventPayload, EventsAfterRequest, EventsPage, Message, ProfileView, RequestId, Role, RunId,
+    RunState, RunView, SendRequest, SendResponse, SessionId, SessionSnapshot, StopRequest,
+    StopResponse,
+};
 pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,
     AiHost, DEFAULT_PAGE, MAX_PAGE, register,
