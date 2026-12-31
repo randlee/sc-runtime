@@ -69,7 +69,8 @@ frozen = true
 crate = "sc-cron"
 # independent = 549; sc-lint misses two leading-* dereferences
 baseline = 547
-target = 620
+# pyr ruling (2026-12-31): phase-n 1.3 cron-env + 2.7 Doctor impl = 737 at 4774e75 (planning gap, hex-arch-1 approved)
+target = 737
 frozen = true
 
 [[reduce]]
