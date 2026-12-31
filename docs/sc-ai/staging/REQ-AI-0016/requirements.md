@@ -32,3 +32,5 @@ AI-07 and ANC-007; D7.9 makes `stop` take the session id because a session has a
 
 - [ ] With the fixture adapter, `stop` during streaming ends the run as interrupted and the committed text remains in `events_after` output.
 - [ ] A live Ollama smoke run keeps the partial response after Stop.
+- [ ] A repeated `stop` on the same run leaves one interrupted run and no error beyond the first stop's result.
+- [ ] A `stop` racing the run's completion leaves the run in exactly one terminal state with its text kept.

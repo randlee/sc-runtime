@@ -20,7 +20,7 @@
 
 ### Rationale
 
-AI-13 requires values marked secret to be redacted from logs and errors; D7.5 keeps the secret type private to sc-ai.
+AI-13 requires values marked secret to be redacted from logs and errors. D8 A-1 supersedes D7.5: the secret type travels with the sc-invoke launch fragment, and redaction is enforced where a value is rendered.
 
 ### Success Criteria
 

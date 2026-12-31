@@ -16,7 +16,7 @@
 
 **MUST statements:**
 
-- `sc-ai` MUST declare `AI.BACKEND_UNAVAILABLE`, `AI.MODEL_MISSING`, `AI.CODEX_UNAUTHENTICATED`, `AI.WORKSPACE_REFUSED` and `AI.OUTCOME_UNKNOWN` with `error_codes!`.
+- `sc-ai` MUST declare `AI.BACKEND_UNAVAILABLE`, `AI.MODEL_MISSING`, `AI.CODEX_UNAUTHENTICATED`, `AI.WORKSPACE_REFUSED`, `AI.OUTCOME_UNKNOWN`, `AI.BACKPRESSURE` and `AI.CONFLICT` with `error_codes!`.
 
 **MUST NOT statements:**
 
@@ -30,5 +30,5 @@ PRD section 5 (Backend failures): failures reach the browser as sc-error/1 docum
 
 **Acceptance Criteria:**
 
-- [ ] The sc-ai error catalog lists the five codes, each with a hint.
+- [ ] The sc-ai error catalog lists the seven codes, each with a hint.
 - [ ] A fixture backend failure with stderr text returns an sc-error/1 document that does not contain that text.

@@ -17,10 +17,11 @@
 **MUST statements:**
 
 - After the SSE connection reconnects, the AI panel MUST show each committed event of the session exactly once and in sequence order.
+- After the SSE connection reconnects, the AI panel MUST show the run state and every pending approval of the session.
 
 ### Rationale
 
-AI-08 and ANC-008: reconnect restores the same run and its pending approvals with no missing or duplicate text.
+AI-08 and ANC-008: reconnect restores the same run and its pending approvals with no missing or duplicate text. D12 (16).
 
 ### Success Criteria
 
