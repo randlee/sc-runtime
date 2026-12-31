@@ -320,8 +320,8 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.11.0
-**Last Updated:** 2026-12-27
+**Version:** 0.12.0
+**Last Updated:** 2026-12-31
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -331,6 +331,8 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2026-12-31 (phase-n D14, ADR-AI-0001): the `sc-ai` row is added, and `sc-ai` joins the `allowed_dependents` of `sc-invoke`, `sc-storage` and `sc-command`. The database adapters gain no `sc-command` edge (D14.1).
 
 Amended 2026-12-27 (phase-m pass 4, decision D41): the citation of superseded REQ-DBSQ-0001 is removed; this item states the third-party list of `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script` and `sc-runtime-desktop`.
 
@@ -364,10 +366,11 @@ forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `sc-error`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
+| `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `sc-error`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke`, `sc-ai` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
 | `sc-script` | MUST: `sc-command` and `monty-invoke`; extension module `sc-error-py` (D12); optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`, `sc-invoke`, `sc-config`, `sc-transport`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python) |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
+| `sc-ai` | MUST: `sc-invoke`, `sc-storage` and `sc-command` ([ADR-AI-0001](sc-ai/staging/ADR-AI-0001/architecture.md)). No workspace crate depends on `sc-ai` | none declared |
 
 The extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` are
 not workspace members (D7, ANC-011). Each is a self-contained crate folder
@@ -386,9 +389,9 @@ so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
 `allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
-`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, and removed 2026-12-24, ADR-RUN-0034); it is `sc-runtime` and
+`sc-ai`, `sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron`, `monty-invoke` and `sc-ai` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-ai` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, and removed 2026-12-24, ADR-RUN-0034; `sc-ai` added 2026-12-31, phase-n D14); it is `sc-runtime` and
 `sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
-under ADR-RUN-0017, runtime+cron, plus `sc-script`, for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
+under ADR-RUN-0017, runtime+cron, plus `sc-script` and `sc-ai`, for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
 for the other edges, and sprint a-5 for this absent edge.

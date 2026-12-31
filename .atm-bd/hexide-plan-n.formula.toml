@@ -1,0 +1,165 @@
+formula = "hexide-plan"
+description = "Plan phase n: skeleton, records, records loop, one design per wave, then the wave cut."
+version = 1
+type = "workflow"
+
+[[steps]]
+id = "plan_skeleton"
+title = "plan-skeleton"
+description = "Assignee: pyr. Lay out the plan by wave and parallel track, maximizing parallel work."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-skeleton-assignment.xml.j2"
+
+[[steps]]
+id = "plan_records"
+title = "plan-records"
+description = "Assignee: pyr. Write the phase's new REQ, ADR and NFR records."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_skeleton"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-records-assignment.xml.j2"
+
+[[steps]]
+id = "plan_records_pass_1"
+title = "plan-records-pass-1"
+description = "Assignee: pyr. Records pass 1 of 3: every record in the repo against the new records and the plan."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-records-pass-assignment.xml.j2"
+pass = "1"
+
+[[steps]]
+id = "plan_records_pass_2"
+title = "plan-records-pass-2"
+description = "Assignee: pyr. Records pass 2 of 3: every record in the repo against the new records and the plan."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_1"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-records-pass-assignment.xml.j2"
+pass = "2"
+
+[[steps]]
+id = "plan_records_pass_3"
+title = "plan-records-pass-3"
+description = "Assignee: pyr. Records pass 3 of 3: every record in the repo against the new records and the plan."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_2"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-records-pass-assignment.xml.j2"
+pass = "3"
+
+[[steps]]
+id = "plan_wave_0_design"
+title = "plan-wave-0-design"
+description = "Assignee: pyr. Design wave 0: traits, structs and enums in the plan, prototyped and cited by commit."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_3"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-wave-design-assignment.xml.j2"
+wave = "0"
+
+[[steps]]
+id = "plan_wave_1_design"
+title = "plan-wave-1-design"
+description = "Assignee: pyr. Design wave 1: traits, structs and enums in the plan, prototyped and cited by commit."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_3"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-wave-design-assignment.xml.j2"
+wave = "1"
+
+[[steps]]
+id = "plan_wave_2_design"
+title = "plan-wave-2-design"
+description = "Assignee: pyr. Design wave 2: traits, structs and enums in the plan, prototyped and cited by commit."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_3"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-wave-design-assignment.xml.j2"
+wave = "2"
+
+[[steps]]
+id = "plan_wave_3_design"
+title = "plan-wave-3-design"
+description = "Assignee: pyr. Design wave 3: traits, structs and enums in the plan, prototyped and cited by commit."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_3"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-wave-design-assignment.xml.j2"
+wave = "3"
+
+[[steps]]
+id = "plan_wave_4_design"
+title = "plan-wave-4-design"
+description = "Assignee: pyr. Design wave 4: traits, structs and enums in the plan, prototyped and cited by commit."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_records_pass_3"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-wave-design-assignment.xml.j2"
+wave = "4"
+
+[[steps]]
+id = "plan_wave_cut"
+title = "plan-wave-cut"
+description = "Assignee: pyr. Cut the waves into sprints from the wave designs."
+assignee = "pyr"
+labels = ["stage:plan", "phase-n"]
+needs = ["plan_wave_0_design", "plan_wave_1_design", "plan_wave_2_design", "plan_wave_3_design", "plan_wave_4_design"]
+[steps.metadata]
+phase = "n"
+branch = "plan/phase-n"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+phase_lead = "run-lead"
+template = "references/plan-wave-cut-assignment.xml.j2"

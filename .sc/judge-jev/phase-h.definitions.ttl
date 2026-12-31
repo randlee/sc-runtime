@@ -245,8 +245,6 @@
 <urn:judge-jev:phase-h:attachment:55:REQ-CRON-0107> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
 <urn:judge-jev:phase-h:attachment:55:REQ-CRON-0108> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
 
-<urn:judge-jev:phase-h:definition:56> a jj:Definition ; jj:term "CronApp::env" ; jj:text "The application callback that supplies an explicit environment for a schedule run." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:56:REQ-CRON-0109> .
-<urn:judge-jev:phase-h:attachment:56:REQ-CRON-0109> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
 
 <urn:judge-jev:phase-h:definition:57> a jj:Definition ; jj:term "last_run_at" ; jj:text "The timestamp of the most recent run stored on a schedule." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:57:REQ-CRON-0107>, <urn:judge-jev:phase-h:attachment:57:REQ-CRON-0108> .
 <urn:judge-jev:phase-h:attachment:57:REQ-CRON-0107> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .

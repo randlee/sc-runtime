@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+d:cfg47-standard a jj:Definition ; jj:term "StandardLayers" ; jj:text "The declared standard layer stack: defaults, system, user, project, local, environment and flags, with caller-chosen slot fills, prefixes, aliases and inserted sources. Directory resolution uses the supplied directory as the project root while retaining the declaration." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo a:cfg47-standard .
+a:cfg47-standard a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0047> .
+d:cfg47-config a jj:Definition ; jj:term "sc-config" ; jj:text "The workspace configuration crate whose StandardLayers stacks resolve configuration through its layered engine." ; jj:source "crates/sc-config/src/lib.rs" ; jj:attachedTo a:cfg47-config .
+a:cfg47-config a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0047> .

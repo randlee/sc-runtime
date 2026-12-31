@@ -1,0 +1,36 @@
+formula = "hexide-waves"
+description = "Wave containers for phase n."
+version = 1
+type = "workflow"
+[[steps]]
+id = "wave_1"
+title = "Wave 1"
+assignee = "run-lead"
+labels = ["stage:wave", "phase-n"]
+[steps.metadata]
+phase = "n"
+wave = "phase-n.waves-wave_1"
+[[steps]]
+id = "wave_2"
+title = "Wave 2"
+assignee = "run-lead"
+labels = ["stage:wave", "phase-n"]
+[steps.metadata]
+phase = "n"
+wave = "phase-n.waves-wave_2"
+[[steps]]
+id = "wave_3"
+title = "Wave 3"
+assignee = "run-lead"
+labels = ["stage:wave", "phase-n"]
+[steps.metadata]
+phase = "n"
+wave = "phase-n.waves-wave_3"
+[[steps]]
+id = "wave_4"
+title = "Wave 4"
+assignee = "run-lead"
+labels = ["stage:wave", "phase-n"]
+[steps.metadata]
+phase = "n"
+wave = "phase-n.waves-wave_4"

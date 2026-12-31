@@ -1,0 +1,4 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:sc-runtime/nfr-cfg-0010/sc-config> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:req-cfg-write-11> ;
+    jj:record <urn:raptor:repo:sc-runtime#NFR-CFG-0010> .

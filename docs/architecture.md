@@ -378,6 +378,8 @@ command is. A project could then do only what the wrappers expose.
    no-op stand-in for the `sc_lint` record attribute
    ([REQ-RUN-0001](staging/REQ-RUN-0001/requirements.md) member table;
    decision run-phase-j.275).
+
+   Proposed amendment (phase-n D14), pending owner ratification: the bounded Doctor exception is also excepted: `sc-command`'s `Doctor` check trait, its finding type, one registry of checks and one `doctor` operation added through `Ops::add`. Named registries of checks, env sources and backends are not operation registries.
 5. Moved to [ADR-RUN-0028](architecture.md).
 6. Moved to [ADR-RUN-0028](architecture.md).
 
@@ -1036,6 +1038,8 @@ cannot fail a crates.io edge, so direct-depth cargo-tree checks prove that
 under ADR-RUN-0017, `sc-runtime` and `sc-cron`, plus `sc-script`, for `sc-command`. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
 entry. `boundaries/sc-runtime/sc-runtime.toml` lists it under `forbidden_edges`.
+
+Proposed amendment (phase-n D14), pending owner ratification: `sc-ai` depends on `sc-invoke`, `sc-storage` and `sc-command` ([ADR-AI-0001](sc-ai/staging/ADR-AI-0001/architecture.md)), and the allowed dependents of `sc-invoke` gain `sc-ai` ([REQ-RUN-0005](requirements.md)).
 
 2. `sc-config`, `sc-transport` and `sc-command` MUST NOT depend on one
    another, because each must be usable without the others. `sc-runtime` MUST
@@ -3762,6 +3766,8 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 
 ### Shared hook environment implementation (B17)
+
+> **Superseded** by [ADR-RUN-0025](architecture.md) and phase-n decisions D3 and D9 (`docs/plans/phase-n/decisions.md`). Kept for history; nothing in this section is deleted.
 
 `sc-cron::HookEnvironment` is the validated, canonical schedule policy;
 `HookEnvironmentHost` is separately injected daemon authorization. Names use

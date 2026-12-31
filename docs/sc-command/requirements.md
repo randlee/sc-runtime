@@ -1,9 +1,9 @@
 # `sc-command` Requirements
 
-**ID Range:** REQ-CMD-0001 through REQ-CMD-0025 (REQ-CMD-0020 unused); NFR-CMD-0001 through NFR-CMD-0012
+**ID Range:** REQ-CMD-0001 through REQ-CMD-0028 (REQ-CMD-0020 unused); NFR-CMD-0001 through NFR-CMD-0012
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -21,13 +21,15 @@ is binding and is never reused.
 `sc-command` is the sc-ai-cli response envelope for any JSON-first CLI or API,
 together with the two conversions that put it on the wire: into an axum
 response and into an rmcp tool result. The daemon uses it to answer; the CLI
-uses it to parse the answer and to print it for `--json`.
+uses it to parse the answer and to print it for `--json`. Phase-n also
+specifies the Doctor check trait, its open check registry and the `doctor`
+operation; that registry holds checks rather than operations.
 
 ## ID Ranges
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-CMD-0001 through REQ-CMD-0025 (REQ-CMD-0020 unused) | Requirements | - |
+| REQ-CMD-0001 through REQ-CMD-0028 (REQ-CMD-0020 unused) | Requirements | - |
 | NFR-CMD-0001 through NFR-CMD-0012 | Non-functional requirements | - |
 
 ---
@@ -1344,9 +1346,11 @@ Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, r
 
 Amended 2026-12-27 (phase-m, architect decision D7): `sc-error-http` is an extension module outside this workspace (REQ-SEH-0006), so the workspace exception is removed; `sc-command` depends on no crate of this workspace.
 
+Amended 2026-12-31 (phase-n D14, ADR-AI-0001): `sc-ai` is an allowed dependent of `sc-command`. The database adapters gain no `sc-command` edge (D14.1).
+
 **Status:** Active  
-**Version:** 2.1.0
-**Last Updated:** 2026-12-27
+**Version:** 2.2.0
+**Last Updated:** 2026-12-31
 
 ### Requirement Statement
 
@@ -1374,7 +1378,7 @@ member, so `forbidden_edges` does not name `sc-observability` or
 that list until it is a workspace member. Cargo.toml inspection and
 `cargo tree` still enforce the sibling edges. `allowed_dependents` is
 `sc-runtime` plus `sc-cron` (temporarily, under ADR-RUN-0017) plus
-`sc-script` (phase-l, [ADR-RUN-0034](../architecture.md)); a dependent is not
+`sc-script` (phase-l, [ADR-RUN-0034](../architecture.md)) plus `sc-ai` (phase-n D14); a dependent is not
 a dependency, so command remains a leaf. Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime`
 landed. The third-party crates
 `sc-command` may depend on are listed in [NFR-CMD-0001](requirements.md).

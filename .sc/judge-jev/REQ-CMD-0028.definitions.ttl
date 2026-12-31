@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:req-cmd-0028:> .
+@prefix a: <urn:judge-jev:attachment:req-cmd-0028:> .
+a:sc-command a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0709:sc-command> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0028> .
+a:daemon a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:49> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0028> .
+d:check a jj:Definition ; jj:term "Doctor check" ; jj:text "A named diagnostic implementing the Doctor trait with an asynchronous check() returning findings with level ok, warn or error, message and hint; checks are registered in the open registry." ; jj:source "docs/plans/phase-n/decisions.md#D5" ; jj:attachedTo a:check .
+a:check a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0028> .

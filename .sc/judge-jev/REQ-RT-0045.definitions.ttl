@@ -1,0 +1,3 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:rt45-runtime> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0045> .
+<urn:judge-jev:attachment:rt45-doctor> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n-ai-60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0045> .

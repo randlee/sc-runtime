@@ -1,0 +1,3 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:phase-n/cmd0026/Doctor> a jj:Definition ; jj:term "Doctor" ; jj:text "The check trait in sc-command with a name and an asynchronous check() returning findings with level ok, warn, or error, message and hint." ; jj:source "docs/plans/phase-n/decisions.md D5" ; jj:attachedTo <urn:judge-jev:attachment:phase-n/cmd0026/Doctor> .
+<urn:judge-jev:attachment:phase-n/cmd0026/Doctor> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0026> .

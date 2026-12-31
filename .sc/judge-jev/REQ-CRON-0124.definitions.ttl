@@ -1,0 +1,6 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0124/d14/0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0124> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0124/d14/1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:60> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0124> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0124/d14/2> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:61> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0124> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0124/d14/3> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:62> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0124> .
+<urn:judge-jev:attachment:sc-runtime/REQ-CRON-0124/d14/4> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:22> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0124> .

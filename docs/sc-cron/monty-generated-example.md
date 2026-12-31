@@ -1,5 +1,7 @@
 # Generated Monty example
 
+> **Superseded** by [ADR-RUN-0025](../architecture.md) and phase-n decisions D3 and D9 (`docs/plans/phase-n/decisions.md`). Kept for history; nothing in this document is deleted.
+
 `examples/monty/cron.py` is copied into a generated project. Enable the generated
 daemon's `monty` feature to enable `cron` and `sc-cron/monty`. Both features are
 off by default. Only the daemon has the optional `sc-cron` dependency; package

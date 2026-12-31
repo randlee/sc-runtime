@@ -98,7 +98,7 @@ The caller acts on the lines directly; hooks never call a CLI or HTTP. Capture i
 **Status:** Proposed
 **Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-31
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -106,22 +106,24 @@ The caller acts on the lines directly; hooks never call a CLI or HTTP. Capture i
 **MUST statements:**
 
 - Before starting the child, `ProcessInvoker` MUST clear the environment inherited from the daemon by the child.
-- `ProcessInvoker` MUST set every variable in `env` in the child's environment.
+- `ProcessInvoker` MUST set every variable in the merged environment map in the child's environment.
 
 **MUST NOT statements:**
 
-- `ProcessInvoker` MUST NOT pass a daemon environment variable to the child if that variable is absent from `env`.
+- `ProcessInvoker` MUST NOT pass a daemon environment variable to the child if that variable is absent from the merged environment map.
 
 ### Rationale
 
-The child gets the map the application builds, not the daemon's environment (phase-h PRD section 2, Environment). Variables the operating system adds to every new process, such as `__CF_USER_TEXT_ENCODING` on macOS, come from the OS rather than the daemon and are outside this requirement.
+The merged environment map is the complete map resolved under REQ-INV-0018. Named `env_passthrough` values are copied from the daemon into that map before spawn; they do not enable child environment inheritance. The child gets the resolved map, including those copied values, rather than inheriting the daemon environment (phase-n decisions D3, D4.3 and D9). Variables the operating system adds to every new process, such as `__CF_USER_TEXT_ENCODING` on macOS, come from the OS rather than the daemon and are outside this requirement.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] With daemon variable `SECRET=x` set and `env = {A: "1"}`, a child running `env` prints `A=1` and no `SECRET`.
+- [ ] With daemon variable `SECRET=x` set and a merged environment map of `{A: "1"}`, a child running `env` prints `A=1` and no `SECRET`.
 
+
+- [ ] With daemon variables `COPIED=x` and `SECRET=y`, and `COPIED` named in `env_passthrough`, the child sees `COPIED=x` from the merged map and no `SECRET`.
 ## REQ-INV-0005: A process job runs its argv without a shell
 
 **Status:** Proposed

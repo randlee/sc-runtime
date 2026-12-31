@@ -1,0 +1,21 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cron125-0> a jj:Definition ; jj:term "`scope`" ; jj:text "The schedule field set by its defining caller to repo or global." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-0> .
+<urn:judge-jev:attachment:cron125-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-1> a jj:Definition ; jj:term "`repo`" ; jj:text "Schedule scope for a job defined at repository level, with its working directory in a repository." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-1> .
+<urn:judge-jev:attachment:cron125-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-2> a jj:Definition ; jj:term "`global`" ; jj:text "Schedule scope for a job defined at global user level; environment input is map only." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-2> .
+<urn:judge-jev:attachment:cron125-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-3> a jj:Definition ; jj:term "`Cron::add`" ; jj:text "The operation that registers a schedule." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-3> .
+<urn:judge-jev:attachment:cron125-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-4> a jj:Definition ; jj:term "named environment source" ; jj:text "An EnvSource registered once and selected by name through the schedule source field." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-4> .
+<urn:judge-jev:attachment:cron125-4> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-5> a jj:Definition ; jj:term "saved environment map" ; jj:text "The environment name and value map stored on the schedule." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-5> .
+<urn:judge-jev:attachment:cron125-5> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-6> a jj:Definition ; jj:term "dotenv" ; jj:text "An environment source that reads .env files." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-6> .
+<urn:judge-jev:attachment:cron125-6> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+<urn:judge-jev:definition:cron125-7> a jj:Definition ; jj:term "config" ; jj:text "An environment source that injects a declared env table of string keys and values." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron125-7> .
+<urn:judge-jev:attachment:cron125-7> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+
+<urn:judge-jev:attachment:cron125-invalidspec-d14> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
+
+<urn:judge-jev:attachment:cron125-error-d14> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-se:sc-error-error> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0125> .
