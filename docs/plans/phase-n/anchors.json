@@ -3187,7 +3187,7 @@
       "id": "ANC-014",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: \"this would be sufficient if the user can set the callback when he defines the cron job\").",
+      "statement": "Each cron job's env is defined in its row: a saved variable map plus an optional named source (.env or config, read at run time). Variables passed through from the parent by name are added on top.",
       "quote": "named passthrough. We also need the ability to define environment variables for a hook (or cron job) so that different environment variables can be set at runtime. i.e. for cron, defining environment variables set as part of the defined cron job.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -3201,7 +3201,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 3,
+      "version": 4,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -3354,6 +3354,22 @@
           "fields": [
             "scope"
           ]
+        },
+        {
+          "at": "2026-12-31T20:13:49+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: \"this would be sufficient if the user can set the callback when he defines the cron job\")."
+        },
+        {
+          "at": "2026-12-31T00:00:00+00:00",
+          "event": "locked",
+          "fields": [
+            "statement"
+          ],
+          "note": "re-locked by Rand: \"yes\" to the per-job env wording (to pyr@run, 2026-12-31); supersedes the callback wording (D9)"
         }
       ],
       "exclude": [
