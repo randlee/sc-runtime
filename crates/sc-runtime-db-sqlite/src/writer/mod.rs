@@ -86,6 +86,14 @@ impl SerialWriterQueue {
     }
 }
 
+impl SqliteWriter {
+    pub(crate) fn is_alive(&self) -> bool {
+        self.worker
+            .as_ref()
+            .is_some_and(|worker| !worker.is_finished())
+    }
+}
+
 pub(crate) enum ReplyTx {
     #[cfg(feature = "sync")]
     Sync(mpsc::SyncSender<Result<WriteOpResult, Error>>),
