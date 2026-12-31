@@ -315,6 +315,7 @@ Excluded from (not judged; the cell passes as `excluded`):
 - `run-phase-n.waves-wave_2.6`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
 - `run-phase-n.waves-wave_2.7`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
 - `run-phase-n.waves-wave_4.2`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: D16 F2 moved the SSE route, drain wiring and SSE tail to template-ai 4.1; ai-sse 2.3 delivers only a Rust stream, judged against ANC-010 in 4.1.
 
 ## ANC-011 (docs/prd/sc-runtime-ai-extension-prd.md#AI-11)
 
@@ -627,6 +628,7 @@ Excluded from (not judged; the cell passes as `excluded`):
 - `run-phase-n.waves-wave_2.7`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
 - `run-phase-n.waves-wave_3.1`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
 - `run-phase-n.waves-wave_4.2`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: D16 F2 moved the SSE route, drain wiring and SSE tail to template-ai 4.1; ai-sse 2.3 delivers only a Rust stream, judged against ANC-021 in 4.1.
 
 ## ANC-022
 

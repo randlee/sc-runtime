@@ -2366,6 +2366,13 @@
           "item": "run-phase-n.waves-wave_4.2",
           "reason": "ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour",
           "replaced": false
+        },
+        {
+          "at": "2026-12-31T20:06:53+00:00",
+          "event": "excluded",
+          "item": "run-phase-n.waves-wave_2.3",
+          "reason": "D16 F2 moved the SSE route, drain wiring and SSE tail to template-ai 4.1; ai-sse 2.3 delivers only a Rust stream, judged against ANC-010 in 4.1.",
+          "replaced": false
         }
       ],
       "exclude": [
@@ -2428,6 +2435,10 @@
         {
           "item": "run-phase-n.waves-wave_4.2",
           "reason": "ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour"
+        },
+        {
+          "item": "run-phase-n.waves-wave_2.3",
+          "reason": "D16 F2 moved the SSE route, drain wiring and SSE tail to template-ai 4.1; ai-sse 2.3 delivers only a Rust stream, judged against ANC-010 in 4.1."
         }
       ]
     },
@@ -4981,6 +4992,13 @@
           "item": "run-phase-n.waves-wave_4.2",
           "reason": "ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour",
           "replaced": false
+        },
+        {
+          "at": "2026-12-31T20:06:54+00:00",
+          "event": "excluded",
+          "item": "run-phase-n.waves-wave_2.3",
+          "reason": "D16 F2 moved the SSE route, drain wiring and SSE tail to template-ai 4.1; ai-sse 2.3 delivers only a Rust stream, judged against ANC-021 in 4.1.",
+          "replaced": false
         }
       ],
       "exclude": [
@@ -5047,6 +5065,10 @@
         {
           "item": "run-phase-n.waves-wave_4.2",
           "reason": "ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour"
+        },
+        {
+          "item": "run-phase-n.waves-wave_2.3",
+          "reason": "D16 F2 moved the SSE route, drain wiring and SSE tail to template-ai 4.1; ai-sse 2.3 delivers only a Rust stream, judged against ANC-021 in 4.1."
         }
       ]
     },
