@@ -1,0 +1,45 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-n.waves-wave_3",
+ "ref": "wave_end",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n/.atm-bd/hexide-wave-end-n-3.formula.toml",
+ "formula_name": "hexide-wave-end",
+ "compose_variables": {
+  "phase": "n",
+  "wave": "3",
+  "branch": "integrate/phase-n",
+  "mode": "conservative",
+  "qa": "run-qa",
+  "reduce": [],
+  "base_commit": "1edfd737e5eba31e7a6aee0ea9332e47b247334b",
+  "frozen_commit": "",
+  "architect": "hex-arch-3",
+  "phase_lead": "run-lead",
+  "report_bead": "quality_wave_review",
+  "scope": [
+   "sc-ai"
+  ],
+  "hexide_root": "/Users/randlee/github/sc-runtime",
+  "records_root": "/Users/randlee/github/sc-runtime/docs",
+  "dev_beads": [
+   "run-phase-n.waves-wave_3.1"
+  ]
+ },
+ "bead_variables": {},
+ "relations": [
+  {
+   "from": "step:hexide_wave_review_3",
+   "to": "bead:run-phase-n.waves-wave_3.1",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_3.1",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

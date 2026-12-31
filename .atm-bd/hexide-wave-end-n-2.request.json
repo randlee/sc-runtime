@@ -1,0 +1,104 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-n.waves-wave_2",
+ "ref": "wave_end",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-n/.atm-bd/hexide-wave-end-n-2.formula.toml",
+ "formula_name": "hexide-wave-end",
+ "compose_variables": {
+  "phase": "n",
+  "wave": "2",
+  "branch": "integrate/phase-n",
+  "mode": "normal",
+  "qa": "run-qa",
+  "reduce": [],
+  "base_commit": "1edfd737e5eba31e7a6aee0ea9332e47b247334b",
+  "frozen_commit": "",
+  "architect": "hex-arch-2",
+  "phase_lead": "run-lead",
+  "report_bead": "quality_wave_review",
+  "scope": [
+   "sc-ai",
+   "sc-runtime",
+   "sc-runtime-db-sqlite",
+   "sc-runtime-db-sqlx",
+   "sc-runtime-ui"
+  ],
+  "hexide_root": "/Users/randlee/github/sc-runtime",
+  "records_root": "/Users/randlee/github/sc-runtime/docs",
+  "dev_beads": [
+   "run-phase-n.waves-wave_2.1",
+   "run-phase-n.waves-wave_2.2",
+   "run-phase-n.waves-wave_2.3",
+   "run-phase-n.waves-wave_2.4",
+   "run-phase-n.waves-wave_2.5",
+   "run-phase-n.waves-wave_2.6"
+  ]
+ },
+ "bead_variables": {},
+ "relations": [
+  {
+   "from": "step:hexide_wave_review_2",
+   "to": "bead:run-phase-n.waves-wave_2.1",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_2",
+   "to": "bead:run-phase-n.waves-wave_2.2",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_2",
+   "to": "bead:run-phase-n.waves-wave_2.3",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_2",
+   "to": "bead:run-phase-n.waves-wave_2.4",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_2",
+   "to": "bead:run-phase-n.waves-wave_2.5",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_2",
+   "to": "bead:run-phase-n.waves-wave_2.6",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.1",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.2",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.3",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.4",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.5",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-n.waves-wave_2.6",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}
