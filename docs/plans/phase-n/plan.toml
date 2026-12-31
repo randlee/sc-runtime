@@ -69,7 +69,7 @@ id = "invoke-env"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
-items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D6: EnvSource trait (name; source(cwd) -> Result<Env, Error>) and named registry in sc-invoke; job/spec names a source, app sets a default per invoker kind; merge order cached source for cwd < env_passthrough < job map < caller Env (D3/D4)"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited", "D6/D9: env.rs EnvSource { name, source(&Path) } and EnvSources registry like Invokers with per-kind default; specs (ProcessSpec and PythonSpec, both private) gain source, env: JobEnv, env_passthrough; source called via spawn_blocking only when selected", "resolve_env returns Cow, borrowed caller map on the fast path (D9 B-4); JobEnv Debug shows names only (D9 A-3)", "cherry-pick the two merge tests from scratch/phase-n-invoke af4fcb8 into the real test module; do not land phase_n_design.rs (D9 B-3)"]
 records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
 depends = []
 
@@ -78,7 +78,7 @@ id = "invoke-session"
 wave = 1
 module = "sc-invoke"
 paths = ["crates/sc-invoke/src/session.rs", "crates/sc-invoke/src/process.rs", "crates/sc-invoke/src/lib.rs", "docs/api/sc-invoke.txt"]
-items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "session spec requires cwd (D2)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)"]
+items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "concrete Session struct (take_stdin, next_line, wait, kill), SessionExit, spawn_session(spec, env, cancel); no session traits (D9 B-1)", "Session owns Tree plus an event-driven supervisor (cancel, child exit, drop-notify) calling reap_killed; Drop without runtime: start_kill + bounded blocking wait; no implicit deadline (D9 B-5)", "session spec requires an absolute existing cwd (D4.8)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)"]
 records = ["REQ-INV-0003", "REQ-INV-0007", "new REQ-INV session records", "ANC-018", "ANC-010"]
 depends = ["invoke-env: env_passthrough resolution in execute_with (session spec reuses it)"]
 
@@ -87,7 +87,7 @@ id = "cron-env"
 wave = 1
 module = "sc-cron"
 paths = ["crates/sc-cron/**", "docs/sc-cron/**", "boundaries/sc-cron/**", "docs/api/sc-cron.txt"]
-items = ["named env-callback registry on Cron beside invokers (lib.rs:157), registered once through a builder method like with_clock (lib.rs:191-206)", "NewSchedule/Schedule gain optional env_callback: Option<String> with #[serde(default)] so old body rows still decode (lib.rs:69-118); Cron::add rejects an unregistered name (lib.rs:207-255)", "run path lib.rs:306: named callback if set, else CronApp::env; error behaviour unchanged (REQ-CRON-0109)", "no env map stored in the row (ANC-014)"]
+items = ["D9: NewSchedule/Schedule gain source: Option<String>, env: JobEnv and scope: repo|global, all serde(default) so old body rows decode (lib.rs:69-118)", "Cron::add rejects an unregistered source, a relative or missing cwd, and a named source on a global schedule (D4.8, D4.9, D4.12)", "run path lib.rs:306: resolve through the sc-invoke EnvSources registry, merge source < passthrough < job env < CronApp::env; a source no longer registered or a removed cwd is a typed run error reaching on_result (lib.rs:126,338), other jobs unaffected (D4.11, D4.12)", "list/get show env names only (D4.10)"]
 records = ["REQ-CRON-0101", "REQ-CRON-0108", "REQ-CRON-0109", "REQ-CRON-0110", "ANC-014"]
 depends = ["invoke-env: EnvSource trait and registry (D6)"]
 
