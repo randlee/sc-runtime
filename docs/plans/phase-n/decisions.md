@@ -39,3 +39,33 @@ I accepted all nine hexide-review findings. The ai-codex sprint (wave 3.1) build
   - Pending approvals do not survive a restart. `thread/resume` is used only for later turns, and events are deduplicated by the committed sequence number.
   - cwd, argv and env come from the launch fragment plus the D6 EnvSource.
 - **B-6:** the copied AgentSight function does not land. The wave-3 test drives a fake child through `spawn_session` with scripted JSON lines and asserts that the allocated request id is sent after the handshake. If any copied text ships, the MIT notice ships in the crate package.
+
+## D12 — Records pass triage (sc-ai, template, UI slices)
+
+- **(1) Nuxt UI:** an optional peer dependency (`peerDependenciesMeta.optional`) of `@synaptic-canvas/runtime-ui`, version >=4.7.0. The template adds it only when `ai` is set, so REQ-RUN-0716 and REQ-UI-0003 both hold. REQ-UI-0003 gains this statement.
+- **(2) Shared types:** D8 B-7 stands. Every AI type lives in sc-ai, and an app built without ai has none. PRD §7 "only these exist" is a permission. A later desktop or MCP surface depends on sc-ai. ADR-AI-0001 is unchanged.
+- **(3) Capabilities and profile discovery:** D8 A-2 stands, with no per-open capabilities. New REQ-AI-0032: a `profiles` op lists id, backend and static capabilities (stop, approvals). The panel's selector and controls read it (ANC-002).
+- **(4) SecretString:** D8 A-1 supersedes D7.5. SecretString travels with the sc-invoke launch fragment, and redaction is enforced where it is rendered. REQ-AI-0011 cites D8 A-1.
+- **(5) Recovery:** ai-core owns it (D11 B-3). REQ-AI-0022 gains two statements: approvals pending at restart become Unknown or Expired, and are never resent; and `ApprovalState::Unknown`. REQ-AI-0023's send block is an ai-core item. The plan moves the recovery item from ai-codex to ai-core.
+- **(6) Error codes:** REQ-AI-0013 adds `AI.BACKPRESSURE` and `AI.CONFLICT`. REQ-AI-0004 and 0006 name `AI.CONFLICT`.
+- **(7) Origin and Host on command routes (REQ-AI-0025):** a template-ai item.
+- **(8) REQ-AI-0010:** adds env_passthrough names reaching the child (AI-13).
+- **(9) REQ-AI-0006:** adds one active run across the Codex profile (PRD §3 default).
+- **(10) REQ-AI-0016 acceptance:** adds repeated Stop, and Stop racing completion. Stop-to-terminal time is evidence in the docs-upgrade review package, not a record.
+- **(11) REQ-AI-0017:** sessions are cancel-only (D9 B-5). The statement reads "launch, cancellation and reaping"; one-shot invokes keep their deadline. ANC-010 is unchanged. The ai-codex track adds the dependency-boundary check.
+- **(12) Decision token:** generic per session, so it ships with `decide` in ai-core in wave 1, not in wave 3.
+- **(13) New REQ-AI-0033 (D11):** a new child process is a new generation. The adapter never answers an old request id, and it refuses unsupported native requests with a JSON-RPC error and no card.
+- **(14) New REQ-UI-0009:** the approval card shows pending, acknowledged, declined, Expired and Unknown. Acknowledged is shown only on confirmed completion.
+- **(15) New REQ-UI-0010:** IME composition never sends early. The panel has visible focus and accessible names, and announces state changes and approval availability without reading streamed tokens.
+- **(16) REQ-UI-0006:** reconnect restores the run state and pending approvals as a MUST (ANC-008).
+- **(17) REQ-UI-0008:** narrow desktop width as well as mobile.
+- **(18) REQ-RUN-0719:** the tested Nuxt UI version is recorded with the generation evidence, as a MUST.
+- **(19) REQ-RUN-0716:** no chat UI package in the lock files, and only the shared types the template already ships.
+- **(20) New REQ-RUN-0723:** the generated CLI has AI subcommands, and `--follow` polls `events_after` (ANC-021).
+- **(21) New REQ-RUN-0724:**
+  - the template's AI profile section is read through sc-config;
+  - host CLI overrides win (with REQ-AI-0031);
+  - generation rejects `ai` with `db = none` (ANC-020).
+- **(22) New NFR-AI-0001 (AI-12):** while text streams at the Ollama fixture rate, the p99 latency of the app's own writes stays within 1.5x its idle p99 on the same host. Text deltas are batched before they are queued. The limit is set here, before the first run.
+- **(23) Doctor (D5):** new REQ-AI-0034, an sc-ai doctor check reporting each profile's backend as reachable or not. The cron and config checks are judged in the sc-invoke/cron/config/command records pass.
+- **(24) Owner item, non-blocking:** locked ANC-014's reading says "No env map is stored in the job row". D3 and D9 store the job map, as Rand directed on 2026-12-31 ("if map is saved w/ the job ..."). Rand re-locks the ANC-014 wording; the plan follows D3 and D9 meanwhile.
