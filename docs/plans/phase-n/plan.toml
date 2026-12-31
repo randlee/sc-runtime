@@ -1,0 +1,30 @@
+# Phase-n plan (hexide-bd-planning, mode --lite). The plan lives in beads under the epic.
+phase = "n"
+epic = "run-phase-n"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"
+architect = "pyr"
+reviewer = "pyr"
+quality = "run-qa"
+integration_branch = "integrate/phase-n"
+base = "develop"
+base_commit = "1edfd737e5eba31e7a6aee0ea9332e47b247334b"
+ceiling = "aggressive"
+final_mode = "conservative"
+intent = "docs/plans/phase-n/intent.md"
+anchors = "docs/plans/phase-n/anchors.json"
+
+# Review mode per wave (Rand 15 Dec): aggressive first two (5 waves), normal between, conservative last two.
+[waves]
+0 = { title = "spikes: Nuxt UI under Vite (run-zbca), SSE drain, writer commit of event plus projection", review = "aggressive" }
+1 = { title = "sc-invoke env passthrough and session mode; sc-cron per-job env callback; sc-ai core and fixture adapter", review = "aggressive" }
+2 = { title = "Ollama adapter; UI panel", review = "normal" }
+3 = { title = "Codex adapter, approvals, decision token", review = "conservative" }
+4 = { title = "template ai option, generation tests, upgrade guide, review package", review = "conservative" }
+
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+x = "apyr"
