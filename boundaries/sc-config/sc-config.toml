@@ -5,7 +5,7 @@ name = "sc-config"
 
 [public]
 facade = "sc_config::AppName, sc_config::ConfigError, sc_config::codes, sc_config::load, sc_config::write_file, sc_config::Layers, sc_config::Layer, sc_config::LayerSource, sc_config::Resolved, sc_config::FileSource, sc_config::DirectoryCache, sc_config::DotEnvSource, sc_config::EnvSource, sc_config::ValueSource, sc_config::Source, sc_config::SourceKind, sc_config::ResolvedRow, sc_config::StandardLayers, sc_config::StandardContext, sc_config::Slot"
-notes = "AppName::new, AppName::env_prefix, load, write_file, Layers::new, Layers::push, Layers::load, ConfigError; layered engine: Layers, LayerSource, Layer, Resolved, FileSource, EnvSource, ValueSource; standard order: StandardLayers, StandardContext, Slot"
+notes = "AppName::new, AppName::env_prefix, load, write_file, Layers::new, Layers::push, Layers::load, ConfigError; layered engine: Layers, LayerSource, Layer, Resolved, FileSource, EnvSource, ValueSource; standard order: StandardLayers, StandardContext, Slot; directory resolution: StandardContext::for_directory, StandardLayers::for_directory, StandardLayers::candidate_paths, Resolved::files, DotEnvSource::new, DotEnvSource::with_prefix, DotEnvSource::into_pairs, DirectoryCache::new, DirectoryCache::with_limits, DirectoryCache::get, DirectoryCache::dotenv"
 
 [implementation]
 type = "marker"

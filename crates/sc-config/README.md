@@ -47,6 +47,33 @@ Objects merge key by key; every other value is replaced. `Layers::resolve()`
 returns a `Resolved` whose `rows()` name the source of each leaf, suitable for
 a `config show` command.
 
+## Directory configuration and `.env`
+
+Use `DotEnvSource::new(&dir)?.with_prefix("APP_")` as a layer to apply
+`APP_` variables from `dir/.env`. Substitutions see only earlier assignments
+in the file. For repeated lookups, share a `DirectoryCache` across callers.
+It keeps the standard configuration and the `.env` pairs separate. Each
+lookup checks file metadata, including paths that were absent. By default
+the cache retains up to 64 directories for one hour. Use
+`DirectoryCache::with_limits` to change either limit.
+
+```rust,no_run
+use sc_config::{AppName, DirectoryCache, StandardContext, StandardLayers};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = std::env::current_dir()?;
+    let product = AppName::new("tool")?;
+    let context = StandardContext::new(AppName::new("sc")?, vec![product], Vec::new());
+    let cache = DirectoryCache::new(move || {
+        StandardLayers::new(context.clone()).project().local()
+    });
+    let config = cache.get(&dir)?; // .sc/tool.json and .sc/tool.local.json
+    let pairs = cache.dotenv(&dir)?; // empty if .env is missing
+    println!("{} config files, {} variables", config.files().len(), pairs.len());
+    Ok(())
+}
+```
+
 ## Main items
 
 - `load(AppName)` reads `./config/default.json`, merges optional
