@@ -2,6 +2,7 @@
 #![cfg(any(feature = "async", feature = "sync"))]
 mod batch;
 mod constants;
+mod doctor;
 mod error;
 mod observability;
 mod read_lane_error;

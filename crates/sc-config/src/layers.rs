@@ -6,6 +6,7 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -73,6 +74,11 @@ pub struct Resolved {
 }
 
 impl Resolved {
+    /// Paths read by contributing file layers, in layer order.
+    pub fn files(&self) -> &[PathBuf] {
+        &self.files
+    }
+
     /// Returns every leaf of the merged value with the source that set it.
     ///
     /// A leaf is a scalar, an array, `null` or an empty object, found in the
@@ -112,7 +118,7 @@ impl Resolved {
 /// ```
 #[derive(Default)]
 pub struct Layers {
-    sources: Vec<Box<dyn LayerSource>>,
+    sources: Vec<Rc<dyn LayerSource>>,
 }
 
 impl fmt::Debug for Layers {
@@ -133,10 +139,10 @@ impl Layers {
     /// Adds `source` as the new highest layer.
     #[must_use]
     pub fn push(self, source: impl LayerSource + 'static) -> Self {
-        self.push_boxed(Box::new(source))
+        self.push_shared(Rc::new(source))
     }
 
-    pub(crate) fn push_boxed(mut self, source: Box<dyn LayerSource>) -> Self {
+    pub(crate) fn push_shared(mut self, source: Rc<dyn LayerSource>) -> Self {
         self.sources.push(source);
         self
     }

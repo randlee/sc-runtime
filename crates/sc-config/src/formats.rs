@@ -138,10 +138,17 @@ fn toml_write(value: &Value) -> Result<String, String> {
     Ok(output)
 }
 
+pub(crate) fn candidates(folder: &Path, stem: &str) -> Vec<PathBuf> {
+    FORMATS
+        .iter()
+        .filter(|row| row.parser.is_some())
+        .map(|format| folder.join(format!("{stem}.{}", format.extension)))
+        .collect()
+}
+
 pub(crate) fn probe(folder: &Path, stem: &str) -> Result<Option<PathBuf>, sc_error::Error> {
     let mut paths = Vec::new();
-    for format in FORMATS.iter().filter(|row| row.parser.is_some()) {
-        let path = folder.join(format!("{stem}.{}", format.extension));
+    for path in candidates(folder, stem) {
         match path.try_exists() {
             Ok(true) => paths.push(path),
             Ok(false) => {}
