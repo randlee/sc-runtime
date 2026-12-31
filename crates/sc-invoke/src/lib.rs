@@ -65,6 +65,8 @@ pub type Output = Vec<serde_json::Value>;
 mod env;
 mod invoker;
 mod process;
+mod session;
+pub use session::LaunchSpec;
 mod spec;
 pub use env::{EnvSource, EnvSourceName, EnvSources, JobEnv};
 pub use invoker::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
