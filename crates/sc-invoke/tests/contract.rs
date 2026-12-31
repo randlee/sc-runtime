@@ -593,3 +593,212 @@ async fn oversized_spec_errors_are_bounded_before_launch() {
         assert_eq!(invoked.code(), error.code());
     }
 }
+
+// The source is implemented by a consumer, outside sc-invoke.
+struct ConsumerSource;
+impl sc_invoke::EnvSource for ConsumerSource {
+    fn name(&self) -> &str {
+        "consumer"
+    }
+    fn source(&self, cwd: &std::path::Path) -> Result<Env, sc_error::Error> {
+        Ok(Env::from([
+            ("FROM_SOURCE".into(), "base".into()),
+            ("SOURCE_CWD".into(), cwd.to_string_lossy().into_owned()),
+            ("OVERRIDE".into(), "source".into()),
+        ]))
+    }
+}
+
+#[tokio::test]
+async fn selected_environment_reaches_real_child_without_ambient_inheritance() {
+    let _guard = hexide_testing::HangGuard::new();
+    if std::env::var_os("SC_INVOKE_ENV_SELECTED_FIXTURE").is_none() {
+        let mut environment = hexide_testing::declared_env(&["PATH", "SYSTEMROOT"]);
+        environment.insert("SC_INVOKE_ENV_SELECTED_FIXTURE".into(), "1".into());
+        environment.insert("SELECTED".into(), "daemon".into());
+        environment.insert("SECRET".into(), "hidden".into());
+        let executable = std::env::current_exe().unwrap();
+        let mut command = hexide_testing::child(executable.to_str().unwrap(), &environment);
+        command.args([
+            "--exact",
+            "selected_environment_reaches_real_child_without_ambient_inheritance",
+            "--nocapture",
+        ]);
+        let output = hexide_testing::output_guarded(command, &"selected environment child");
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let mut registry = Invokers::new();
+    registry.register(Box::new(ProcessInvoker)).unwrap();
+    registry
+        .env_sources_mut()
+        .register(Box::new(ConsumerSource))
+        .unwrap();
+    let mut j = job("import os,json; print(json.dumps(dict(os.environ)))");
+    let cwd = tempfile::tempdir().unwrap();
+    j.spec["cwd"] = json!(cwd.path());
+    j.spec["env_source"] = json!("consumer");
+    j.spec["env_passthrough"] = json!(["SELECTED", "MISSING_SC_INVOKE_FIXTURE"]);
+    j.spec["env"] = json!({"OVERRIDE": "job"});
+    let caller = Env::from([("OVERRIDE".into(), "caller".into())]);
+    let output = registry
+        .invoke(&j, &Value::Null, &caller, CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(output[0]["FROM_SOURCE"], "base");
+    assert_eq!(output[0]["SOURCE_CWD"], json!(cwd.path()));
+    assert_eq!(output[0]["SELECTED"], "daemon");
+    assert_eq!(output[0]["OVERRIDE"], "caller");
+    assert!(output[0].get("SECRET").is_none());
+    assert!(output[0].get("MISSING_SC_INVOKE_FIXTURE").is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn source_resolution_precedes_invoker_timeout_start() {
+    use std::sync::{Arc, Mutex, mpsc};
+    let _guard = hexide_testing::HangGuard::new();
+    struct BlockingSource {
+        started: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+        release: Mutex<mpsc::Receiver<()>>,
+    }
+    impl sc_invoke::EnvSource for BlockingSource {
+        fn name(&self) -> &str {
+            "blocking"
+        }
+        fn source(&self, _: &std::path::Path) -> Result<Env, sc_error::Error> {
+            self.started
+                .lock()
+                .unwrap()
+                .take()
+                .unwrap()
+                .send(())
+                .unwrap();
+            self.release.lock().unwrap().recv().unwrap();
+            Ok(Env::new())
+        }
+    }
+    struct TimedInvoker {
+        invoked_at: Arc<Mutex<Option<tokio::time::Instant>>>,
+        started: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    }
+    #[async_trait::async_trait]
+    impl Invoker for TimedInvoker {
+        fn kind(&self) -> JobKind {
+            JobKind::new("timed").unwrap()
+        }
+        fn validate(&self, _: &Value) -> Result<(), sc_error::Error> {
+            Ok(())
+        }
+        async fn invoke(
+            &self,
+            job: &Job,
+            _: &Value,
+            _: &Env,
+            _: CancellationToken,
+        ) -> Result<Vec<Value>, sc_error::Error> {
+            *self.invoked_at.lock().unwrap() = Some(tokio::time::Instant::now());
+            let deadline = tokio::time::timeout(job.timeout, std::future::pending::<()>());
+            self.started
+                .lock()
+                .unwrap()
+                .take()
+                .unwrap()
+                .send(())
+                .unwrap();
+            deadline
+                .await
+                .map_err(|_| codes::timed_out("controlled timeout"))?;
+            Ok(vec![])
+        }
+    }
+    let (started, ready) = tokio::sync::oneshot::channel();
+    let (release, receiver) = mpsc::channel();
+    let invoked_at = Arc::new(Mutex::new(None));
+    let (invoker_started, invoker_ready) = tokio::sync::oneshot::channel();
+    let mut registry = Invokers::new();
+    registry
+        .register(Box::new(TimedInvoker {
+            invoked_at: invoked_at.clone(),
+            started: Mutex::new(Some(invoker_started)),
+        }))
+        .unwrap();
+    registry
+        .env_sources_mut()
+        .register(Box::new(BlockingSource {
+            started: Mutex::new(Some(started)),
+            release: Mutex::new(receiver),
+        }))
+        .unwrap();
+    let job = Job {
+        kind: JobKind::new("timed").unwrap(),
+        spec: json!({"env_source":"blocking"}),
+        timeout: Duration::from_secs(1),
+    };
+    let start = tokio::time::Instant::now();
+    let task = tokio::spawn(async move {
+        registry
+            .invoke(&job, &Value::Null, &Env::new(), CancellationToken::new())
+            .await
+    });
+    ready.await.unwrap();
+    assert!(invoked_at.lock().unwrap().is_none());
+    tokio::time::advance(Duration::from_secs(20)).await;
+    release.send(()).unwrap();
+    invoker_ready.await.unwrap();
+    assert_eq!(
+        *invoked_at.lock().unwrap(),
+        Some(start + Duration::from_secs(20))
+    );
+    tokio::time::advance(Duration::from_millis(999)).await;
+    assert!(!task.is_finished());
+    tokio::time::advance(Duration::from_millis(1)).await;
+    assert_eq!(task.await.unwrap().unwrap_err().code(), codes::TIMED_OUT);
+}
+
+#[tokio::test]
+async fn source_panic_is_a_typed_run_error_and_next_run_succeeds() {
+    struct PanicSource;
+    impl sc_invoke::EnvSource for PanicSource {
+        fn name(&self) -> &str {
+            "panic"
+        }
+        fn source(&self, _: &std::path::Path) -> Result<Env, sc_error::Error> {
+            panic!("private source panic")
+        }
+    }
+    let mut registry = Invokers::new();
+    registry.register(Box::new(Echo("echo"))).unwrap();
+    registry
+        .env_sources_mut()
+        .register(Box::new(PanicSource))
+        .unwrap();
+    let mut job = Job {
+        kind: JobKind::new("echo").unwrap(),
+        spec: json!({"env_source":"panic"}),
+        timeout: Duration::from_secs(1),
+    };
+    let error = registry
+        .invoke(&job, &json!({}), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), codes::ENV_SOURCE_FAILED);
+    assert!(!error.to_json().contains("private source panic"));
+    job.spec["env_source"] = json!("map");
+    assert_eq!(
+        registry
+            .invoke(
+                &job,
+                &json!({"ok":true}),
+                &Env::new(),
+                CancellationToken::new()
+            )
+            .await
+            .unwrap(),
+        vec![json!({"ok":true})]
+    );
+}

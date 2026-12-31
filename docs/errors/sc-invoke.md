@@ -10,3 +10,6 @@
 - `INVOKE.PANICKED` — The invoker caught a panic.
 - `INVOKE.TIMED_OUT` — The job exceeded its time limit.
 - `INVOKE.CANCELLED` — The job was cancelled.
+- `INVOKE.DUPLICATE_ENV_SOURCE` — The environment source name is reserved or already registered.
+- `INVOKE.UNKNOWN_ENV_SOURCE` — The selected environment source is not registered.
+- `INVOKE.ENV_SOURCE_FAILED` — The selected environment source failed.

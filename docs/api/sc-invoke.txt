@@ -6,8 +6,12 @@ pub sc_invoke::codes::InvokeError::BadOutput::detail: &'a str
 pub sc_invoke::codes::InvokeError::BadOutput::item: usize
 pub sc_invoke::codes::InvokeError::Cancelled
 pub sc_invoke::codes::InvokeError::Cancelled::detail: &'a str
+pub sc_invoke::codes::InvokeError::DuplicateEnvSource
+pub sc_invoke::codes::InvokeError::DuplicateEnvSource::name: &'a str
 pub sc_invoke::codes::InvokeError::DuplicateKind
 pub sc_invoke::codes::InvokeError::DuplicateKind::kind: &'a str
+pub sc_invoke::codes::InvokeError::EnvSourceFailed
+pub sc_invoke::codes::InvokeError::EnvSourceFailed::name: &'a str
 pub sc_invoke::codes::InvokeError::Exited
 pub sc_invoke::codes::InvokeError::Exited::code: i64
 pub sc_invoke::codes::InvokeError::Exited::stderr: &'a str
@@ -21,6 +25,8 @@ pub sc_invoke::codes::InvokeError::SpawnFailed
 pub sc_invoke::codes::InvokeError::SpawnFailed::detail: &'a str
 pub sc_invoke::codes::InvokeError::TimedOut
 pub sc_invoke::codes::InvokeError::TimedOut::detail: &'a str
+pub sc_invoke::codes::InvokeError::UnknownEnvSource
+pub sc_invoke::codes::InvokeError::UnknownEnvSource::name: &'a str
 pub sc_invoke::codes::InvokeError::UnknownKind
 pub sc_invoke::codes::InvokeError::UnknownKind::kind: &'a str
 impl<'a> sc_invoke::codes::InvokeError<'a>
@@ -37,7 +43,9 @@ pub const sc_invoke::codes::CANCELLED: sc_error::row::Code
 pub const sc_invoke::codes::CATALOG: sc_error::macros::Catalog
 pub const sc_invoke::codes::CLASSES: &[sc_error::row::Class]
 pub const sc_invoke::codes::CONFLICT: sc_error::row::Class
+pub const sc_invoke::codes::DUPLICATE_ENV_SOURCE: sc_error::row::Code
 pub const sc_invoke::codes::DUPLICATE_KIND: sc_error::row::Code
+pub const sc_invoke::codes::ENV_SOURCE_FAILED: sc_error::row::Code
 pub const sc_invoke::codes::EXITED: sc_error::row::Code
 pub const sc_invoke::codes::INTERNAL: sc_error::row::Class
 pub const sc_invoke::codes::INVALID_INPUT: sc_error::row::Class
@@ -47,16 +55,20 @@ pub const sc_invoke::codes::PANICKED: sc_error::row::Code
 pub const sc_invoke::codes::SPAWN_FAILED: sc_error::row::Code
 pub const sc_invoke::codes::TIMED_OUT: sc_error::row::Code
 pub const sc_invoke::codes::UNAVAILABLE: sc_error::row::Class
+pub const sc_invoke::codes::UNKNOWN_ENV_SOURCE: sc_error::row::Code
 pub const sc_invoke::codes::UNKNOWN_KIND: sc_error::row::Code
 pub fn sc_invoke::codes::bad_output(usize, impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::cancelled(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_invoke::codes::duplicate_env_source(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::duplicate_kind(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_invoke::codes::env_source_failed(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::exited(i64, impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::invalid_spec(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::killed(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::panicked(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::spawn_failed(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::timed_out(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_invoke::codes::unknown_env_source(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_invoke::codes::unknown_kind(impl core::fmt::Display) -> sc_error::error::Error
 pub enum sc_invoke::InvokeError<'a>
 pub sc_invoke::InvokeError::BadOutput
@@ -64,8 +76,12 @@ pub sc_invoke::InvokeError::BadOutput::detail: &'a str
 pub sc_invoke::InvokeError::BadOutput::item: usize
 pub sc_invoke::InvokeError::Cancelled
 pub sc_invoke::InvokeError::Cancelled::detail: &'a str
+pub sc_invoke::InvokeError::DuplicateEnvSource
+pub sc_invoke::InvokeError::DuplicateEnvSource::name: &'a str
 pub sc_invoke::InvokeError::DuplicateKind
 pub sc_invoke::InvokeError::DuplicateKind::kind: &'a str
+pub sc_invoke::InvokeError::EnvSourceFailed
+pub sc_invoke::InvokeError::EnvSourceFailed::name: &'a str
 pub sc_invoke::InvokeError::Exited
 pub sc_invoke::InvokeError::Exited::code: i64
 pub sc_invoke::InvokeError::Exited::stderr: &'a str
@@ -79,6 +95,8 @@ pub sc_invoke::InvokeError::SpawnFailed
 pub sc_invoke::InvokeError::SpawnFailed::detail: &'a str
 pub sc_invoke::InvokeError::TimedOut
 pub sc_invoke::InvokeError::TimedOut::detail: &'a str
+pub sc_invoke::InvokeError::UnknownEnvSource
+pub sc_invoke::InvokeError::UnknownEnvSource::name: &'a str
 pub sc_invoke::InvokeError::UnknownKind
 pub sc_invoke::InvokeError::UnknownKind::kind: &'a str
 impl<'a> sc_invoke::codes::InvokeError<'a>
@@ -89,15 +107,43 @@ pub fn sc_error::error::Error::from(sc_invoke::codes::InvokeError<'a>) -> Self
 impl<'a> core::error::Error for sc_invoke::codes::InvokeError<'a>
 impl<'a> core::fmt::Display for sc_invoke::codes::InvokeError<'a>
 pub fn sc_invoke::codes::InvokeError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_invoke::EnvSourceName(_)
+impl sc_invoke::EnvSourceName
+pub fn sc_invoke::EnvSourceName::as_str(&self) -> &str
+pub fn sc_invoke::EnvSourceName::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, sc_error::error::Error>
+impl core::convert::From<sc_invoke::EnvSourceName> for alloc::string::String
+pub fn alloc::string::String::from(sc_invoke::EnvSourceName) -> Self
+impl core::convert::TryFrom<alloc::string::String> for sc_invoke::EnvSourceName
+pub type sc_invoke::EnvSourceName::Error = sc_error::error::Error
+pub fn sc_invoke::EnvSourceName::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
+pub struct sc_invoke::EnvSources
+impl sc_invoke::EnvSources
+pub fn sc_invoke::EnvSources::get(&self, &sc_invoke::EnvSourceName) -> core::option::Option<&dyn sc_invoke::EnvSource>
+pub fn sc_invoke::EnvSources::new() -> Self
+pub fn sc_invoke::EnvSources::register(&mut self, alloc::boxed::Box<dyn sc_invoke::EnvSource>) -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_invoke::EnvSources::remove(&mut self, &sc_invoke::EnvSourceName) -> bool
+pub async fn sc_invoke::EnvSources::resolve<'a>(&self, &sc_invoke::JobKind, core::option::Option<&std::path::Path>, core::option::Option<&sc_invoke::EnvSourceName>, &[alloc::string::String], &sc_invoke::JobEnv, &'a sc_invoke::Env) -> core::result::Result<alloc::borrow::Cow<'a, sc_invoke::Env>, sc_error::error::Error>
+pub fn sc_invoke::EnvSources::set_default(&mut self, sc_invoke::JobKind, sc_invoke::EnvSourceName) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_invoke::Invokers
 impl sc_invoke::Invokers
+pub fn sc_invoke::Invokers::env_sources_mut(&mut self) -> &mut sc_invoke::EnvSources
 pub fn sc_invoke::Invokers::get(&self, &sc_invoke::JobKind) -> core::option::Option<&dyn sc_invoke::Invoker>
+pub async fn sc_invoke::Invokers::invoke(&self, &sc_invoke::Job, &serde_json::value::Value, &sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<sc_invoke::Output, sc_error::error::Error>
 pub fn sc_invoke::Invokers::new() -> Self
 pub fn sc_invoke::Invokers::register(&mut self, alloc::boxed::Box<dyn sc_invoke::Invoker>) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_invoke::Job
 pub sc_invoke::Job::kind: sc_invoke::JobKind
 pub sc_invoke::Job::spec: serde_json::value::Value
 pub sc_invoke::Job::timeout: core::time::Duration
+impl core::fmt::Debug for sc_invoke::Job
+pub fn sc_invoke::Job::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_invoke::JobEnv(_)
+impl sc_invoke::JobEnv
+pub fn sc_invoke::JobEnv::expose(&self) -> &sc_invoke::Env
+pub fn sc_invoke::JobEnv::names(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
+pub fn sc_invoke::JobEnv::new(sc_invoke::Env) -> Self
+impl core::fmt::Debug for sc_invoke::JobEnv
+pub fn sc_invoke::JobEnv::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_invoke::JobKind(_)
 impl sc_invoke::JobKind
 pub fn sc_invoke::JobKind::as_str(&self) -> &str
@@ -118,6 +164,9 @@ pub fn sc_invoke::PythonInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_t
 pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
 pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_error::error::Error>
 pub const sc_invoke::MAX_OUTPUT_BYTES: usize
+pub trait sc_invoke::EnvSource: core::marker::Send + core::marker::Sync
+pub fn sc_invoke::EnvSource::name(&self) -> &str
+pub fn sc_invoke::EnvSource::source(&self, &std::path::Path) -> core::result::Result<sc_invoke::Env, sc_error::error::Error>
 pub trait sc_invoke::Invoker: core::marker::Send + core::marker::Sync
 pub fn sc_invoke::Invoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
 pub fn sc_invoke::Invoker::kind(&self) -> sc_invoke::JobKind

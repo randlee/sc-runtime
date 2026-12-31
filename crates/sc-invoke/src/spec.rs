@@ -11,6 +11,12 @@ use tokio_util::sync::CancellationToken;
 pub(crate) struct ProcessSpec {
     pub argv: Vec<String>,
     pub cwd: Option<String>,
+    #[serde(default, rename = "env_source")]
+    _env_source: Option<crate::EnvSourceName>,
+    #[serde(default, rename = "env")]
+    _env: crate::JobEnv,
+    #[serde(default, rename = "env_passthrough")]
+    _env_passthrough: Vec<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +26,12 @@ struct PythonSpec {
     args: Vec<String>,
     cwd: Option<String>,
     interpreter: Option<String>,
+    #[serde(default, rename = "env_source")]
+    env_source: Option<crate::EnvSourceName>,
+    #[serde(default)]
+    env: crate::JobEnv,
+    #[serde(default)]
+    env_passthrough: Vec<String>,
 }
 pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec::deserialize(spec).map_err(|e| codes::invalid_spec(e.to_string()))?)
@@ -50,6 +62,9 @@ pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec {
         argv,
         cwd: spec.cwd,
+        _env_source: spec.env_source,
+        _env: spec.env,
+        _env_passthrough: spec.env_passthrough,
     })
 }
 trait Supervisor {

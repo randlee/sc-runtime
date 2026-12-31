@@ -732,3 +732,42 @@ async fn minv_0004_invoker_times_out_and_drops_pending_async_host() {
     assert_eq!(invocation.await.unwrap_err().kind(), ErrorKind::TimedOut);
     assert!(dropped.load(Ordering::SeqCst));
 }
+
+#[tokio::test]
+async fn registry_resolves_environment_before_monty_host_runs() {
+    struct Source;
+    impl sc_invoke::EnvSource for Source {
+        fn name(&self) -> &str {
+            "fixture"
+        }
+        fn source(&self, _: &std::path::Path) -> Result<Env, Error> {
+            Ok(Env::from([
+                ("KEY".into(), "source".into()),
+                ("BASE".into(), "base".into()),
+            ]))
+        }
+    }
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "read_env",
+            Arc::new(|ctx, _| Ok(json!({"key": ctx.env.get("KEY"), "base": ctx.env.get("BASE")}))),
+        )
+        .unwrap();
+    let mut registry = sc_invoke::Invokers::new();
+    registry.register(Box::new(invoker)).unwrap();
+    registry
+        .env_sources_mut()
+        .register(Box::new(Source))
+        .unwrap();
+    let mut job = job("[read_env(input)]");
+    job.spec["env_source"] = json!("fixture");
+    job.spec["env"] = json!({"KEY": "job"});
+    let caller = Env::from([("KEY".into(), "caller".into())]);
+    assert_eq!(
+        registry
+            .invoke(&job, &json!({}), &caller, CancellationToken::new())
+            .await
+            .unwrap(),
+        vec![json!({"key":"caller", "base":"base"})]
+    );
+}
