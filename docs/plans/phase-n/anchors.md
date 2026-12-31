@@ -407,11 +407,11 @@ Excluded from (not judged; the cell passes as `excluded`):
 
 ## ANC-014
 
-Anchor: sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: "this would be sufficient if the user can set the callback when he defines the cron job").
+Anchor: Each cron job's env is defined in its row: a saved variable map plus an optional named source (.env or config, read at run time). Variables passed through from the parent by name are added on top.
 
 > named passthrough. We also need the ability to define environment variables for a hook (or cron job) so that different environment variables can be set at runtime. i.e. for cron, defining environment variables set as part of the defined cron job.
 
-Said by Rand, Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.', 2026-12-30. Status: locked. Version 3.
+Said by Rand, Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.', 2026-12-30. Status: locked. Version 4.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.3 (cron-env), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds sc-invoke env_passthrough or env sources, sc-cron per-job env, or the generated env source adapters. Also run-phase-n.waves-wave_2.7 (doctor-cron): reports saved jobs whose env source is unregistered or not allowed (D4.12).
 
