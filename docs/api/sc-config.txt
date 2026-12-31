@@ -140,6 +140,12 @@ pub type sc_config::AppName::Error = sc_error::error::Error
 pub fn sc_config::AppName::try_from(&str) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Display for sc_config::AppName
 pub fn sc_config::AppName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_config::DirectoryCache
+impl sc_config::DirectoryCache
+pub fn sc_config::DirectoryCache::dotenv(&self, impl core::convert::AsRef<std::path::Path>) -> core::result::Result<alloc::rcs::arc::Arc<[(std::ffi::os_str::OsString, std::ffi::os_str::OsString)]>, sc_error::error::Error>
+pub fn sc_config::DirectoryCache::get(&self, impl core::convert::AsRef<std::path::Path>) -> core::result::Result<alloc::rcs::arc::Arc<sc_config::Resolved>, sc_error::error::Error>
+pub fn sc_config::DirectoryCache::new(impl core::ops::function::Fn() -> sc_config::StandardLayers + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn sc_config::DirectoryCache::with_limits(impl core::ops::function::Fn() -> sc_config::StandardLayers + core::marker::Send + core::marker::Sync + 'static, core::time::Duration, usize) -> Self
 pub struct sc_config::DotEnvSource
 impl sc_config::DotEnvSource
 pub fn sc_config::DotEnvSource::into_pairs(self) -> alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>

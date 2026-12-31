@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod app_name;
+mod cache;
 pub mod codes;
 mod constants;
 mod dotenv;
@@ -13,6 +14,7 @@ mod standard;
 mod write;
 
 pub use app_name::AppName;
+pub use cache::DirectoryCache;
 pub use codes::ConfigError;
 pub use dotenv::DotEnvSource;
 pub use layers::{Layer, LayerSource, Layers, Resolved};
