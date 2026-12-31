@@ -3716,6 +3716,7 @@ dependencies = [
 name = "sc-config"
 version = "0.9.0"
 dependencies = [
+ "dotenvy",
  "hexide-testing",
  "sc-error",
  "serde",
