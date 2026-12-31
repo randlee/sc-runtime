@@ -175,6 +175,7 @@ Excluded from (not judged; the cell passes as `excluded`):
 - `run-phase-n.waves-wave_2.7`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
 - `run-phase-n.waves-wave_4.1`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
 - `run-phase-n.waves-wave_4.2`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: Rand 2026-12-31: the panel renders the running agent's activity generically; Codex-specific text and tool-activity mapping and thread continuity are the Codex adapter's (3.1), which ANC-005 is judged on.
 
 ## ANC-006 (docs/prd/sc-runtime-ai-extension-prd.md#AI-06)
 

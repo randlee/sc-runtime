@@ -1178,6 +1178,13 @@
           "item": "run-phase-n.waves-wave_4.2",
           "reason": "ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour",
           "replaced": false
+        },
+        {
+          "at": "2026-12-31T20:10:20+00:00",
+          "event": "excluded",
+          "item": "run-phase-n.waves-wave_2.2",
+          "reason": "Rand 2026-12-31: the panel renders the running agent's activity generically; Codex-specific text and tool-activity mapping and thread continuity are the Codex adapter's (3.1), which ANC-005 is judged on.",
+          "replaced": false
         }
       ],
       "exclude": [
@@ -1248,6 +1255,10 @@
         {
           "item": "run-phase-n.waves-wave_4.2",
           "reason": "ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour"
+        },
+        {
+          "item": "run-phase-n.waves-wave_2.2",
+          "reason": "Rand 2026-12-31: the panel renders the running agent's activity generically; Codex-specific text and tool-activity mapping and thread continuity are the Codex adapter's (3.1), which ANC-005 is judged on."
         }
       ]
     },
