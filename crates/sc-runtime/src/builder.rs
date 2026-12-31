@@ -356,19 +356,7 @@ where
                 *stores_for_cleanup = Some(stores.clone());
                 let router =
                     router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
-                let mount_enabled = mount.is_some();
-                let router = match mount {
-                    Some(mount) => mount(router, stores, drain.clone()),
-                    None => router,
-                };
-                let router = if mount_enabled {
-                    match checks.as_ref() {
-                        Some(checks) => router::with_mcp_doctor(router, checks.1.clone()),
-                        None => router,
-                    }
-                } else {
-                    router
-                };
+                let router = mount_routes(router, stores, mount, drain.clone(), checks.as_ref());
                 let router = config
                     .ui_dir
                     .iter()
@@ -399,6 +387,23 @@ where
         drop(instance);
         drop(logger);
         result
+    }
+}
+
+fn mount_routes<S>(
+    router: axum::Router,
+    stores: S,
+    mount: Option<McpMount<S>>,
+    drain: CancellationToken,
+    checks: Option<&(crate::doctor::HttpCheck, crate::doctor::McpCheck)>,
+) -> axum::Router {
+    let Some(mount) = mount else {
+        return router;
+    };
+    let router = mount(router, stores, drain);
+    match checks {
+        Some(checks) => router::with_mcp_doctor(router, checks.1.clone()),
+        None => router,
     }
 }
 

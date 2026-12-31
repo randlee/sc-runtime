@@ -24,13 +24,13 @@ pub(crate) struct HttpCheck(Arc<AtomicBool>);
 impl HttpCheck {
     pub(crate) fn serving(&self) -> Serving {
         self.0.store(true, Ordering::Release);
-        Serving(self.clone())
+        Serving(Arc::clone(&self.0))
     }
 }
-pub(crate) struct Serving(HttpCheck);
+pub(crate) struct Serving(Arc<AtomicBool>);
 impl Drop for Serving {
     fn drop(&mut self) {
-        self.0.0.store(false, Ordering::Release);
+        self.0.store(false, Ordering::Release);
     }
 }
 impl Doctor for HttpCheck {
