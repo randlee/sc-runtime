@@ -134,6 +134,7 @@ pub async fn sc_invoke::EnvSources::resolve<'a>(&self, &sc_invoke::JobKind, core
 pub fn sc_invoke::EnvSources::set_default(&mut self, sc_invoke::JobKind, sc_invoke::EnvSourceName) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_invoke::Invokers
 impl sc_invoke::Invokers
+pub fn sc_invoke::Invokers::env_sources(&self) -> &sc_invoke::EnvSources
 pub fn sc_invoke::Invokers::env_sources_mut(&mut self) -> &mut sc_invoke::EnvSources
 pub fn sc_invoke::Invokers::get(&self, &sc_invoke::JobKind) -> core::option::Option<&dyn sc_invoke::Invoker>
 pub async fn sc_invoke::Invokers::invoke(&self, &sc_invoke::Job, &serde_json::value::Value, &sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<sc_invoke::Output, sc_error::error::Error>
