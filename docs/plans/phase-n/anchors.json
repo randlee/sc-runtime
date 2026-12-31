@@ -7,9 +7,9 @@
   "anchors": [
     {
       "id": "ANC-001",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-01",
-      "statement": "AI is a generation-time option.",
+      "statement": "The AI feature is included in a generated project only when it is selected as an option at generation time.",
       "quote": "AI is a generation-time option.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -21,13 +21,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-002",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-02",
-      "statement": "Discover profiles, and keep each session bound to its selected backend and workspace.",
+      "statement": "The AI feature discovers the available profiles, and each session stays bound to the backend and workspace selected for it.",
       "quote": "Discover profiles, and keep each session bound to its selected backend and workspace.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -39,13 +64,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-003",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-03",
-      "statement": "Session commands (create, send, stop, decide) are sc-command operations, available on HTTP, CLI and MCP. Accepted user input is persisted before backend dispatch, and turns within a session are serialized.",
+      "statement": "Create, send, stop and decide are sc-command operations exposed on HTTP, CLI and MCP; accepted user input is persisted before it is dispatched to the backend, and turns within one session run one at a time.",
       "quote": "Session commands (create, send, stop, decide) are sc-command operations, available on HTTP, CLI and MCP. Accepted user input is persisted before backend dispatch, and turns within a session are serialized.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -57,13 +107,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-004",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-04",
-      "statement": "Stream Ollama text and keep completed conversation context.",
+      "statement": "The Ollama backend streams response text and keeps the context of completed conversation turns.",
       "quote": "Stream Ollama text and keep completed conversation context.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -75,13 +150,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-005",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-05",
-      "statement": "Render Codex text and tool activity, and continue through the same native thread.",
+      "statement": "The Codex backend renders response text and tool activity, and each later turn of a session continues on the same native Codex thread.",
       "quote": "Render Codex text and tool activity, and continue through the same native thread.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -93,13 +193,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-006",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-06",
-      "statement": "Resolve Codex approvals through the matching native request.",
+      "statement": "Each Codex approval is resolved by answering the native Codex request it belongs to.",
       "quote": "Resolve Codex approvals through the matching native request.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -111,13 +236,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-007",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-07",
-      "statement": "Stop acts on the active run and keeps its transcript.",
+      "statement": "Stop acts on the session's active run, and the run's transcript is kept after it stops.",
       "quote": "Stop acts on the active run and keeps its transcript.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -129,13 +279,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-008",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-08",
-      "statement": "Reconnect restores the same run and its pending approvals.",
+      "statement": "A reconnecting client gets back the same run and that run's pending approvals.",
       "quote": "Reconnect restores the same run and its pending approvals.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -147,13 +322,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-009",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-09",
-      "statement": "Recover persisted state after a daemon or child failure.",
+      "statement": "After a daemon failure or a child process failure, the persisted AI state is recovered.",
       "quote": "Recover persisted state after a daemon or child failure.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -165,13 +365,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-010",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-10",
-      "statement": "The Codex child runs through `sc-invoke`, which owns launch, deadline, cancellation and reaping. Clean shutdown closes streaming connections.",
+      "statement": "The Codex child process runs through sc-invoke, which owns its launch, deadline, cancellation and reaping, and a clean shutdown closes the streaming connections.",
       "quote": "The Codex child runs through `sc-invoke`, which owns launch, deadline, cancellation and reaping. Clean shutdown closes streaming connections.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -183,13 +408,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-011",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-11",
-      "statement": "Keep the panel usable while streaming and under degraded conditions.",
+      "statement": "The AI panel stays usable while a response is streaming and under degraded conditions.",
       "quote": "Keep the panel usable while streaming and under degraded conditions.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -201,13 +451,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-012",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-12",
-      "statement": "Sessions, runs, events and approvals are stored through `sc-storage`. Each event and its projection commit in one transaction on the existing writer, using `retry_conflict`.",
+      "statement": "Sessions, runs, events and approvals are stored through sc-storage, and each event commits in one transaction with its projection on the existing writer, using retry_conflict.",
       "quote": "Sessions, runs, events and approvals are stored through `sc-storage`. Each event and its projection commit in one transaction on the existing writer, using `retry_conflict`.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -219,13 +494,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-013",
-      "source_type": "PRD",
+      "source_type": "ANC",
       "source_ref": "docs/prd/sc-runtime-ai-extension-prd.md#AI-13",
-      "statement": "A profile may add environment variables and command-line arguments for the child, from sc-config or from host CLI overrides. None is required.",
+      "statement": "A profile can add environment variables and command-line arguments for its child process, taken from sc-config or from host CLI overrides, and a profile with none of them works.",
       "quote": "A profile may add environment variables and command-line arguments for the child, from sc-config or from host CLI overrides. None is required.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -237,7 +537,32 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-014",
@@ -255,13 +580,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-015",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "\"environment variables should be supported at the sc-invoke layer if they are not today. this is an important detail for hook design as well as launching agent/cli's.\"",
+      "statement": "sc-invoke supports setting environment variables for the child process it launches, for use by hooks and by agent and CLI launches.",
       "quote": "environment variables should be supported at the sc-invoke layer if they are not today. this is an important detail for hook design as well as launching agent/cli's.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -273,13 +623,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-016",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "\"the ai must be defined as an optional addition that is generated if selected. Outside of a few critical traits, enums, structs, not including the ai feature should not add anything significant to the generated product.\"",
+      "statement": "The AI feature is generated only when selected; a project generated without it contains no more AI code than a few critical traits, enums and structs.",
       "quote": "the ai must be defined as an optional addition that is generated if selected. Outside of a few critical traits, enums, structs, not including the ai feature should not add anything significant to the generated product.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -291,13 +666,38 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-017",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "\"the implementation should be designed to allow environment variables and custom command line arguments. I have specifics in mind for particular applications, nothing should be mandetory.\"",
+      "statement": "The AI implementation allows environment variables and custom command-line arguments to be set for each application, and requires none of them.",
       "quote": "the implementation should be designed to allow environment variables and custom command line arguments. I have specifics in mind for particular applications, nothing should be mandetory.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -309,115 +709,290 @@
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-018",
       "source_type": "ANC",
       "source_ref": null,
       "statement": "sc-invoke gains a session mode (long-lived child, stdin writer, stdout line stream) reusing its spawn, cancel and reap code.",
-      "quote": "",
+      "quote": "q2 - a",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-30",
-      "context": "Q2 a",
+      "context": "Rand's answer line 'q2 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q2. Long-lived child processes. How should the Codex app-server child be run? a) a session mode in sc-invoke (recommended)",
       "summary": "",
       "scope": "",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-019",
       "source_type": "ANC",
       "source_ref": null,
       "statement": "all AI code lives in one published crate, sc-ai.",
-      "quote": "",
+      "quote": "q3 - a",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-30",
-      "context": "Q3 a",
+      "context": "Rand's answer line 'q3 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q3. The few shared traits and types when AI isn't selected. What may exist outside the AI crate? a) everything in `sc-ai` (recommended)",
       "summary": "",
       "scope": "",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-020",
       "source_type": "ANC",
       "source_ref": null,
       "statement": "the ai option requires a database; any sc-storage backend; tested on SQLite plus the storage contract tests.",
-      "quote": "",
+      "quote": "q4 -a",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-30",
-      "context": "Q4 a",
+      "context": "Rand's answer line 'q4 -a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q4. Which databases the AI option supports. a) any database, tested on SQLite plus contract tests (recommended)",
       "summary": "",
       "scope": "",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-021",
       "source_type": "ANC",
       "source_ref": null,
       "statement": "event replay is a paged sc-command operation events_after(session, cursor); HTTP adds an SSE tail; CLI --follow polls the operation.",
-      "quote": "",
+      "quote": "q5 - a",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-30",
-      "context": "Q5 a",
+      "context": "Rand's answer line 'q5 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q5. Event replay outside HTTP. a) paged operation plus an SSE tail (recommended)",
       "summary": "",
       "scope": "",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-022",
       "source_type": "ANC",
       "source_ref": null,
       "statement": "the panel uses Nuxt UI if the run-zbca spike shows it works under plain Vue/Vite; otherwise the template's own components.",
-      "quote": "",
+      "quote": "q6 - a - you can have a dev test a spike now in parallel w/ planning",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-30",
-      "context": "Q6 a",
+      "context": "Rand's answer line 'q6 - a - you can have a dev test a spike now in parallel w/ planning' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q6. Nuxt UI risk. a) spike, with that fallback (recommended)",
       "summary": "",
       "scope": "",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     },
     {
       "id": "ANC-023",
       "source_type": "ANC",
       "source_ref": null,
       "statement": "waves 0-4 as approved (0 spikes; 1 sc-invoke env+session, sc-cron per-job env, sc-ai core + fixture adapter; 2 Ollama + panel; 3 Codex, approvals, decision token; 4 template ai option, generation tests, upgrade guide).",
-      "quote": "",
+      "quote": "q7 - approve",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-30",
-      "context": "Q7",
+      "context": "Rand's answer line 'q7 - approve' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q7. Phase shape. Options: the four-wave shape above (waves 0-4), or a smaller first phase",
       "summary": "",
       "scope": "",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
-      }
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-30T23:09:36-08:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "captured after Rand's intake answers (transcript e78279b3 line 61233); first committed in 76c5d1e"
+        },
+        {
+          "at": "2026-12-30T23:20:13-08:00",
+          "event": "locked",
+          "fields": [
+            "status"
+          ],
+          "note": "locked by Rand: \"lock anchors.\" (2026-12-30, phase-n intake; transcript e78279b3 line 61411)"
+        }
+      ]
     }
   ]
 }
