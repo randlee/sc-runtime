@@ -40,6 +40,26 @@ Said by Rand, AI-01, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_4.1 (template-ai); a bead that generated project gains the ai option (cargo-generate placeholder, conditional ignore, Liquid guards).
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-001 is delivered by sprints 4.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-002 (docs/prd/sc-runtime-ai-extension-prd.md#AI-02)
 
 Anchor: The AI feature discovers the available profiles, and each session stays bound to the backend and workspace selected for it.
@@ -49,6 +69,24 @@ Anchor: The AI feature discovers the available profiles, and each session stays 
 Said by Rand, AI-02, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the profiles op or session-to-backend/workspace binding, the panel profile selector, or the generated profile config section.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-002 is delivered by sprints 1.4, 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-003 (docs/prd/sc-runtime-ai-extension-prd.md#AI-03)
 
@@ -60,6 +98,25 @@ Said by Rand, AI-03, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the sc-command create/send/stop/decide ops, input persistence or turn serialization, or wires those ops onto HTTP, CLI and MCP.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-003 is delivered by sprints 1.4, 4.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-004 (docs/prd/sc-runtime-ai-extension-prd.md#AI-04)
 
 Anchor: The Ollama backend streams response text and keeps the context of completed conversation turns.
@@ -69,6 +126,26 @@ Anchor: The Ollama backend streams response text and keeps the context of comple
 Said by Rand, AI-04, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_2.1 (ai-ollama); a bead that adds or changes the Ollama backend adapter.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-004 is delivered by sprints 2.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-005 (docs/prd/sc-runtime-ai-extension-prd.md#AI-05)
 
@@ -80,6 +157,25 @@ Said by Rand, AI-05, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_2.2 (ui-panel); a bead that adds or changes the Codex backend adapter or renders its response text and tool activity in the panel.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-005 is delivered by sprints 3.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-006 (docs/prd/sc-runtime-ai-extension-prd.md#AI-06)
 
 Anchor: Each Codex approval is resolved by answering the native Codex request it belongs to.
@@ -89,6 +185,25 @@ Anchor: Each Codex approval is resolved by answering the native Codex request it
 Said by Rand, AI-06, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_1.4 (ai-core); a bead that adds the Codex approval path or the decide op that resolves approvals.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-006 is delivered by sprints 3.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-007 (docs/prd/sc-runtime-ai-extension-prd.md#AI-07)
 
@@ -100,6 +215,24 @@ Said by Rand, AI-07, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.1 (ai-ollama), run-phase-n.waves-wave_3.1 (ai-codex); a bead that adds the stop op, active-run tracking, or backend handling of stop and partial transcripts.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-007 is delivered by sprints 1.4, 2.1, 3.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-008 (docs/prd/sc-runtime-ai-extension-prd.md#AI-08)
 
 Anchor: A reconnecting client gets back the same run and that run's pending approvals.
@@ -109,6 +242,23 @@ Anchor: A reconnecting client gets back the same run and that run's pending appr
 Said by Rand, AI-08, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds events_after replay, the SSE stream or route, run/approval recovery, or the panel reconnect.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-008 is delivered by sprints 1.4, 2.2, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-009 (docs/prd/sc-runtime-ai-extension-prd.md#AI-09)
 
@@ -120,6 +270,25 @@ Said by Rand, AI-09, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex); a bead that adds restart recovery of persisted AI state or Codex child-failure handling.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-009 is delivered by sprints 1.4, 3.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-010 (docs/prd/sc-runtime-ai-extension-prd.md#AI-10)
 
 Anchor: The Codex child process runs through sc-invoke, which owns its launch, deadline, cancellation and reaping, and a clean shutdown closes the streaming connections.
@@ -129,6 +298,23 @@ Anchor: The Codex child process runs through sc-invoke, which owns its launch, d
 Said by Rand, AI-10, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.2 (invoke-session), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the sc-invoke session mode, launches the Codex child, adds the SSE stream, or mounts the SSE route under drain.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-010 is delivered by sprints 1.2, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-011 (docs/prd/sc-runtime-ai-extension-prd.md#AI-11)
 
@@ -140,6 +326,26 @@ Said by Rand, AI-11, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_2.2 (ui-panel); a bead that adds or changes the AI panel UI.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-011 is delivered by sprints 2.2 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-012 (docs/prd/sc-runtime-ai-extension-prd.md#AI-12)
 
 Anchor: Sessions, runs, events and approvals are stored through sc-storage, and each event commits in one transaction with its projection on the existing writer, using retry_conflict.
@@ -149,6 +355,26 @@ Anchor: Sessions, runs, events and approvals are stored through sc-storage, and 
 Said by Rand, AI-12, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core); a bead that adds AI session/run/event/approval storage rows or the event+projection write path.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-012 is delivered by sprints 1.4 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-013 (docs/prd/sc-runtime-ai-extension-prd.md#AI-13)
 
@@ -160,15 +386,49 @@ Said by Rand, AI-13, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds profile env/args, child env plumbing in sc-invoke, the Codex child launch, or the generated profile config section and host CLI overrides.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.2`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-013 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-014
 
 Anchor: sc-invoke passes named variables from the parent env to the child (`env_passthrough`, named only, never wholesale). Per-job env comes from a callback: whoever defines a hook or cron job can attach its own env callback to that job, called at each run; the existing app-level `CronApp::env(&schedule)` stays as the default when a job attaches none. No env map is stored in the job row (Rand: "this would be sufficient if the user can set the callback when he defines the cron job").
 
 > named passthrough. We also need the ability to define environment variables for a hook (or cron job) so that different environment variables can be set at runtime. i.e. for cron, defining environment variables set as part of the defined cron job.
 
-Said by Rand, Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.', 2026-12-30. Status: locked. Version 2.
+Said by Rand, Rand Q1, verbatim; ANC-014 lock: Rand 2026-12-30 'you could set a callback once and users could use it in the future. | lock anchors.', 2026-12-30. Status: locked. Version 3.
 
-Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.3 (cron-env), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds sc-invoke env_passthrough or env sources, sc-cron per-job env, or the generated env source adapters.
+Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.3 (cron-env), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds sc-invoke env_passthrough or env sources, sc-cron per-job env, or the generated env source adapters. Also run-phase-n.waves-wave_2.7 (doctor-cron): reports saved jobs whose env source is unregistered or not allowed (D4.12).
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.2`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-014 is delivered by sprints 1.1, 1.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-015
 
@@ -180,6 +440,25 @@ Said by Rand, Rand, verbatim, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.2 (invoke-session); a bead that adds env setting for children launched by sc-invoke (one-shot or session).
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.3`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-015 is delivered by sprints 1.1, 1.2 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-016
 
 Anchor: The AI feature is generated only when selected; a project generated without it contains no more AI code than a few critical traits, enums and structs.
@@ -189,6 +468,25 @@ Anchor: The AI feature is generated only when selected; a project generated with
 Said by Rand, Rand, verbatim, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_4.1 (template-ai), run-phase-n.waves-wave_2.2 (ui-panel); a bead that gates AI files in generation, or adds the panel's separate ./ai entry point and its dependencies.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-016 is delivered by sprints 4.1, 2.2 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-017
 
@@ -200,6 +498,23 @@ Said by Rand, Rand, verbatim, 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.1 (invoke-env), run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_3.1 (ai-codex), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds per-app env or args for child processes, profile fields, or the generated profile config.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.2`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-017 is delivered by sprints 1.1, 1.4, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-018
 
 Anchor: sc-invoke gains a session mode (long-lived child, stdin writer, stdout line stream) reusing its spawn, cancel and reap code.
@@ -209,6 +524,26 @@ Anchor: sc-invoke gains a session mode (long-lived child, stdin writer, stdout l
 Said by Rand, Rand's answer line 'q2 - a' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q2. Long-lived child processes. How should the Codex app-server child be run? a) a session mode in sc-invoke (recommended), 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_1.2 (invoke-session); a bead that adds the sc-invoke session mode.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.1`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-018 is delivered by sprints 1.2 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-019
 
@@ -222,6 +557,19 @@ Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave
 
 Excluded from (not judged; the cell passes as `excluded`):
 - `run-phase-n.waves-wave_2.2`: ui-panel is TypeScript in packages/sc-runtime-ui; ANC-019 places Rust AI code in the sc-ai crate and does not govern the TS panel.
+- `run-phase-n.waves-wave_1.1`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-019 is delivered by sprints 1.4, 2.1, 2.3, 3.1, 4.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-020
 
@@ -233,6 +581,25 @@ Said by Rand, Rand's answer line 'q4 -a' in his 2026-12-30 reply to the phase-n 
 
 Scope: Sprint beads run-phase-n.waves-wave_4.1 (template-ai), run-phase-n.waves-wave_1.4 (ai-core); a bead that adds the ai option's database requirement or AI storage across sc-storage backends and its tests.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-020 is delivered by sprints 4.1, 1.4 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-021
 
 Anchor: event replay is a paged sc-command operation events_after(session, cursor); HTTP adds an SSE tail; CLI --follow polls the operation.
@@ -243,6 +610,24 @@ Said by Rand, Rand's answer line 'q5 - a' in his 2026-12-30 reply to the phase-n
 
 Scope: Sprint beads run-phase-n.waves-wave_1.4 (ai-core), run-phase-n.waves-wave_2.3 (ai-sse), run-phase-n.waves-wave_4.1 (template-ai); a bead that adds the events_after op, the SSE stream or route, or the CLI --follow polling.
 
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.2`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-021 is delivered by sprints 1.4, 2.3, 4.1 (anchor scope); this sprint delivers none of its behaviour
+
 ## ANC-022
 
 Anchor: the panel uses Nuxt UI if the run-zbca spike shows it works under plain Vue/Vite; otherwise the template's own components.
@@ -252,6 +637,25 @@ Anchor: the panel uses Nuxt UI if the run-zbca spike shows it works under plain 
 Said by Rand, Rand's answer line 'q6 - a - you can have a dev test a spike now in parallel w/ planning' in his 2026-12-30 reply to the phase-n intake questions (transcript e78279b3, line 61233), answering: Q6. Nuxt UI risk. a) spike, with that fallback (recommended), 2026-12-30. Status: locked. Version 2.
 
 Scope: Sprint beads run-phase-n.waves-wave_2.2 (ui-panel), run-phase-n.waves-wave_4.1 (template-ai); a bead that chooses the panel component library or adds Nuxt UI to the generated ui package.
+
+Excluded from (not judged; the cell passes as `excluded`):
+- `run-phase-n.waves-wave_1.1`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.2`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.3`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.4`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.5`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.6`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.7`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.8`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_1.9`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.1`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.3`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.4`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.5`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.6`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_2.7`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_3.1`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
+- `run-phase-n.waves-wave_4.2`: ANC-022 is delivered by sprints 2.2, 4.1 (anchor scope); this sprint delivers none of its behaviour
 
 ## ANC-023
 
@@ -264,4 +668,22 @@ Said by Rand, Rand's answer line 'q7 - approve' in his 2026-12-30 reply to the p
 Scope: Plan level only: the phase wave structure (plan.toml [waves] and tracks) as a whole; no individual sprint bead.
 
 Excluded from (not judged; the cell passes as `excluded`):
-- `run-phase-n.waves-wave_1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2.1 2.2 2.3 2.4 2.5 2.6 2.7 3.1 4.1 4.2`: ANC-023 fixes the phase wave structure; it is judged on the plan as a whole, not on any one sprint bead.
+- `run-phase-n.waves-wave_1.1`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.2`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.3`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.4`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.5`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.6`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.7`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.8`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_1.9`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.1`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.2`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.3`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.4`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.5`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.6`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_2.7`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_3.1`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_4.1`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
+- `run-phase-n.waves-wave_4.2`: plan-level wave structure; judged on the plan as a whole, not one sprint bead
