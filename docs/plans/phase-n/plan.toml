@@ -28,3 +28,131 @@ f = "runl"
 n = "runt"
 h = "runs"
 x = "apyr"
+
+# ---------------------------------------------------------------------------
+# Skeleton (plan-skeleton, pyr). By crate, lowest layer first. Evidence at
+# origin/develop 1edfd73 (survey 2026-12-30). Deleted-path history: see the
+# git log --diff-filter=D summary in the plan-skeleton bead notes.
+# ---------------------------------------------------------------------------
+
+# Wave 0: spikes (findings only, scratch branches; no product code lands).
+[[tracks]]
+id = "spike-nuxt"
+wave = 0
+module = "sc-runtime-ui"
+paths = ["scratch/run-zbca"]
+items = ["DONE run-zbca (scratch/run-zbca 4cbd039): Nuxt UI 4.7.0 works under plain Vite; D1"]
+records = ["ANC-022"]
+depends = []
+
+[[tracks]]
+id = "spike-sse"
+wave = 0
+module = "sc-runtime"
+paths = ["scratch/phase-n-sse"]
+items = ["prove a project SSE route added like GET /ready (template/crates/daemon/src/routes.rs:9-17) closes on drain via end_streams_on_drain (crates/sc-runtime/src/router.rs:262,353-369) and is not cut by the request deadline (router.rs:477-524 read, untested); deterministic test driving the drain token, no sleeps"]
+records = ["ANC-021", "ANC-010"]
+depends = []
+
+[[tracks]]
+id = "spike-writer"
+wave = 0
+module = "sc-runtime-db-sqlite"
+paths = ["scratch/phase-n-writer"]
+items = ["prove one SharedDb transaction inserts an event row and upserts a projection row of different StorageRow types (crates/sc-storage/src/async/mod.rs:18-55; retry loop crates/sc-runtime-db-sqlite/src/ports/body.rs:104-129) with a gapless per-session sequence under concurrent appends; producer closure side-effect free"]
+records = ["ANC-012", "ANC-003"]
+depends = []
+
+# Wave 1: lowest layers.
+[[tracks]]
+id = "invoke-env"
+wave = 1
+module = "sc-invoke"
+paths = ["crates/sc-invoke/src/spec.rs", "docs/sc-invoke/**", "boundaries/sc-invoke/**"]
+items = ["ProcessSpec gains env_passthrough: Vec<String> with #[serde(default)] (spec.rs:9-14, deny_unknown_fields)", "execute_with resolves each named variable from the daemon env and merges it under the caller's Env before the existing key/value checks (spec.rs:95-120); caller's Env wins; absent names are skipped", "env_clear stays (process.rs:108); REQ-INV-0004 amended: named variables are copied into env, never inherited"]
+records = ["REQ-INV-0004", "REQ-INV-0005", "ANC-014", "ANC-015", "ANC-017"]
+depends = []
+
+[[tracks]]
+id = "invoke-session"
+wave = 1
+module = "sc-invoke"
+paths = ["crates/sc-invoke/src/session.rs", "crates/sc-invoke/src/process.rs", "crates/sc-invoke/src/lib.rs", "docs/api/sc-invoke.txt"]
+items = ["session mode: spawn a long-lived child with a stdin writer and a bounded stdout line stream, reusing spawn_tree, Tree drop guard, reap_killed/termination_result, feed_result BrokenPipe tolerance and stop_reason (process.rs:35-45,100-163; spec.rs:160-196)", "per-line size bound replaces the 64 KiB whole-stream cap for sessions (process.rs:164-184); stderr keeps bounded capture", "cancel and drop reap the process group within the 5 s grace (REQ-INV-0007)", "public-API snapshot docs/api/sc-invoke.txt; facade update (boundaries/sc-invoke/sc-invoke.toml:7)"]
+records = ["REQ-INV-0003", "REQ-INV-0007", "new REQ-INV session records", "ANC-018", "ANC-010"]
+depends = ["invoke-env: env_passthrough resolution in execute_with (session spec reuses it)"]
+
+[[tracks]]
+id = "cron-env"
+wave = 1
+module = "sc-cron"
+paths = ["crates/sc-cron/**", "docs/sc-cron/**", "boundaries/sc-cron/**", "docs/api/sc-cron.txt"]
+items = ["named env-callback registry on Cron beside invokers (lib.rs:157), registered once through a builder method like with_clock (lib.rs:191-206)", "NewSchedule/Schedule gain optional env_callback: Option<String> with #[serde(default)] so old body rows still decode (lib.rs:69-118); Cron::add rejects an unregistered name (lib.rs:207-255)", "run path lib.rs:306: named callback if set, else CronApp::env; error behaviour unchanged (REQ-CRON-0109)", "no env map stored in the row (ANC-014)"]
+records = ["REQ-CRON-0101", "REQ-CRON-0108", "REQ-CRON-0109", "REQ-CRON-0110", "ANC-014"]
+depends = []
+
+[[tracks]]
+id = "ai-core"
+wave = 1
+module = "sc-ai"
+paths = ["crates/sc-ai/src/{lib,error,model,store,ops,profile}.rs", "crates/sc-ai/sql/**", "docs/sc-ai/**", "boundaries/sc-ai/**", "docs/api/sc-ai.txt", "Cargo.toml"]
+items = ["new published crate sc-ai (workspace member, README, boundaries manifest; edits allowed_dependents of sc-invoke, sc-storage, sc-command)", "error_codes! AI.* (AI.BACKEND_UNAVAILABLE, AI.MODEL_MISSING, AI.CODEX_UNAUTHENTICATED, AI.WORKSPACE_REFUSED, AI.OUTCOME_UNKNOWN)", "session, run, event, approval StorageRows; schema SQL per backend applied by the app; event + projection in one transaction with retry_conflict (ANC-012)", "backend adapter trait and profile type (executable, args, env, env_passthrough, workspace; none required; secret values redacted in Debug and errors)", "sc-command ops create, send, stop, decide, events_after(session, cursor) paged; request-ID idempotency and per-session turn serialization (ANC-003, ANC-021)", "deterministic fixture adapter driving the ops in tests"]
+records = ["new docs/sc-ai records", "ANC-002", "ANC-003", "ANC-012", "ANC-013", "ANC-017", "ANC-019", "ANC-020", "ANC-021"]
+depends = []
+
+# Wave 2.
+[[tracks]]
+id = "ai-ollama"
+wave = 2
+module = "sc-ai"
+paths = ["crates/sc-ai/src/ollama/**"]
+items = ["Ollama HTTP streaming adapter; chunk/split-record/EOF fixture tests; live smoke run (AI-04); Stop keeps partial text (AI-07)"]
+records = ["ANC-004", "ANC-007"]
+depends = ["ai-core: backend adapter trait and event store"]
+
+[[tracks]]
+id = "ui-panel"
+wave = 2
+module = "sc-runtime-ui"
+paths = ["packages/sc-runtime-ui/src/ai/**", "packages/sc-runtime-ui/package.json"]
+items = ["separate ./ai export entry point (package has one export today: package.json; src/index.ts:1-8); Nuxt UI >=4.7.0 only there (D1)", "chat panel over events_after + SSE tail with reconnect replay exactly once (AI-08)", "acceptance: a non-panel page's computed styles unchanged after the panel opens (D1)", "Playwright: keyboard, focus, scroll, Jump to latest, narrow viewport, IME composition (AI-11)", "npm audit delta triaged (D1)"]
+records = ["ANC-008", "ANC-011", "ANC-022"]
+depends = ["ai-core: ops and events_after", "spike-sse: SSE route shape"]
+
+[[tracks]]
+id = "ai-sse"
+wave = 2
+module = "sc-ai"
+paths = ["crates/sc-ai/src/sse.rs"]
+items = ["same-origin SSE tail route built on events_after, mounted as a project route so drain closes it; Origin and Host checks (PRD section 7)"]
+records = ["ANC-008", "ANC-010", "ANC-021"]
+depends = ["ai-core: events_after", "spike-sse: drain and deadline proof"]
+
+# Wave 3.
+[[tracks]]
+id = "ai-codex"
+wave = 3
+module = "sc-ai"
+paths = ["crates/sc-ai/src/codex/**"]
+items = ["Codex adapter over the sc-invoke session mode (AI-10); native thread resume (AI-05); approvals through the matching native request with per-session decision token (AI-06); child-failure and restart recovery with explicit unknown outcome, no automatic redispatch (AI-09)"]
+records = ["ANC-005", "ANC-006", "ANC-009", "ANC-010"]
+depends = ["invoke-session: session spawn API", "ai-core: approvals store and decide op", "ai-sse: SSE tail"]
+
+# Wave 4.
+[[tracks]]
+id = "template-ai"
+wave = 4
+module = "template"
+paths = ["template/**", ".github/workflows/template.yml"]
+items = ["`ai` bool placeholder; [conditional.'ai == false'] ignore removes every AI file (mcp precedent, cargo-generate.toml:75-79), Liquid guards in Cargo.toml, lib.rs, ops.rs, cli, workspace.template.toml, ui package.json (ANC-016)", "post hook rejects ai with db == none (template/hooks/drop-template-exclude.rhai; ANC-020)", "AI ops wired like cron (api-types consts, daemon ops.rs bind!, CLI subcommands incl. --follow polling events_after)", "generation tests: without ai, no sc-ai, no AI ops/routes, no Nuxt UI in lock files, no AI config keys (AI-01); with ai, panel and ops served", "profile config section from sc-config with host CLI overrides (AI-13)"]
+records = ["ANC-001", "ANC-013", "ANC-016", "ANC-017", "ANC-020", "template REQ-RUN records for the ai option"]
+depends = ["ai-codex: complete sc-ai", "ui-panel: ./ai entry point", "cron-env: per-job env callback"]
+
+[[tracks]]
+id = "docs-upgrade"
+wave = 4
+module = "docs"
+paths = ["docs/upgrade/**", "site/announcements/**"]
+items = ["upgrade guide for sc-invoke env_passthrough and session mode, sc-cron env_callback, the new sc-ai crate and the ai option; review package"]
+records = ["REQ-RUN-0715"]
+depends = ["template-ai: final option surface"]
