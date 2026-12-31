@@ -199,7 +199,7 @@ id = "ai-sse"
 wave = 2
 module = "sc-ai"
 paths = ["crates/sc-ai/src/sse.rs"]
-items = ["same-origin SSE tail route built on events_after, mounted as a project route so drain closes it; Origin and Host checks (PRD section 7)"]
+items = ["cherry-pick scratch/phase-n-sse 7d73121 test router::stream_tests::event_stream_outlives_request_deadline_and_ends_on_drain (paused clock; spike run-phase-n.3: no runtime change needed, project routes already get end_streams_on_drain and the request timeout does not cut an SSE body)", "same-origin SSE tail route built on events_after, mounted as a project route so drain closes it; Origin and Host checks (PRD section 7)"]
 records = ["ANC-008", "ANC-010", "ANC-021"]
 depends = ["ai-core: events_after", "spike-sse: drain and deadline proof"]
 
