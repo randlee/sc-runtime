@@ -29,6 +29,8 @@ pub mod routes;
 {% if ai %}
 {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
 pub mod ai;
+#[cfg(feature = "ai")]
+mod ai_origin;
 {% endif %}
 
 use std::path::PathBuf;

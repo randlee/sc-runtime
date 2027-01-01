@@ -103,6 +103,8 @@ async fn run_inner(
     let config_dir = config_dir.to_path_buf();
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     let ai_drain = shutdown.child_token();
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    let allowed_hosts = config.daemon.allowed_hosts.clone();
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
@@ -141,6 +143,8 @@ async fn run_inner(
                     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
                     ai_drain.clone(),
                 )?;
+                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                let state = state.with_allowed_hosts(allowed_hosts);
                 #[cfg(feature = "cron")]
                 {
                     let cancel = cron_cancel;
@@ -459,6 +463,8 @@ pub struct RuntimeStores {
     ai: crate::ai::Service,
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     ai_drain: CancellationToken,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    allowed_hosts: Vec<String>,
     #[cfg(feature = "mcp")]
     pub(crate) tools: rmcp::handler::server::router::tool::ToolRouter<crate::Server>,
 }
@@ -494,10 +500,21 @@ impl RuntimeStores {
             ai,
             {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
             ai_drain,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            allowed_hosts: Vec::new(),
             #[cfg(feature = "mcp")]
             tools: built.tools,
         })
     }
+
+    {% if ai %}
+    #[cfg(feature = "ai")]
+    /// Adds the allowed TCP hosts used to validate AI request origins.
+    pub fn with_allowed_hosts(mut self, allowed_hosts: Vec<String>) -> Self {
+        self.allowed_hosts = allowed_hosts;
+        self
+    }
+    {% endif %}
 
     fn routes(self) -> OpenApiRouter {
         crate::routes::router(
@@ -507,6 +524,8 @@ impl RuntimeStores {
             self.ai,
             {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
             self.ai_drain,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            self.allowed_hosts,
         )
     }
 }

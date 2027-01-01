@@ -16,6 +16,7 @@ pub(super) struct Project {
     pub doctors: sc_command::Doctors,
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     pub ai_drain: tokio_util::sync::CancellationToken,
+    pub allowed_hosts: Vec<String>,
     _instance: tempfile::TempDir,
 }
 
@@ -35,10 +36,12 @@ impl Project {
             self.doctors.clone(),
             {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
             self.ai_drain.clone(),
-        )?;
+        )?
+        {% if ai %}.with_allowed_hosts(self.allowed_hosts.clone()){% endif %};
         let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME)?;
         let mut config = sc_runtime::DaemonConfig::default();
         config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+        config.allowed_hosts = self.allowed_hosts.clone();
         Ok(sc_runtime::testing::DaemonFixture::start_with(
             {{project-name | replace: "-", "_"}}_daemon::composition::wire(
                 sc_runtime::Daemon::builder(&app, &config)
@@ -78,6 +81,7 @@ impl Project {
         }
         let mut config: {{project-name | replace: "-", "_"}}_daemon::AppConfig = serde_json::from_value(defaults)?;
         config.daemon.transport.instance_root = Some(instance.path().to_path_buf());
+        let allowed_hosts = config.daemon.allowed_hosts.clone();
         let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME)?;
         let targets = {{project-name | replace: "-", "_"}}_daemon::store_targets(&config, &app)?;
         #[cfg(feature = "scripts")]
@@ -134,6 +138,7 @@ impl Project {
             doctors,
             {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
             ai_drain,
+            allowed_hosts,
             _instance: instance,
         }))
     }

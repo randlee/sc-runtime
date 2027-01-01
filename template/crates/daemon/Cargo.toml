@@ -21,7 +21,7 @@ general-db = []
 ui-desktop = []
 mcp-app = []
 {% if ai %}
-ai = ["dep:sc-ai", "dep:sc-invoke", "dep:uuid", "dep:futures-util", "service/ai"]
+ai = ["dep:sc-ai", "dep:sc-invoke", "dep:uuid", "dep:futures-util", "dep:schemars", "service/ai"]
 {% endif %}
 {% if mcp %}
 mcp = ["dep:rmcp"]
@@ -52,6 +52,7 @@ sc-runtime.workspace = true
 sc-transport.workspace = true
 {% if ai %}
 sc-ai = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 futures-util = { version = "0.3", optional = true }
 {% endif %}
@@ -85,6 +86,9 @@ monty-invoke.workspace = true
 {% endif %}
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 hexide-testing.workspace = true
+{% if ai %}
+sc-ai = { workspace = true, features = ["test-util"] }
+{% endif %}
 tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
 {% if ui == "web-desktop" %}
 sc-runtime-desktop.workspace = true

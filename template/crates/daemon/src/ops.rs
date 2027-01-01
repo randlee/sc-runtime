@@ -154,10 +154,7 @@ pub(crate) fn registrations(
     );
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     if let Some((ai, _)) = ai {
-        match ai {
-            Binding::Live(ai) => sc_ai::register(&mut ops, surfaces(), ai)?,
-            Binding::Describe => register_ai_descriptions(&mut ops, Binding::Describe),
-        }
+        register_ai(&mut ops, surfaces(), ai)?;
     }
     {% if ai %}#[cfg(any(feature = "ai", feature = "cron"))]{% else %}#[cfg(feature = "cron")]{% endif %}
     doctors.add_to(&mut ops)?;
@@ -178,15 +175,51 @@ pub(crate) fn registrations(
 }
 
 {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-fn register_ai_descriptions(ops: &mut Ops<crate::Server>, ai: Binding<crate::ai::Service>) {
+#[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
+#[serde(transparent)]
+struct AiProfiles(Vec<sc_ai::ProfileView>);
+
+{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+fn register_ai(
+    ops: &mut Ops<crate::Server>,
+    surfaces: Surfaces,
+    ai: Binding<crate::ai::Service>,
+) -> Result<(), Error> {
     use api_types::ai::{AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP};
     use sc_command::AccessMode::{ReadOnly, ReadWrite};
-    ops.add_with_access(AI_CREATE, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::CreateRequest| state.create(request).await));
-    ops.add_with_access(AI_SEND, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::SendRequest| state.send(request).await));
-    ops.add_with_access(AI_STOP, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::StopRequest| state.stop(request).await));
-    ops.add_with_access(AI_DECIDE, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::DecideRequest| state.decide(request).await));
-    ops.add_with_access(AI_EVENTS_AFTER, surfaces(), ReadOnly, bind!(ai, async |state: crate::ai::Service, request: sc_ai::EventsAfterRequest| state.events_after(request).await));
-    ops.add_with_access(AI_PROFILES, surfaces(), ReadOnly, bind!(ai, async |state: crate::ai::Service, _request: ()| state.profiles(()).await));
+
+    macro_rules! bind {
+        ($name:expr, $mode:expr, $request:ty, $method:ident) => {
+            let ai = ai.clone();
+            ops.add_with_access($name, surfaces, $mode, move |request: $request| {
+                let ai = ai.clone();
+                async move {
+                    let Binding::Live(state) = ai else {
+                        return Err(crate::codes::ops_binding_missing());
+                    };
+                    state.$method(request).await
+                }
+            });
+        };
+    }
+
+    bind!(AI_CREATE, ReadWrite, sc_ai::CreateRequest, create);
+    bind!(AI_SEND, ReadWrite, sc_ai::SendRequest, send);
+    bind!(AI_STOP, ReadWrite, sc_ai::StopRequest, stop);
+    bind!(AI_DECIDE, ReadWrite, sc_ai::DecideRequest, decide);
+    bind!(AI_EVENTS_AFTER, ReadOnly, sc_ai::EventsAfterRequest, events_after);
+
+    let ai = ai.clone();
+    ops.add_with_access(AI_PROFILES, surfaces, ReadOnly, move |(): ()| {
+        let ai = ai.clone();
+        async move {
+            let Binding::Live(state) = ai else {
+                return Err(crate::codes::ops_binding_missing());
+            };
+            state.profiles(()).await.map(AiProfiles)
+        }
+    });
+    Ok(())
 }
 
 #[cfg(feature = "cron")]

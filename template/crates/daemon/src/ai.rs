@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{Path as RoutePath, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response, sse::{Event as SseEvent, Sse}};
 use axum::routing::get;
 use futures_util::StreamExt;
@@ -69,9 +69,6 @@ async fn session_events(
     Query(query): Query<Cursor>,
     headers: HeaderMap,
 ) -> Response {
-    if !same_origin(&headers) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     let cursor = headers
         .get("last-event-id")
         .and_then(|value| value.to_str().ok())
@@ -92,20 +89,6 @@ async fn session_events(
             Ok(SseEvent::default().id(seq.to_string()).event("ai.event").data(encoded))
         }));
     Sse::new(stream).into_response()
-}
-
-fn same_origin(headers: &HeaderMap) -> bool {
-    let Some(host) = headers.get("host").and_then(|value| value.to_str().ok()) else {
-        return false;
-    };
-    let Some(origin) = headers.get("origin").and_then(|value| value.to_str().ok()) else {
-        return false;
-    };
-    let Some(authority) = origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) else {
-        return false;
-    };
-    let authority = authority.trim_end_matches('/');
-    !authority.is_empty() && !authority.contains('/') && authority.eq_ignore_ascii_case(host)
 }
 
 /// Composes AI state and its diagnostic checks over the application database.

@@ -58,6 +58,8 @@ default = false
 ignore = [
     "crates/api-types/src/ai.rs",
     "crates/daemon/src/ai.rs",
+    "crates/daemon/src/ai_origin.rs",
+    "crates/daemon/tests/ai_acceptance.rs",
     "crates/store-sqlite/migrations/0002_ai.sql",
     "crates/store-postgres/migrations/0002_ai.sql",
     "crates/store-mysql/migrations/0002_ai.sql",
