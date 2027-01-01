@@ -123,6 +123,7 @@ async fn native_service_with_argument(
         .to_string_lossy()
         .into_owned();
     let configured = Profile {
+        permission: crate::PermissionMode::Ask,
         backend: BackendName::new("codex"),
         model: None,
         workspace: Some(cwd.clone()),

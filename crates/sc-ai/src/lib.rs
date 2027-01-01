@@ -14,6 +14,7 @@ mod model;
 mod ollama;
 mod ops;
 mod profile;
+mod session_id;
 mod sse;
 mod store;
 
@@ -38,7 +39,8 @@ pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,
     AiHost, DEFAULT_PAGE, MAX_PAGE, describe, register,
 };
-pub use profile::Profile;
+pub use profile::{PermissionMode, Profile};
+pub use session_id::new_native_session_id;
 pub use store::{AiStore, Approval, Event, Run, Session};
 
 /// Job kind used to select AI session defaults in [`sc_invoke::EnvSources`].

@@ -13,6 +13,7 @@ fn profile(mode: &str, argument: Option<&str>) -> Profile {
     ];
     args.extend(argument.map(str::to_owned));
     Profile {
+        permission: crate::PermissionMode::Ask,
         backend: BackendName::new("codex"),
         model: None,
         workspace: Some(
@@ -381,6 +382,7 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
     let _guard = hexide_testing::HangGuard::new();
     let dir = tempfile::tempdir().unwrap();
     let configured = Profile {
+        permission: crate::PermissionMode::Ask,
         backend: BackendName::new("codex"),
         model: None,
         launch: sc_invoke::LaunchSpec::default(),

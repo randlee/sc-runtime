@@ -8,6 +8,7 @@ use sc_storage::{StorageRow, Transactional};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 mod codex;
+mod flush;
 #[cfg(feature = "ollama")]
 mod ollama;
 
@@ -46,6 +47,7 @@ fn database() -> (tempfile::TempDir, SharedDb) {
 }
 fn profile() -> Profile {
     Profile {
+        permission: crate::PermissionMode::Ask,
         backend: BackendName::new("consumer-backend"),
         model: None,
         launch: sc_invoke::LaunchSpec::default(),

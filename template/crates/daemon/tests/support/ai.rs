@@ -30,6 +30,7 @@ pub(super) async fn install_fixture_ai(
     let profiles = std::collections::BTreeMap::from([(
         "local".into(),
         sc_ai::Profile {
+            permission: sc_ai::PermissionMode::Ask,
             backend: backend.clone(),
             model: None,
             launch: sc_invoke::LaunchSpec::default(),

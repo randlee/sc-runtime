@@ -149,6 +149,7 @@ mod tests {
         let profiles = BTreeMap::from([(
             "local".into(),
             Profile {
+                permission: crate::PermissionMode::Ask,
                 model: None,
                 backend: name.clone(),
                 launch: sc_invoke::LaunchSpec::default(),

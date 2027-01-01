@@ -20,6 +20,9 @@ sc_error::error_codes! {
     CODEX_UNAUTHENTICATED wire "AI.CODEX_UNAUTHENTICATED"
         => UNAUTHENTICATED, Error, "the Codex installation is not authenticated",
            "Sign in to Codex on this machine, then retry.";
+    CLAUDE_UNAUTHENTICATED wire "AI.CLAUDE_UNAUTHENTICATED"
+        => UNAUTHENTICATED, Error, "the Claude Code installation is not signed in",
+           "Sign in with `claude auth login` or set ANTHROPIC_API_KEY in the profile environment, then retry.";
     WORKSPACE_REFUSED(workspace) wire "AI.WORKSPACE_REFUSED"
         => FORBIDDEN, Error, "workspace `{workspace}` is not approved for this profile",
            "Select a workspace the profile configures.";
@@ -47,4 +50,29 @@ sc_error::error_codes! {
         => CONFLICT, Error, "the AI command conflicts with the stored state", "Refresh the session and use a new request id for a new message.";
     TEXT_TOO_LONG wire "AI.TEXT_TOO_LONG"
         => INVALID_INPUT, Error, "the message exceeds the text limit", "Shorten the message before retrying.";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claude_unauthenticated_is_cataloged_with_a_hint_and_no_detail_payload() {
+        let error = claude_unauthenticated();
+        assert_eq!(error.code(), CLAUDE_UNAUTHENTICATED);
+        assert_eq!(error.code().wire(), "AI.CLAUDE_UNAUTHENTICATED");
+        assert_eq!(error.class(), UNAUTHENTICATED);
+        assert!(
+            CATALOG
+                .errors
+                .iter()
+                .any(|row| row.code == CLAUDE_UNAUTHENTICATED)
+        );
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert!(!document["hints"].as_array().unwrap().is_empty());
+        assert!(matches!(
+            AiError::of(&error),
+            Some(AiError::ClaudeUnauthenticated {})
+        ));
+    }
 }

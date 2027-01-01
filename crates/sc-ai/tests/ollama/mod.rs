@@ -149,6 +149,7 @@ async fn serve(
 
 pub(crate) fn profile() -> Profile {
     Profile {
+        permission: crate::PermissionMode::Ask,
         backend: BackendName::new("ollama"),
         model: Some("fixture-model".into()),
         launch: sc_invoke::LaunchSpec::default(),
