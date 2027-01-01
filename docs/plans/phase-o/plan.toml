@@ -30,6 +30,9 @@ x = "apyr"
 # Budgets (reduce): set at the wave cut from the design's line estimates.
 
 # ---------------------------------------------------------------------------
+# Hardening STEP1-R2: gen-cron-fixture merged into gen-path; ai-facade removed
+# (exports, manifest, public-api.yml -> ai-session-core; README -> ai-claude/ai-pi);
+# live runs -> template-ai-backends. Sprint beads are authoritative.
 # Tracks (plan-skeleton 7235a1c, revised by records pass 1; decisions D1-D12
 # in decisions.md). By crate, lowest layer first. Evidence at origin/develop
 # c600f85 (2027-01-01).
@@ -67,7 +70,7 @@ depends = []
 id = "ai-session-core"
 wave = 1
 module = "sc-ai"
-paths = ["crates/sc-ai/src/profile.rs", "crates/sc-ai/src/session_id.rs", "crates/sc-ai/src/error.rs", "crates/sc-ai/Cargo.toml", "boundaries/sc-ai/sc-ai.toml (allowed_dependencies only, D19)", "docs/api/sc-ai.txt (wave-1 items only, D25)", "crates/sc-ai/src/model.rs (ApprovalKind::Tool, D31)", "crates/sc-ai/src/lib.rs (mod claude; mod pi; declarations only, D31)", "crates/sc-ai/src/claude/mod.rs and crates/sc-ai/src/pi/mod.rs (empty stubs, D31)", "template/crates/daemon/tests/support/ai.rs (Profile.permission default, D31)", "crates/sc-ai/src/sse.rs", "crates/sc-ai/tests/core/** (except flush)", "crates/sc-ai/tests/codex/mod.rs", "crates/sc-ai/tests/ollama/mod.rs"]
+paths = ["crates/sc-ai/src/profile.rs", "crates/sc-ai/src/session_id.rs", "crates/sc-ai/src/error.rs", "crates/sc-ai/Cargo.toml", "boundaries/sc-ai/sc-ai.toml (allowed_dependencies and export list)", ".github/workflows/public-api.yml (sc-ai entry, D33)", "docs/api/sc-ai.txt (wave-1 items only, D25)", "crates/sc-ai/src/model.rs (ApprovalKind::Tool, D31)", "crates/sc-ai/src/lib.rs (mod claude; mod pi; declarations only, D31)", "crates/sc-ai/src/claude/mod.rs and crates/sc-ai/src/pi/mod.rs (empty stubs, D31)", "template/crates/daemon/tests/support/ai.rs (Profile.permission default, D31)", "crates/sc-ai/src/sse.rs", "crates/sc-ai/tests/core/** (except flush)", "crates/sc-ai/tests/codex/mod.rs", "crates/sc-ai/tests/ollama/mod.rs"]
 items = ["Profile (profile.rs:5-14) has backend, model, launch, workspace; no permission setting exists, and Codex thread/start sends no approval policy (codex/mod.rs:80-84), so Codex always asks", "Profile gains permission: PermissionMode, serde default Ask; PermissionMode = Ask | Auto. Profiles come from the ai-gated sc-config section (template/config/default.json: {% if ai %} \"ai\": {\"profiles\": {}}), so the mode is a per-harness config variable applied to new and resumed sessions (REQ-AI-0036)", "native session id helper: a new ULID's 16 bytes as a UUID string; test: the first 48 bits equal the ULID timestamp; `ulid` dependency with a minimum version only (D3, NFR-RUN-0003 row)", "error code AI.CLAUDE_UNAUTHENTICATED (D5, REQ-AI-0013 amended)"]
 records = ["REQ-AI-0036", "REQ-AI-0037", "REQ-AI-0013 (amended, D5)", "NFR-RUN-0003 (row added, D3)", "ANC-003", "ANC-004"]
 depends = []
@@ -76,18 +79,9 @@ depends = []
 id = "gen-path"
 wave = 1
 module = "generation"
-paths = ["Justfile", "scripts/run_generation_tests.py", "tests/unit/ci/test_run_generation_tests_path.py"]
+paths = ["Justfile", "scripts/run_generation_tests.py", "tests/unit/ci/test_run_generation_tests_path.py", "wizard/fixtures/sqlite-cron.json"]
 items = ["run-l75e: `just test-generation` runs scripts/run_generation_tests.py with the plain interpreter (Justfile:58-59); its child `just new` fails with GEN.TOOL_MISSING jsonschema unless .sc-lint/venv/bin is first on PATH; the recipe puts .sc-lint/venv/bin first on PATH for the child so a plain `just test-generation` works from any shell"]
-records = ["run-l75e (owner-filed follow-up, D17)", "ANC-009"]
-depends = []
-
-[[tracks]]
-id = "gen-cron-fixture"
-wave = 1
-module = "wizard"
-paths = ["wizard/fixtures/sqlite-cron.json"]
-items = ["run-np31: no wizard/fixtures/*.json sets cron true (14 fixtures, all cron false), so the generated cron tests (template/crates/daemon/src/cron.rs, 6 tests) never run in the generation gate", "add wizard/fixtures/sqlite-cron.json with db sqlite, cron true, ui none (no port-map entry needed), picked up by the existing fixture loop (D10)"]
-records = ["REQ-RUN-0365", "REQ-RUN-0380", "REQ-RUN-0718", "REQ-RUN-0722", "REQ-RUN-0357 (decision bead, D16)", "ANC-009"]
+records = ["REQ-RUN-0365", "REQ-RUN-0380", "REQ-RUN-0718", "REQ-RUN-0722", "REQ-RUN-0357 (D16)", "run-l75e PATH fix: no governing REQ (D17)", "ANC-009"]
 depends = []
 
 [[tracks]]
@@ -104,7 +98,7 @@ depends = []
 id = "ai-claude"
 wave = 2
 module = "sc-ai"
-paths = ["crates/sc-ai/src/claude/**", "crates/sc-ai/tests/claude/**", "crates/sc-ai/Cargo.toml (claude feature only)"]
+paths = ["crates/sc-ai/src/claude/**", "crates/sc-ai/tests/claude/**", "crates/sc-ai/README.md (Claude paragraph)"]
 items = ["ClaudeAdapter implementing AiAdapter (validate_profile, capabilities, check, open) like CodexAdapter (codex/mod.rs), over sc-invoke session mode with a raised line limit; absolute workspace cwd and env resolved once before spawn_session (REQ-INV-0014)", "spawn: claude -p --input-format stream-json --output-format stream-json plus the stream-json companion flags the pinned version documents, --session-id <ulid-uuid> for new and --resume <stored id> for resumed sessions (flag set per ANC-002 ruling, D1)", "sign-in: profile env_passthrough carries HOME and ANTHROPIC_API_KEY when set; check() runs claude auth status; exit 1 = AI.CLAUDE_UNAUTHENTICATED and no run started; is_error results and api_retry authentication_failed map to the same code; tests for API-key and login paths with the fake child (REQ-AI-0040)", "map stream_event text_delta to TextDelta, tool_use start and tool_result to ToolStarted/ToolFinished with output truncated to MAX_TEXT_BYTES (REQ-AI-0012), result to Finished", "permission: Auto maps to the CLI's documented auto permission mode; Ask starts claude with --permission-prompt-tool stdio, maps each can_use_tool control_request in the output stream to ApprovalRequested and answers with its control_response (allow or deny) on stdin when decide arrives; a pending approval is answered deny when the session ends; no listener, no MCP server, no new dependency; every other control message is ignored and never sent (ANC-002 v2, REQ-AI-0036, D28)", "stop: Session::terminate (SIGTERM to the process group, from invoke-line-limit) ends the process; the next send respawns with --resume (D7, D22); the adapter never calls Session::kill; no control message other than can_use_tool (REQ-AI-0038)", "minimum claude CLI version constant, no maximum; recorded stream-json transcripts replayed by a fake child (REQ-AI-0041)"]
 records = ["REQ-AI-0038", "REQ-AI-0040", "REQ-AI-0041", "REQ-AI-0037", "REQ-AI-0036", "REQ-AI-0012", "REQ-AI-0017", "REQ-AI-0034", "REQ-INV-0004", "REQ-INV-0014", "ANC-001", "ANC-002", "ANC-005", "ANC-006"]
 depends = ["ai-session-core: PermissionMode, session id helper, AI.CLAUDE_UNAUTHENTICATED", "invoke-line-limit: caller line limit on session spawn", "ai-flush: time flush (adapter tests assert live text)"]
@@ -113,7 +107,7 @@ depends = ["ai-session-core: PermissionMode, session id helper, AI.CLAUDE_UNAUTH
 id = "ai-pi"
 wave = 2
 module = "sc-ai"
-paths = ["crates/sc-ai/src/pi/**", "crates/sc-ai/tests/pi/**"]
+paths = ["crates/sc-ai/src/pi/**", "crates/sc-ai/tests/pi/**", "crates/sc-ai/README.md (pi paragraph)"]
 items = ["PiAdapter implementing AiAdapter over pi --mode rpc through sc-invoke session mode with a raised line limit; no Cargo dependency on pi_agent_rust (REQ-AI-0039)", "check(): spawn pi, get-state, close; reachability reported by the sc-ai doctor check (REQ-AI-0034)", "commands prompt, abort, get-state; text deltas, tool start and end (output truncated to MAX_TEXT_BYTES, REQ-AI-0012) and run end mapped to BackendEvent; wire shapes from the pinned pi_agent_rust version and recorded transcripts", "sessions: new with the ULID-derived id, resume with the stored id (REQ-AI-0037)", "permission: Auto = pi's yolo approval mode; Ask routes pi's approval prompt to ApprovalRequested and decide. If the pinned RPC mode exposes no approval prompt, the wave-2 design reports it to the architect before code (D8)", "stop: RPC abort", "minimum pi version constant, no maximum; transcript-replay tests with a fake child (REQ-AI-0041)"]
 records = ["REQ-AI-0039", "REQ-AI-0041", "REQ-AI-0037", "REQ-AI-0036", "REQ-AI-0034", "REQ-AI-0012", "REQ-INV-0014", "ANC-003", "ANC-004", "ANC-006", "ANC-007"]
 depends = ["ai-session-core: PermissionMode and session id helper", "invoke-line-limit: caller line limit on session spawn"]
@@ -129,28 +123,19 @@ depends = ["ai-session-core: PermissionMode and session id helper"]
 
 # Wave 3.
 [[tracks]]
-id = "ai-facade"
-wave = 3
-module = "sc-ai"
-paths = ["crates/sc-ai/src/lib.rs", "docs/api/sc-ai.txt", "boundaries/sc-ai/**", "crates/sc-ai/README.md", ".github/workflows/public-api.yml (add sc-ai to the crate loop, D33)"]
-items = ["re-export ClaudeAdapter, PiAdapter, PermissionMode and the session id helper; boundaries manifest facade and public-API snapshot updated (REQ-RUN-0381); README paragraph per backend"]
-records = ["REQ-RUN-0381"]
-depends = ["ai-claude: ClaudeAdapter", "ai-pi: PiAdapter", "ai-session-core: PermissionMode"]
-
-[[tracks]]
 id = "template-ai-backends"
 wave = 3
 module = "template"
-paths = ["template/crates/daemon/src/ai.rs", "template/config/**", "template/README.md", "template/workspace.template.toml (no change expected: claude and pi have no Cargo features, D31)", "tests/unit/generation/test_template_ai.py", "template/crates/daemon/tests/ai_sqlite.rs", "packages/sc-runtime-ui/src/ai/types.ts", "packages/sc-runtime-ui/src/ai/panel.ts (approval kind tool label, D33)"]
+paths = ["template/crates/daemon/src/ai.rs", "template/config/**", "template/README.md", "template/workspace.template.toml (no change expected: claude and pi have no Cargo features, D31)", "tests/unit/generation/test_template_ai.py", "template/crates/daemon/tests/ai_sqlite.rs", "packages/sc-runtime-ui/src/ai/types.ts", "packages/sc-runtime-ui/src/ai/panel.ts (approval kind tool label, D33)", "docs/upgrade/phase-o-live-runs.md (live-run evidence L1-L13)"]
 items = ["register ClaudeAdapter and PiAdapter beside CodexAdapter and OllamaAdapter (template/crates/daemon/src/ai.rs:12), inside the existing ai guard", "profile examples for backend claude and pi and the permission field in the ai-gated profiles section (template/config/default.json); host CLI override of permission replaces the configured mode, tested (REQ-RUN-0724)", "generation tests: ai=false has no new key or type (REQ-RUN-0716, REQ-RUN-0717)"]
 records = ["REQ-RUN-0716", "REQ-RUN-0717", "REQ-RUN-0719", "REQ-RUN-0720", "REQ-RUN-0724", "REQ-RUN-0727", "REQ-AI-0036", "ANC-001", "ANC-004", "ANC-007"]
-depends = ["ai-facade: public exports"]
+depends = ["ai-claude: ClaudeAdapter impl", "ai-pi: PiAdapter impl", "ai-codex-mode: approvalPolicy mapping"]
 
 [[tracks]]
 id = "docs-upgrade-o"
 wave = 3
 module = "docs"
-paths = ["docs/upgrade/**"]
-items = ["upgrade guide: new backends, permission field and its ask default, EventSink flush timing, session line limit", "live-run evidence: one manual run per new backend, recorded outside CI (REQ-AI-0041 rationale)"]
+paths = ["docs/upgrade/phase-o.md"]
+items = ["upgrade guide: new backends, permission field and its ask default, EventSink flush timing, session line limit", "live-run evidence moved to template-ai-backends (hardening STEP1-R2)"]
 records = ["REQ-RUN-0727", "owner product promise: clear upgrade path (Rand 19 Dec, .sc/hexide/context.md)"]
-depends = ["template-ai-backends: final config surface"]
+depends = ["ai-session-core: PermissionMode names, AI.CLAUDE_UNAUTHENTICATED"]
