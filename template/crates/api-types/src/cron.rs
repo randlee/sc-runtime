@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,12 @@ pub struct CronSchedule {
     pub job: CronJob,
     /// JSON supplied to the invocation.
     pub input: Value,
+    /// Selected environment source, when configured.
+    pub env_source: Option<String>,
+    /// Names inherited from the daemon environment.
+    pub env_passthrough: Vec<String>,
+    /// Saved environment variable names with redacted values.
+    pub env: BTreeMap<String, String>,
     /// Whether automatic execution is enabled.
     pub enabled: bool,
     /// Scheduled next invocation as an RFC 3339 timestamp.

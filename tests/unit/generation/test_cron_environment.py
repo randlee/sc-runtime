@@ -2,12 +2,13 @@
 
 import io
 import json
-from pathlib import Path
 import runpy
 import tempfile
 import unittest
 from contextlib import redirect_stderr
+from pathlib import Path
 from unittest.mock import patch
+
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate, run_generation
@@ -53,6 +54,16 @@ class CronEnvironmentTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertRegex(result.stdout, r"test result: ok\. [1-9][0-9]* passed")
+            daemon = run_generation(
+                ["cargo", "test", "-p", "cron-mcp-service-daemon", "--lib"],
+                cwd=app,
+                timeout=900,
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(daemon.returncode, 0, daemon.stdout + daemon.stderr)
+            self.assertRegex(daemon.stdout, r"test result: ok\. [1-9][0-9]* passed")
 
     def test_cron_requires_sqlite_layout_in_answers_schema(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
