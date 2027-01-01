@@ -1092,3 +1092,151 @@ fn cron_error_codes_round_trip_declared_fields() {
         Some(CronError::LimitReached { limit: 3 })
     );
 }
+
+#[tokio::test]
+async fn doctor_operation_lists_removed_source_and_deleted_directory_together() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use sc_command::{Doctors, Ops};
+    use tower::ServiceExt;
+
+    let mut r = rig();
+    let cron = memory(&r);
+    let repo = temp_repo("doctor-removed");
+    let subdir = repo.join("deleted");
+    std::fs::create_dir(&subdir).unwrap();
+    let mut named = new("no-source", "ok");
+    named.env_source = Some("test-source".into());
+    named.job.spec["cwd"] = serde_json::json!(repo);
+    named.env = JobEnv::new(Env::from([("TOKEN".into(), "secret-value".into())]));
+    let id = cron.add(named).await.unwrap();
+    cron.set_enabled(&id, false).await.unwrap();
+    let mut local = new("no-directory", "ok");
+    local.job.spec["cwd"] = serde_json::json!(subdir);
+    cron.add(local).await.unwrap();
+    cron.add(new("unaffected", "ok")).await.unwrap();
+    std::fs::remove_dir(&subdir).unwrap();
+
+    let mut restarted = cron.clone();
+    restarted.invokers = Arc::new(Invokers::new());
+    let doctors = Doctors::default();
+    doctors.register(restarted);
+    let mut ops = Ops::<()>::new();
+    doctors.add_to(&mut ops).unwrap();
+    let (router, _) = ops.build().unwrap().http.split_for_parts();
+    let request = Request::post("/ops/system.doctor")
+        .header("content-type", "application/json")
+        .body(Body::from("{}"))
+        .unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    assert!(response.status().is_success());
+    let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["ok"], true);
+    let findings = body["data"].as_array().unwrap();
+    assert_eq!(findings.len(), 2);
+    for (finding, job, problem) in [
+        (&findings[0], "no-directory", "cwd"),
+        (&findings[1], "no-source", "not registered"),
+    ] {
+        assert_eq!(finding["level"], "error");
+        let message = finding["message"].as_str().unwrap();
+        assert!(message.contains(job) && message.contains(problem));
+        assert!(!finding["hint"].as_str().unwrap().is_empty());
+    }
+    assert!(!body.to_string().contains("secret-value"));
+    assert!(r.started.try_recv().is_err());
+    std::fs::remove_dir_all(repo).unwrap();
+}
+
+#[tokio::test]
+async fn doctor_rechecks_source_and_work_tree_and_recovers_after_storage_error() {
+    use sc_command::{DoctorLevel, DoctorRequest, Doctors};
+    let r = rig();
+    let cron = memory(&r);
+    let repo = temp_repo("doctor-availability");
+    let mut job = new("checked", "ok");
+    job.env_source = Some("test-source".into());
+    job.job.spec["cwd"] = serde_json::json!(repo);
+    cron.add(job).await.unwrap();
+    cron.add(new("map-only", "ok")).await.unwrap();
+    let doctors = Doctors::default();
+    doctors.register(cron.clone());
+    let run = || doctors.run(DoctorRequest::default());
+    cron.storage.fail_next_select();
+    let failure = run().await;
+    assert_eq!(failure[0].level, DoctorLevel::Error);
+    assert!(failure[0].message.contains("read saved schedules"));
+    assert_eq!(run().await[0].level, DoctorLevel::Ok);
+    r.fail_source.store(true, Ordering::SeqCst);
+    let denied = run().await;
+    assert_eq!(denied.len(), 1);
+    assert_eq!(denied[0].level, DoctorLevel::Error);
+    assert!(
+        denied[0].message.contains("checked") && denied[0].message.contains("could not be read")
+    );
+    assert!(!denied[0].message.contains("env denied"));
+    r.fail_source.store(false, Ordering::SeqCst);
+    std::fs::remove_dir_all(repo.join(".git")).unwrap();
+    let outside = run().await;
+    assert_eq!(outside.len(), 1);
+    assert_eq!(outside[0].level, DoctorLevel::Error);
+    assert!(outside[0].message.contains("checked") && outside[0].message.contains("work tree"));
+    std::fs::remove_dir_all(repo).unwrap();
+    assert!(
+        doctors
+            .run(DoctorRequest {
+                skip: vec!["cron".into()]
+            })
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn doctor_checks_only_requested_parent_names_and_never_prints_values() {
+    use sc_command::{Doctor, DoctorLevel};
+    const NAME: &str = "SC_CRON_DOCTOR_PRESENT";
+    if std::env::var(NAME).as_deref() != Ok("private-value")
+        || std::env::var_os("MISSING").is_some()
+    {
+        let exe = std::env::current_exe().unwrap();
+        let mut env = hexide_testing::declared_env(&["PATH", "SYSTEMROOT"]);
+        env.insert(NAME.into(), "private-value".into());
+        let mut command = hexide_testing::child(exe.to_str().unwrap(), &env);
+        command.args([
+            "--exact",
+            "tests::doctor_checks_only_requested_parent_names_and_never_prints_values",
+            "--nocapture",
+        ]);
+        let output = hexide_testing::output_guarded(command, &"cron doctor parent environment");
+        assert!(
+            output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+            "{output:?}"
+        );
+        return;
+    }
+    let r = rig();
+    let cron = memory(&r);
+    let mut supplied = new("present", "ok");
+    supplied.env_passthrough = vec![NAME.into()];
+    cron.add(supplied).await.unwrap();
+    let mut invalid = new("missing-name", "ok");
+    invalid.env_passthrough = vec!["MISSING".into(), "TOKEN=secret".into()];
+    invalid.env = JobEnv::new(Env::from([("MISSING".into(), "saved-value".into())]));
+    cron.add(invalid).await.unwrap();
+    let findings = cron.check().await;
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].level, DoctorLevel::Error);
+    let text = &findings[0].message;
+    assert!(
+        text.contains("missing-name")
+            && text.contains("MISSING")
+            && text.contains("invalid passthrough")
+    );
+    for value in ["secret", "private-value", "saved-value"] {
+        assert!(!format!("{findings:?}").contains(value));
+    }
+}

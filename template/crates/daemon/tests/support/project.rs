@@ -8,6 +8,8 @@ pub(super) struct Project {
     pub scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")]
     pub cron: {{project-name | replace: "-", "_"}}_daemon::cron::Scheduler,
+    #[cfg(feature = "cron")]
+    pub cron_allow_process: Vec<String>,
     _instance: tempfile::TempDir,
 }
 
@@ -20,7 +22,7 @@ impl Project {
             #[cfg(feature = "scripts")]
             self.scripts.clone(),
             #[cfg(feature = "cron")]
-            Some(self.cron.clone()),
+            Some((self.cron.clone(), self.cron_allow_process.clone())),
         )?;
         let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME)?;
         let mut config = sc_runtime::DaemonConfig::default();
@@ -89,7 +91,7 @@ impl Project {
             )?,
         )?);
         #[cfg(feature = "cron")]
-        let cron = {{project-name | replace: "-", "_"}}_daemon::cron::open(
+        let (cron, cron_allow_process) = {{project-name | replace: "-", "_"}}_daemon::cron::open(
             &config.cron,
             stores.sqlite_database(),
             std::sync::Arc::new(
@@ -104,6 +106,8 @@ impl Project {
             scripts,
             #[cfg(feature = "cron")]
             cron,
+            #[cfg(feature = "cron")]
+            cron_allow_process,
             _instance: instance,
         }))
     }
