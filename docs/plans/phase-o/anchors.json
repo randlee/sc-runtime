@@ -1,0 +1,313 @@
+{
+  "schema": "plan-anchoring/anchors/1",
+  "plan": "phase-o",
+  "intent_ref": "docs/plans/phase-o/intent.md",
+  "anchors": [
+    {
+      "id": "ANC-001",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-ai MUST provide a Claude Code backend adapter that drives the claude CLI in -p stream-json input and output mode as a child process spawned through sc-invoke session mode.",
+      "quote": "1. yes (to: phase o adds a Claude Code backend to sc-ai that drives claude -p in stream-json mode as a child process)",
+      "kind": "structural",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "Claude Code backend via claude -p stream-json",
+      "scope": "beads adding crates/sc-ai/src/claude/**, or a Claude profile backend kind",
+      "deterministic_check": "grep -rn 'stream-json' crates/sc-ai/src/claude; test drives a fake claude child through spawn_session",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:28+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-002",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The Claude Code adapter MUST NOT send or parse control_request or control_response messages; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.",
+      "quote": "2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol)",
+      "kind": "prohibition",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "documented Claude interfaces only",
+      "scope": "beads touching crates/sc-ai/src/claude/**",
+      "deterministic_check": "grep -rn 'control_request\\|control_response' crates/sc-ai/src returns nothing",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:28+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-003",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "When sc-ai starts a new Claude or pi_agent_rust session it MUST generate the native session id as a UUID made from a new ULID's 16 bytes, so the id carries its start time; a resumed session MUST use the id stored on the session; Codex MUST use the same scheme only if its app-server accepts a client-chosen thread id.",
+      "quote": "can we pick a ulid and cast it to uuid so in includes a timestamp of when it started?  (same for codex if this works) ... we would use a uuid from storage if session is resumed.  if it works to pick a uuid that is fine.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "ULID-derived UUID native session ids",
+      "scope": "beads that create or resume a backend session (claude, pi, codex adapters)",
+      "deterministic_check": "unit test: generated id parses as a UUID whose first 48 bits equal the ULID timestamp; resume test passes the stored id",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:28+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-004",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each backend harness (Codex, Claude Code, pi_agent_rust) MUST read its permission mode from an sc-config variable, apply it to new and resumed sessions, default to ask when unset, and support a full auto-approve mode in which no tool call waits for a human decision.",
+      "quote": "we need to be able to run it auto-approve (same for codex).  it is fine to support approval modes just like the cli do, but running continuously on a big job we must be able to run it auto-approve. ... we should save permission mode as sc-config variable so once it is set for a particular harness it will use the defined mode in new sessions (and resumed sessions).  it should probably start in ask.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "per-harness permission mode in sc-config; auto-approve",
+      "scope": "beads touching sc-ai profiles, the codex/claude/pi adapters' approval handling, or sc-ai config keys",
+      "deterministic_check": "test: with auto mode configured, a scripted tool-approval request completes with no decide call; unset config yields ask",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:28+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-005",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Before starting a Claude Code run, sc-ai MUST check sign-in with claude auth status and, when it reports not signed in, MUST return a typed AI error without starting the run; sc-ai MUST accept both API-key and login authentication.",
+      "quote": "5. yes (to: before each start sc-ai checks sign-in with claude auth status and returns a typed error instead of hanging; consumers choose an API key or a login)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "typed sign-in error before run",
+      "scope": "beads touching the Claude adapter start path or AI error codes",
+      "deterministic_check": "test: fake claude auth status exiting 1 yields the typed AI error and no run row in Running state",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:28+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-006",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each new CLI backend adapter MUST declare a minimum supported CLI version with no upper bound, and its automated tests MUST replay recorded transcripts through a fake child process with no live network or credentials.",
+      "quote": "6. yes (to: the adapter states a minimum claude CLI version with no upper bound; tests replay recorded stream-json transcripts through a fake child so they are deterministic; one manual live run, outside CI)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "minimum CLI version; transcript-replay tests",
+      "scope": "beads adding adapter tests or CLI version checks under crates/sc-ai",
+      "deterministic_check": "grep for a minimum-version constant; tests spawn a fixture child, no sleeps, no network",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:28+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-007",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-ai MUST provide a pi_agent_rust backend adapter that drives pi --mode rpc over stdin and stdout as a child process through sc-invoke session mode, with no Cargo dependency on pi_agent_rust; support for the TypeScript pi is not built in this phase.",
+      "quote": "7a - we can build a pi-agent-rust adapter that uses rpc streaming. ... we aren't linking to pi-agent-rust anyway, we would do simple integration just like claude code/codex cli. ... let's get pi-agent-rust working in phase-<next> and after testing we can add support for pi.",
+      "kind": "structural",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "pi_agent_rust adapter over RPC, child process",
+      "scope": "beads adding crates/sc-ai/src/pi/** or a pi profile backend kind",
+      "deterministic_check": "cargo tree -p sc-ai shows no pi_agent_rust; test drives a fake pi child over spawn_session",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:29+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-008",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-ai's EventSink MUST flush pending batched text to the event log no later than 100 ms after the first unflushed text arrives, in addition to flushing at 4096 bytes and before a non-text event.",
+      "quote": "8. yes (to: EventSink also saves batched text every 100 ms, not only at 4 KB, so short replies stream live)",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "EventSink 100 ms time flush",
+      "scope": "beads touching crates/sc-ai/src/adapter.rs EventSink",
+      "deterministic_check": "test with a paused Tokio clock: text under 4 KB is committed after advancing 100 ms and not before",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:29+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-009",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase o MUST deliver beads run-mpd7, run-l75e, run-np31 and run-tj2y in wave 1.",
+      "quote": "can you add these items to phase-o as well: run-mpd7 ... run-l75e ... run-np31 ... run-tj2y ... 9. are these the historical issues?  if so, yes",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2027-01-01",
+      "context": "phase-o intake 2027-01-01",
+      "summary": "four older follow-ups in wave 1",
+      "scope": "wave-1 beads of phase o",
+      "deterministic_check": "bd show of each bead is closed with a commit on integrate/phase-o",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2027-01-01T22:36:29+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    }
+  ]
+}
