@@ -6,6 +6,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./ai": {
+      "types": "./dist/ai/index.d.ts",
+      "import": "./dist/ai/index.js"
     }
   },
   "files": [
@@ -17,16 +21,41 @@
   "scripts": {
     "generate": "node scripts/check-generated.mjs --write",
     "check:generated": "node scripts/check-generated.mjs",
-    "build": "tsc -p .",
+    "build": "tsc -p . && node src/ai/build-css.mjs",
     "test": "vitest run",
+    "test:ai:browser": "npm run build && playwright test test/ai/panel.spec.ts",
     "format:check": "prettier --check src test",
     "lint": "npm run format:check && tsc --noEmit -p ."
   },
+  "peerDependencies": {
+    "@nuxt/ui": ">=4.7.0",
+    "vue": ">=3.5.0",
+    "vue-router": "^4.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@nuxt/ui": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "vue-router": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@nuxt/ui": "4.13.3",
+    "@playwright/test": "1.66.1",
+    "@vitejs/plugin-vue": "5.2.1",
     "openapi-typescript": "7.13.0",
+    "postcss-selector-parser": "7.2.1",
     "prettier": "3.6.2",
+    "tailwindcss": "4.2.4",
     "typescript": "5.9.3",
-    "vitest": "4.1.12"
+    "vite": "6.4.6",
+    "vitest": "4.1.12",
+    "vue": "3.5.48",
+    "vue-router": "4.5.0"
   },
   "publishConfig": {
     "access": "public"
