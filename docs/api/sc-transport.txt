@@ -128,7 +128,6 @@ pub fn sc_transport::AppName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core:
 pub struct sc_transport::Client
 impl sc_transport::Client
 pub async fn sc_transport::Client::get<T: serde_core::de::DeserializeOwned>(&self, &str) -> core::result::Result<T, sc_error::error::Error>
-pub async fn sc_transport::Client::get_lines(&self, &str) -> core::result::Result<impl futures_core::stream::Stream<Item = core::result::Result<alloc::string::String, sc_error::error::Error>> + core::marker::Send + use<>, sc_error::error::Error>
 pub async fn sc_transport::Client::get_with_test_expiry<T: serde_core::de::DeserializeOwned>(&self, &str, impl core::future::future::Future<Output = ()>) -> core::result::Result<T, sc_error::error::Error>
 pub fn sc_transport::Client::new(sc_transport::Endpoint) -> core::result::Result<Self, sc_error::error::Error>
 pub fn sc_transport::Client::new_with_test_timeouts(sc_transport::Endpoint, core::time::Duration, core::time::Duration) -> core::result::Result<Self, sc_error::error::Error>

@@ -28,7 +28,6 @@ fn cargo_tree_matches_the_allowed_graph() {
     assert_eq!(
         direct_names(&cargo_tree(&["--depth", "1"])),
         BTreeSet::from([
-            "futures".to_owned(),
             "reqwest".to_owned(),
             "sc-error".to_owned(),
             "serde".to_owned(),
@@ -47,7 +46,6 @@ fn cargo_tree_matches_the_allowed_graph() {
         direct_names(&cargo_tree(&["--depth", "1", "--features", "server"])),
         BTreeSet::from([
             "axum".to_owned(),
-            "futures".to_owned(),
             "reqwest".to_owned(),
             "sc-error".to_owned(),
             "serde".to_owned(),

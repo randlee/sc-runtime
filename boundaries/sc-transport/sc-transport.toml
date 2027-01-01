@@ -5,7 +5,7 @@ name = "sc-transport"
 
 [public]
 facade = "codes, AppName, Client, TransportConfig, Endpoint, HANDLER_TIMEOUT, TransportCause, TransportError, cause_text, instance_root, resolve_endpoint, resolve_endpoint_from_env, bind, Listener"
-notes = "Client::get_lines streams UTF-8 response lines. server items bind and Listener exist only with the server feature. Listener Io and Addr are doc(hidden) associated types and are not facade items. axum is allowed only behind server; this manifest omits it because sc-lint 0.8.0 has no feature key."
+notes = "server items bind and Listener exist only with the server feature. Listener Io and Addr are doc(hidden) associated types and are not facade items. axum is allowed only behind server; this manifest omits it because sc-lint 0.8.0 has no feature key."
 
 [implementation]
 type = "library"
@@ -24,7 +24,7 @@ roots = []
 allowed_dependents = ["sc-runtime-desktop", "sc-runtime"]
 allowed_dev_dependents = ["sc-cron-sqlite-tests"]
 allowed_dev_dependencies = ["axum", "hexide-testing", "tempfile"]
-allowed_dependencies = ["futures", "sc-error", "tokio", "reqwest", "serde", "serde_json"]
+allowed_dependencies = ["sc-error", "tokio", "reqwest", "serde", "serde_json"]
 # Crates.io names are not listed here. sc-lint 0.8.0 exits 3 when a
 # forbidden target is absent from the workspace and from the resolve.
 # sc-observability, sc-observability-types, and sc-observability-otlp are
