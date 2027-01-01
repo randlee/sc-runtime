@@ -474,3 +474,9 @@
 <urn:judge-jev:definition:req-ai-0035-non-text-event> a jj:Definition ; jj:term "non-text event" ; jj:text "Any progress event an `EventSink` receives other than text deltas." ; jj:source "crates/sc-ai/src/adapter.rs" ; jj:attachedTo <urn:judge-jev:attachment:req-ai-0035-non-text-event> .
 <urn:judge-jev:attachment:req-ai-0035-non-text-event> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0035> .
 <urn:judge-jev:attachment:phase-n-ai-150-REQ-AI-0035> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n-ai-150> ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0035> .
+<urn:judge-jev:definition:phase-n-ai-159> a jj:Definition ; jj:term "CLI backend adapter" ; jj:text "A backend adapter that drives an installed command-line agent program, such as Claude Code or pi_agent_rust, as a child process." ; jj:source "docs/plans/phase-o/anchors.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-159-REQ-AI-0041> .
+<urn:judge-jev:attachment:phase-n-ai-159-REQ-AI-0041> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0041> .
+<urn:judge-jev:definition:phase-n-ai-160> a jj:Definition ; jj:term "recorded transcript" ; jj:text "A file holding the stream-json output that a real CLI run produced, saved for replay in tests." ; jj:source "docs/plans/phase-o/anchors.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-160-REQ-AI-0041> .
+<urn:judge-jev:attachment:phase-n-ai-160-REQ-AI-0041> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0041> .
+<urn:judge-jev:definition:phase-n-ai-161> a jj:Definition ; jj:term "fake child process" ; jj:text "A test program launched in place of the real CLI that writes a recorded transcript to its output." ; jj:source "docs/plans/phase-o/anchors.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-161-REQ-AI-0041> .
+<urn:judge-jev:attachment:phase-n-ai-161-REQ-AI-0041> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0041> .
