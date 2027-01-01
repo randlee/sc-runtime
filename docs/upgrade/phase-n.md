@@ -118,11 +118,17 @@ just new ../widget-ai --var-file wizard/fixtures/sqlite-ai.json
   "ai": {
     "profiles": {
       "local": { "backend": "ollama", "model": "llama3.2" }
-    },
-    "skip_checks": []
-  }
+    }
+  },
+  "doctor": { "skip_checks": [] }
 }
 ```
+
+Move an existing `ai.skip_checks` list to `doctor.skip_checks`. The generated
+daemon registers its optional argument, operation-description, and composition
+hooks through the shared extension list. AI-specific hooks stay in the AI
+module. Database-backed stores expose `selected_database()` for extensions
+that need the existing selected store; it does not open a second connection.
 
 The template enables the `ollama` feature of `sc-ai` and uses
 `http://127.0.0.1:11434`. Direct SDK consumers must enable that feature for

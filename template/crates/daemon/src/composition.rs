@@ -58,18 +58,8 @@ pub async fn run(
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
-    let _ = config_dir;
-    run_inner(
-        config,
-        transport_name,
-        observability,
-        shutdown,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        config_dir,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        crate::ai::ProfileOverrides::default(),
-        on_bound,
-    )
+    let matches = crate::extension_args(clap::Command::new("daemon")).get_matches_from(["daemon"]);
+    run_inner(config, transport_name, observability, shutdown, config_dir, &matches, on_bound)
     .await
 }
 
@@ -78,8 +68,8 @@ async fn run_inner(
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
     shutdown: CancellationToken,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} config_dir: &Path,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_overrides: crate::ai::ProfileOverrides,
+    config_dir: &Path,
+    matches: &clap::ArgMatches,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
     let targets =
@@ -97,14 +87,11 @@ async fn run_inner(
     let cron_logger = observability.logger();
     #[cfg(feature = "cron")]
     let cron_cancel = shutdown.child_token();
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    let ai_config = config.ai.clone();
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     let config_dir = config_dir.to_path_buf();
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    let ai_drain = shutdown.child_token();
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    let matches = matches.clone();
+    let doctor = config.doctor.clone();
     let allowed_hosts = config.daemon.allowed_hosts.clone();
+    let drain = shutdown.child_token();
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
@@ -126,8 +113,6 @@ async fn run_inner(
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
                         .and_then(crate::scripts::build)
                         .map(std::sync::Arc::new)?;
-                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                let (ai, doctors) = crate::ai::compose(&stores, &ai_config, ai_overrides, &config_dir).await?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
                 let state = RuntimeStores::new(
@@ -136,15 +121,13 @@ async fn run_inner(
                     scripts,
                     #[cfg(feature = "cron")]
                     Some((cron.clone(), cron_allow_process)),
-                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                    ai,
-                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                    doctors,
-                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                    ai_drain.clone(),
-                )?;
-                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                let state = state.with_allowed_hosts(allowed_hosts);
+                    &config_dir,
+                    &matches,
+                    drain,
+                    doctor,
+                    crate::extensions(),
+                    allowed_hosts,
+                ).await?;
                 #[cfg(feature = "cron")]
                 {
                     let cancel = cron_cancel;
@@ -235,7 +218,7 @@ fn finish_cron(
 /// Returns an agent-formatted startup error.
 pub async fn start(
     endpoint_flag: Option<String>,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_overrides: crate::ai::ProfileOverrides,
+    matches: clap::ArgMatches,
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
@@ -263,10 +246,8 @@ pub async fn start(
         &transport_name,
         &observability,
         shutdown,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
         config_dir,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        ai_overrides,
+        &matches,
         on_bound,
     )
     .await;
@@ -459,12 +440,6 @@ where
 pub struct RuntimeStores {
     stores: service::Stores,
     http: OpenApiRouter,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    ai: crate::ai::Service,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    ai_drain: CancellationToken,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    allowed_hosts: Vec<String>,
     #[cfg(feature = "mcp")]
     pub(crate) tools: rmcp::handler::server::router::tool::ToolRouter<crate::Server>,
 }
@@ -474,59 +449,39 @@ impl RuntimeStores {
     ///
     /// # Errors
     /// Returns the startup error if the operation names collide.
-    pub fn new(
+    pub async fn new(
         stores: service::Stores,
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: crate::ai::Service,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} doctors: sc_command::Doctors,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_drain: CancellationToken,
+        config_dir: &Path,
+        matches: &clap::ArgMatches,
+        drain: CancellationToken,
+        doctor: crate::DoctorConfig,
+        extensions: Vec<crate::extensions::Extension>,
+        allowed_hosts: Vec<String>,
     ) -> Result<Self, sc_error::Error> {
-        let built = crate::ops::build_with_scripts(
+        let (built, extra_routes) = crate::ops::build_with_scripts(
             stores.clone(),
             #[cfg(feature = "scripts")]
             scripts,
             #[cfg(feature = "cron")]
             cron,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            ai.clone(),
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            doctors,
-        )?;
+            config_dir,
+            matches,
+            drain,
+            doctor,
+            &extensions,
+        ).await?;
         Ok(Self {
             stores,
-            http: built.http,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            ai,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            ai_drain,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            allowed_hosts: Vec::new(),
+            http: crate::extensions::wrap(built.http.merge(extra_routes), &allowed_hosts, &extensions),
             #[cfg(feature = "mcp")]
             tools: built.tools,
         })
     }
 
-    {% if ai %}
-    #[cfg(feature = "ai")]
-    /// Adds the allowed TCP hosts used to validate AI request origins.
-    pub fn with_allowed_hosts(mut self, allowed_hosts: Vec<String>) -> Self {
-        self.allowed_hosts = allowed_hosts;
-        self
-    }
-    {% endif %}
-
     fn routes(self) -> OpenApiRouter {
-        crate::routes::router(
-            self.stores,
-            self.http,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            self.ai,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            self.ai_drain,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            self.allowed_hosts,
-        )
+        crate::routes::router(self.stores, self.http)
     }
 }
 

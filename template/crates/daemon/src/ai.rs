@@ -19,7 +19,14 @@ sc_error::error_codes! {
         => INTERNAL, Error, "AI event could not be encoded", "Report this event with the daemon logs.";
 }
 
-pub type Service = Ai<service::AiStore>;
+include!("ai_store/{{db}}.rs");
+#[path = "env_sources.rs"]
+mod env_sources;
+#[path = "ai_origin.rs"]
+mod origin;
+
+/// AI service backed by the selected application database.
+pub type Service = Ai<AiStore>;
 
 /// Values supplied by the daemon host CLI; these replace matching profile
 /// launch settings before the AI service is constructed.
@@ -45,13 +52,17 @@ impl AiHost for Host {
 
 /// Builds the AI event-stream routes and their OpenAPI description.
 pub fn routes(ai: Service, drain: tokio_util::sync::CancellationToken) -> utoipa_axum::router::OpenApiRouter {
+    utoipa_axum::router::OpenApiRouter::with_openapi(stream_openapi())
+        .route("/ai/sessions/{session_id}/events", get(session_events))
+    .with_state((std::sync::Arc::new(ai), drain))
+}
+
+fn stream_openapi() -> utoipa::openapi::OpenApi {
     use utoipa::OpenApi;
     #[derive(OpenApi)]
     #[openapi(paths(session_events))]
     struct AiApi;
-    utoipa_axum::router::OpenApiRouter::with_openapi(AiApi::openapi())
-        .route("/ai/sessions/{session_id}/events", get(session_events))
-    .with_state((std::sync::Arc::new(ai), drain))
+    AiApi::openapi()
 }
 
 #[derive(serde::Deserialize)]
@@ -99,8 +110,7 @@ pub async fn compose(
     stores: &service::Stores,
     config: &serde_json::Value,
     overrides: ProfileOverrides,
-    config_dir: &Path,
-) -> Result<(Service, sc_command::Doctors), sc_error::Error> {
+ ) -> Result<(Service, usize), sc_error::Error> {
     let mut profiles = profiles(config)?;
     let profile_count = profiles.len();
     apply_profile_overrides(&mut profiles, overrides)?;
@@ -112,17 +122,58 @@ pub async fn compose(
     );
     // Add consumer-owned backend adapters here before constructing Ai.
     let sources = env_sources()?;
-    let ai = Ai::new(stores.ai_store(), profiles, adapters, sources, std::sync::Arc::new(Host)).await?;
-    let doctors = sc_command::Doctors::new(doctor_skip(config)?);
-    doctors.register(ai.clone())
-        .register(ConfigDoctor::new(config_dir))
-        .register(ProfileCheck::new(profile_count));
-    Ok((ai, doctors))
+    let ai = Ai::new(ai_store(stores), profiles, adapters, sources, std::sync::Arc::new(Host)).await?;
+    Ok((ai, profile_count))
+}
+
+/// Register the AI extension's argument, schema and composition hooks.
+pub fn extend(mut extensions: Vec<crate::extensions::Extension>) -> Vec<crate::extensions::Extension> {
+    extensions.push(crate::extensions::Extension { args, describe, compose: std::sync::Arc::new(compose_extension), wrap });
+    extensions
+}
+
+fn wrap(router: utoipa_axum::router::OpenApiRouter, hosts: &[String]) -> utoipa_axum::router::OpenApiRouter {
+    router.layer(axum::middleware::from_fn_with_state(hosts.to_vec(), origin::guard))
+}
+
+fn args(command: clap::Command) -> clap::Command {
+    use clap::{Arg, ArgAction};
+    command
+        .arg(Arg::new("ai-profile-args").long("ai-profile-args").value_name("PROFILE=JSON_ARRAY").action(ArgAction::Append).help("Replace arguments for a named AI profile"))
+        .arg(Arg::new("ai-profile-env").long("ai-profile-env").value_name("PROFILE=KEY=VALUE").action(ArgAction::Append).help("Replace an environment value for a named AI profile"))
+}
+
+fn describe(ops: &mut sc_command::Ops<crate::Server>) -> Result<utoipa::openapi::OpenApi, sc_error::Error> {
+    sc_ai::describe(ops, crate::ops::surfaces())?;
+    Ok(stream_openapi())
+}
+
+fn compose_extension<'a>(
+    ops: &'a mut sc_command::Ops<crate::Server>, doctors: &'a sc_command::Doctors,
+    stores: &'a service::Stores, config_dir: &'a Path, matches: &'a clap::ArgMatches,
+    drain: tokio_util::sync::CancellationToken,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<utoipa_axum::router::OpenApiRouter, sc_error::Error>> + Send + 'a>> {
+    Box::pin(async move {
+        let app = sc_config::AppName::new(crate::APP_NAME)?;
+        let values: serde_json::Value = sc_config::Layers::new()
+            .push(sc_config::FileSource::new(config_dir.join("default.json")))
+            .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
+            .push(sc_config::EnvSource::new(app.env_prefix(), std::env::vars_os().collect()))
+            .load()?;
+        let config = values.get("ai").cloned().unwrap_or_default();
+        let collect = |name| matches.try_get_many::<String>(name).ok().flatten()
+            .map(|items| items.cloned().collect()).unwrap_or_default();
+        let overrides = ProfileOverrides { args: collect("ai-profile-args"), env: collect("ai-profile-env") };
+        let (ai, count) = compose(stores, &config, overrides).await?;
+        doctors.register(ai.clone()).register(ConfigDoctor::new(config_dir)).register(ProfileCheck::new(count));
+        sc_ai::register(ops, crate::ops::surfaces(), ai.clone())?;
+        Ok(routes(ai, drain))
+    })
 }
 
 fn env_sources() -> Result<EnvSources, sc_error::Error> {
     let mut sources = EnvSources::new();
-    crate::env_sources::register(&mut sources)?;
+    env_sources::register(&mut sources)?;
     Ok(sources)
 }
 
@@ -160,18 +211,6 @@ fn apply_profile_overrides(
         profile.launch.env = sc_invoke::JobEnv::new(env);
     }
     Ok(())
-}
-
-/// Reads the configured names of diagnostic checks to skip.
-///
-/// # Errors
-/// Returns an error if the skip list is invalid.
-pub fn doctor_skip(config: &serde_json::Value) -> Result<Vec<String>, sc_error::Error> {
-    match config.get("skip_checks") {
-        None => Ok(Vec::new()),
-        Some(value) => serde_json::from_value(value.clone())
-            .map_err(|error| sc_config::codes::deserialize(error.to_string())),
-    }
 }
 
 /// Checks that configuration can be loaded from its actual directory.
@@ -217,24 +256,6 @@ impl sc_command::Doctor for ProfileCheck {
 mod tests {
     use super::*;
 
-    {% if db == "sqlite" %}
-    #[tokio::test]
-    async fn compose_registers_the_profile_count_and_actual_config_directory() {
-        let root = tempfile::tempdir().expect("project directory");
-        let directory = root.path().join("custom-config");
-        std::fs::create_dir_all(&directory).expect("config directory");
-        std::fs::write(directory.join("default.json"), include_str!("../../../config/default.json"))
-            .expect("config file");
-        let stores = service::Stores::open(root.path().join("app.db")).await.expect("stores");
-        let config = serde_json::json!({"profiles":{"local":{"backend":"codex","launch":{}}}});
-        let (_, doctors) = compose(&stores, &config, ProfileOverrides::default(), &directory)
-            .await.expect("AI composition");
-        let findings = doctors.run(sc_command::DoctorRequest { skip: vec!["ai".into()] }).await;
-        assert!(findings.iter().any(|finding| finding.message == "1 AI profiles configured"));
-        assert!(findings.iter().any(|finding| finding.message == "daemon configuration resolves"));
-    }
-    {% endif %}
-
     #[tokio::test]
     async fn config_doctor_reads_the_supplied_nondefault_directory() {
         use sc_command::Doctor;
@@ -250,7 +271,7 @@ mod tests {
 
     #[tokio::test]
     async fn environment_source_inclusion_chain_is_map_then_dotenv_then_config() {
-        let root = crate::env_sources::project();
+        let root = env_sources::project();
         let sources = env_sources().expect("built-in sources");
         let kind = sc_invoke::JobKind::new("ai-session").expect("job kind");
         let resolve = async |source: &str| {

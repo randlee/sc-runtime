@@ -185,8 +185,12 @@ pub(crate) async fn add(
     Ok(CronScheduleId { id: id.get() })
 }
 
-pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, Error> {
-    Ok(cron.list().await?.into_iter().map(schedule).collect())
+#[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
+#[serde(transparent)]
+pub(crate) struct CronSchedules(Vec<CronSchedule>);
+
+pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<CronSchedules, Error> {
+    Ok(CronSchedules(cron.list().await?.into_iter().map(schedule).collect()))
 }
 
 pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), Error> {
@@ -627,14 +631,14 @@ mod tests {
         use axum::{body::{Body, to_bytes}, http::Request};
         use tower::ServiceExt;
         let (cron, allow) = open_with_config(serde_json::json!({}));
+        let doctors = sc_command::Doctors::default();
         let built = crate::ops::registrations(
             crate::ops::Binding::Describe,
             #[cfg(feature = "scripts")]
             crate::ops::Binding::Describe,
             Some((crate::ops::Binding::Live(cron), allow)),
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            None,
-        ).expect("operation registration");
+            &doctors,
+        ).expect("operation registration").build().expect("built operations");
         let (router, _) = built.http.split_for_parts();
         let response = router.with_state(()).oneshot(
             Request::post("/ops/system.doctor").header("content-type", "application/json")

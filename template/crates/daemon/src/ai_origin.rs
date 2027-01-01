@@ -62,8 +62,7 @@ fn authorities_match(left: &Authority, right: &Authority) -> bool {
 }
 
 fn is_allowed_host(candidate: &Authority, allowed_hosts: &[String]) -> bool {
-    allowed_hosts.is_empty()
-        || allowed_hosts.iter().any(|entry| {
+    allowed_hosts.iter().any(|entry| {
             let Some(entry) = entry.parse::<Authority>().ok() else {
                 return false;
             };
