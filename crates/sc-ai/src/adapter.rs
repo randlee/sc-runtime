@@ -97,6 +97,8 @@ pub enum BackendEvent {
         tool_id: String,
         /// Whether it succeeded.
         ok: bool,
+        /// Bounded native tool output, without the native wire envelope.
+        output: String,
     },
     /// The backend asks for a decision.
     ApprovalRequested {
@@ -204,7 +206,7 @@ pub trait AiAdapter: Send + Sync {
     fn capabilities(&self) -> Capabilities;
 
     /// Check backend reachability without opening a chat session.
-    async fn check(&self, profile: &Profile) -> Result<(), Error>;
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error>;
 
     /// Binds a logical session; spawns or connects as the backend needs.
     ///
@@ -228,4 +230,16 @@ pub trait AiSessionHandle: Send {
 
     /// Releases the backend's resources.
     async fn close(&mut self) -> Result<(), Error>;
+}
+
+pub(crate) fn bounded(text: &str) -> String {
+    const MARKER: &str = "\n[truncated]";
+    if text.len() <= MAX_TEXT_BYTES {
+        return text.into();
+    }
+    let mut end = MAX_TEXT_BYTES - MARKER.len();
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{MARKER}", &text[..end])
 }

@@ -132,9 +132,9 @@ async fn supervise(
     let finish = async {
         let status = tokio::select! {
             biased;
+            result = tree.child.wait() => Some(result?),
             _ = spec::stop_reason(None, cancel) => None,
             _ = dropped => None,
-            result = tree.child.wait() => Some(result?),
         };
         if status.is_some() {
             tree.finish();
@@ -432,6 +432,30 @@ p.wait()"#,
             session.wait().await.unwrap(),
             SessionExit::Cancelled { .. }
         ));
+    }
+
+    #[tokio::test]
+    async fn already_exited_child_wins_over_cancellation() {
+        let _guard = hexide_testing::HangGuard::new();
+        let program =
+            crate::spec::resolve_program(if cfg!(windows) { "python" } else { "python3" }).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        let mut tree = process::spawn_tree(&ChildSpec {
+            program: &program,
+            args: vec!["-I".into(), "-c".into(), "pass".into()],
+            cwd: &cwd,
+            input: &[],
+            env: &Env::new(),
+        })
+        .unwrap()
+        .for_session();
+        assert!(tree.child.wait().await.unwrap().success());
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let (_stop, dropped) = oneshot::channel();
+        assert!(
+            matches!(supervise(tree, cancel, dropped).await.unwrap(), SessionExit::Exited { status, .. } if status.success())
+        );
     }
 
     #[tokio::test]

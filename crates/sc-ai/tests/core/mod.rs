@@ -7,6 +7,8 @@ use sc_runtime_db_sqlite::{
 use sc_storage::{StorageRow, Transactional};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
+mod codex;
+#[cfg(feature = "ollama")]
 mod ollama;
 
 struct Observer;
@@ -483,8 +485,8 @@ impl AiAdapter for GatedAdapter {
     fn capabilities(&self) -> Capabilities {
         self.fixture.capabilities()
     }
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
-        self.fixture.check(profile).await
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
+        self.fixture.check(profile, env).await
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         let rows =
@@ -724,7 +726,10 @@ async fn doctor_and_profile_list_use_registered_backend_capabilities() {
         .unwrap();
     let expected_error = crate::error::backend_unavailable("fixture");
     let expected = expected_error.fields();
-    assert_eq!(failed.message, expected.message);
+    assert_eq!(
+        failed.message,
+        "Profile down: backend unreachable not reachable"
+    );
     assert_eq!(failed.hint, expected.hints.join("\n"));
     assert_eq!(
         findings
@@ -865,8 +870,8 @@ impl AiAdapter for FaultAdapter {
     fn capabilities(&self) -> Capabilities {
         self.fixture.capabilities()
     }
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
-        self.fixture.check(profile).await
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
+        self.fixture.check(profile, env).await
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         if self.open_failure {
@@ -1003,8 +1008,8 @@ impl AiAdapter for AckGateAdapter {
     fn capabilities(&self) -> Capabilities {
         self.fixture.capabilities()
     }
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
-        self.fixture.check(profile).await
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
+        self.fixture.check(profile, env).await
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         let opened = self.fixture.open(binding).await?;

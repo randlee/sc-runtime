@@ -5,7 +5,7 @@ use std::sync::Arc;
 use api_types::{
     CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
-use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
+use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, ScheduleView};
 use sc_error::Error;
 #[cfg(test)]
 use sc_error::Error as InvokeError;
@@ -176,7 +176,7 @@ pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutp
     cron.trigger(&request.id.into()).await.map(CronOutput)
 }
 
-fn schedule(value: Schedule) -> CronSchedule {
+fn schedule(value: ScheduleView) -> CronSchedule {
     let job = value.job;
     CronSchedule {
         id: value.id.get(),
@@ -190,11 +190,7 @@ fn schedule(value: Schedule) -> CronSchedule {
         input: value.input,
         env_source: value.env_source,
         env_passthrough: value.env_passthrough,
-        env: value
-            .env
-            .names()
-            .map(|name| (name.to_owned(), "<redacted>".into()))
-            .collect(),
+        env_names: value.env_names,
         enabled: value.enabled,
         next_due_at: value.next_due_at.to_string(),
         last_run_at: value.last_run_at.map(|timestamp| timestamp.to_string()),
@@ -328,6 +324,28 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].env_passthrough, ["VISIBLE"]);
         assert!(rows[1].env_passthrough.is_empty());
+    }
+
+    #[tokio::test]
+    async fn remote_list_returns_only_sorted_environment_names() {
+        let (cron, allow) = open_with_config(default_cron_config());
+        let mut ops = sc_command::Ops::new();
+        crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron), allow);
+        let (router, _) = ops.build().expect("cron operations").http.split_for_parts();
+        let mut body = serde_json::to_value(schedule_body("private")).expect("cron request");
+        body["job"]["spec"]["env"] = json!({"TOKEN": "secret-token", "KEY": "secret-key"});
+        let (status, response) = post_json(router.clone(), api_types::CRON_ADD, body).await;
+        assert_eq!(status, 200, "{response}");
+        let (status, response) = post_json(router, api_types::CRON_LIST, json!({})).await;
+        assert_eq!(status, 200, "{response}");
+        let rows = response["data"].as_array().expect("cron list");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["env_names"], json!(["KEY", "TOKEN"]));
+        assert!(rows[0].get("env").is_none());
+        assert!(rows[0]["job"]["spec"].get("env").is_none());
+        let wire = response.to_string();
+        assert!(!wire.contains("secret-"));
+        assert!(!wire.contains("<redacted>"));
     }
 
     #[tokio::test]
@@ -771,13 +789,13 @@ mod wire_tests {
             (codes::timed_out("failure"), "timed_out"),
             (codes::cancelled("failure"), "cancelled"),
         ] {
-            let mut value: Schedule = serde_json::from_value(json!({
+            let mut value: ScheduleView = serde_json::from_value(json!({
                 "id": 1, "name": "wire", "cron": "0 * * * * *",
                 "job": {"kind": "process", "spec": {}, "timeout": {"secs": 1, "nanos": 7}},
                 "input": null, "enabled": true, "next_due_at": "2026-01-01T00:00:00Z",
                 "last_run_at": "2025-12-31T23:59:59Z", "last_error": null,
                 "env_source": "project", "env_passthrough": ["PATH"],
-                "env": {"TOKEN": "<redacted>"}
+                "env_names": ["TOKEN"]
             }))
             .expect("schedule wire");
             let expected_message = error.message().into_owned();
@@ -798,16 +816,6 @@ mod wire_tests {
                 live["job"]
             );
         }
-        let value: Schedule = serde_json::from_value(json!({
-            "id": 1, "name": "wire", "cron": "0 * * * * *",
-            "job": {"kind": "process", "spec": {}, "timeout": {"secs": 1, "nanos": 0}},
-            "input": null, "enabled": true, "next_due_at": "2026-01-01T00:00:00Z",
-            "last_run_at": null, "last_error": null, "env": {"TOKEN": "secret"}
-        }))
-        .expect("schedule wire");
-        let mirror = serde_json::to_value(schedule(value)).expect("mirror wire");
-        assert_eq!(mirror["env"]["TOKEN"], "<redacted>");
-        assert!(!mirror.to_string().contains("secret"));
         let output: sc_invoke::Output = vec![json!({"row": 1}), Value::Null];
         let wire = serde_json::to_value(&output).expect("live output");
         let mirror: CronOutput = serde_json::from_value(wire.clone()).expect("output mirror");

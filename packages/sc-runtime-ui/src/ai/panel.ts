@@ -13,12 +13,11 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
 import USelect from "@nuxt/ui/components/Select.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
-import type { AppClient } from "../client.js";
+import type { AppClient, ScError } from "../client.js";
 import type {
   AiApproval,
   AiDecision,
   AiEvent,
-  AiEventsPage,
   AiProfile,
   AiSessionSnapshot,
 } from "./types.js";
@@ -28,9 +27,16 @@ export interface AiPanelProps {
   baseUrl?: string;
 }
 
-type Envelope<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: { message: string } };
+type Envelope<T> = { ok: true; data: T } | { ok: false; error: ScError };
+
+class PanelError extends Error {
+  constructor(
+    message: string,
+    readonly hints: string[],
+  ) {
+    super(message);
+  }
+}
 
 type TimelineEntry =
   | {
@@ -52,7 +58,6 @@ type TimelineEntry =
 
 const STORAGE_KEY = "sc-runtime-ui:ai-session";
 const EVENT_VERSION = 1;
-const PAGE_SIZE = 100;
 
 function isSnapshot(value: unknown): value is AiSessionSnapshot {
   if (typeof value !== "object" || value === null) return false;
@@ -79,6 +84,19 @@ function isEvent(value: unknown): value is AiEvent {
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function approvalLabel(state: AiApproval["state"]): string {
+  switch (state) {
+    case "approved":
+      return "acknowledged";
+    case "expired":
+      return "Expired";
+    case "unknown":
+      return "Unknown";
+    default:
+      return state;
+  }
 }
 
 function active(snapshot: AiSessionSnapshot | null): boolean {
@@ -110,6 +128,7 @@ export const AiPanel = defineComponent({
     const composing = ref(false);
     const busy = ref(false);
     const error = ref("");
+    const errorHints = ref<string[]>([]);
     const streamState = ref<"connecting" | "connected" | "disconnected">(
       "connecting",
     );
@@ -120,6 +139,25 @@ export const AiPanel = defineComponent({
     let disposed = false;
 
     const storageKey = sessionStorageKey(props.baseUrl);
+
+    function clearError(): void {
+      error.value = "";
+      errorHints.value = [];
+    }
+
+    function setError(cause: unknown): void {
+      error.value = errorText(cause);
+      errorHints.value = cause instanceof PanelError ? cause.hints : [];
+    }
+
+    function announcement(): string {
+      const run = session.value?.runs.at(-1);
+      const runState = run?.state ?? streamState.value;
+      const available = approvals.value.filter(
+        (approval) => approval.state === "pending",
+      ).length;
+      return `${runState}. ${available} approval${available === 1 ? "" : "s"} available.`;
+    }
 
     function storeSession(snapshot: AiSessionSnapshot | null): void {
       if (snapshot === null) {
@@ -143,7 +181,8 @@ export const AiPanel = defineComponent({
         op,
         input,
       )) as Envelope<T>;
-      if (!result.ok) throw new Error(result.error.message);
+      if (!result.ok)
+        throw new PanelError(result.error.message, result.error.hints);
       return result.data;
     }
 
@@ -297,27 +336,6 @@ export const AiPanel = defineComponent({
       persistSession();
     }
 
-    async function replay(): Promise<void> {
-      const current = session.value;
-      if (current === null) return;
-      let cursor = 0;
-      while (!disposed) {
-        const page = await call<AiEventsPage>("ai.events_after", {
-          session_id: current.session_id,
-          cursor,
-          limit: PAGE_SIZE,
-        });
-        if (page.version !== EVENT_VERSION)
-          throw new Error(`Unsupported AI event version ${page.version}`);
-        for (const event of page.events)
-          applyEvent({ ...event, version: page.version });
-        if (!page.has_more) return;
-        if (page.next_cursor <= cursor)
-          throw new Error("AI event replay did not advance its cursor");
-        cursor = page.next_cursor;
-      }
-    }
-
     function eventUrl(): string {
       if (session.value === null) throw new Error("No AI session is selected");
       const base = props.baseUrl.replace(/\/$/, "");
@@ -341,7 +359,7 @@ export const AiPanel = defineComponent({
           if (!isEvent(payload)) throw new Error("Invalid AI event frame");
           applyEvent(payload);
         } catch (cause) {
-          error.value = errorText(cause);
+          setError(cause);
           streamState.value = "disconnected";
           source?.close();
         }
@@ -353,11 +371,10 @@ export const AiPanel = defineComponent({
 
     async function connect(): Promise<void> {
       try {
-        error.value = "";
-        await replay();
+        clearError();
         openStream();
       } catch (cause) {
-        error.value = errorText(cause);
+        setError(cause);
         streamState.value = "disconnected";
       }
     }
@@ -383,7 +400,7 @@ export const AiPanel = defineComponent({
           streamState.value = "disconnected";
         }
       } catch (cause) {
-        error.value = errorText(cause);
+        setError(cause);
         streamState.value = "disconnected";
       }
     }
@@ -391,7 +408,7 @@ export const AiPanel = defineComponent({
     async function createSession(): Promise<void> {
       if (selectedProfile.value === "" || busy.value) return;
       busy.value = true;
-      error.value = "";
+      clearError();
       try {
         source?.close();
         session.value = await call<AiSessionSnapshot>("ai.create", {
@@ -407,7 +424,7 @@ export const AiPanel = defineComponent({
         await nextTick();
         document.querySelector<HTMLElement>(".sc-ai-panel textarea")?.focus();
       } catch (cause) {
-        error.value = errorText(cause);
+        setError(cause);
       } finally {
         busy.value = false;
       }
@@ -423,7 +440,7 @@ export const AiPanel = defineComponent({
       )
         return;
       busy.value = true;
-      error.value = "";
+      clearError();
       try {
         const result = await call<{ run_id: number }>("ai.send", {
           request_id: crypto.randomUUID(),
@@ -440,9 +457,9 @@ export const AiPanel = defineComponent({
         }
         storeSession(session.value);
         draft.value = "";
-        await replay();
+        await connect();
       } catch (cause) {
-        error.value = errorText(cause);
+        setError(cause);
       } finally {
         busy.value = false;
       }
@@ -451,7 +468,7 @@ export const AiPanel = defineComponent({
     async function stop(): Promise<void> {
       if (session.value === null || busy.value) return;
       busy.value = true;
-      error.value = "";
+      clearError();
       try {
         const result = await call<{
           run_id: number | null;
@@ -464,9 +481,9 @@ export const AiPanel = defineComponent({
           if (run !== undefined) run.state = result.state;
         }
         storeSession(session.value);
-        await replay();
+        await connect();
       } catch (cause) {
-        error.value = errorText(cause);
+        setError(cause);
       } finally {
         busy.value = false;
       }
@@ -479,7 +496,7 @@ export const AiPanel = defineComponent({
       if (session.value === null || approval.state !== "pending" || busy.value)
         return;
       busy.value = true;
-      error.value = "";
+      clearError();
       try {
         const result = await call<{ state: AiApproval["state"] }>("ai.decide", {
           session_id: session.value.session_id,
@@ -490,7 +507,7 @@ export const AiPanel = defineComponent({
         approval.state = result.state;
         persistSession();
       } catch (cause) {
-        error.value = errorText(cause);
+        setError(cause);
       } finally {
         busy.value = false;
       }
@@ -547,7 +564,7 @@ export const AiPanel = defineComponent({
                   h("h2", { class: "text-lg font-semibold" }, "AI chat"),
                   h(
                     "p",
-                    { "aria-live": "polite", "data-testid": "stream-state" },
+                    { "data-testid": "stream-state" },
                     current === null
                       ? "No session"
                       : streamState.value === "connected"
@@ -566,6 +583,16 @@ export const AiPanel = defineComponent({
                   { default: () => "Reconnect" },
                 ),
               ]),
+              h(
+                "p",
+                {
+                  "aria-live": "polite",
+                  "aria-atomic": "true",
+                  class: "sr-only",
+                  "data-testid": "panel-announcements",
+                },
+                announcement(),
+              ),
               current === null
                 ? h(
                     UCard,
@@ -634,7 +661,7 @@ export const AiPanel = defineComponent({
                             class: "sc-ai-panel__transcript",
                             role: "log",
                             "aria-label": "Conversation transcript",
-                            "aria-live": "polite",
+                            "aria-live": "off",
                             onScroll,
                           },
                           timeline.value.map((entry) => {
@@ -714,9 +741,9 @@ export const AiPanel = defineComponent({
                                   h(
                                     "p",
                                     {
-                                      "aria-label": `Approval status ${approval.state}`,
+                                      "aria-label": `Approval status ${approvalLabel(approval.state)}`,
                                     },
-                                    approval.state,
+                                    approvalLabel(approval.state),
                                   ),
                                   approval.state === "pending"
                                     ? h(
@@ -730,6 +757,7 @@ export const AiPanel = defineComponent({
                                             UButton,
                                             {
                                               "aria-label": "Approve request",
+                                              disabled: busy.value,
                                               onClick: () =>
                                                 void decide(
                                                   approval,
@@ -743,6 +771,7 @@ export const AiPanel = defineComponent({
                                             {
                                               "aria-label": "Decline request",
                                               color: "neutral",
+                                              disabled: busy.value,
                                               onClick: () =>
                                                 void decide(
                                                   approval,
@@ -811,11 +840,12 @@ export const AiPanel = defineComponent({
                   ),
               error.value === ""
                 ? null
-                : h(
-                    "p",
-                    { class: "sc-ai-panel__error", role: "alert" },
-                    error.value,
-                  ),
+                : h("div", { class: "sc-ai-panel__error", role: "alert" }, [
+                    h("p", error.value),
+                    ...errorHints.value.map((hint) =>
+                      h("p", { "data-testid": "error-hint", key: hint }, hint),
+                    ),
+                  ]),
               h("div", { id: portalTargetId, class: "sc-ai-panel__portals" }),
             ]),
         },

@@ -1,5 +1,5 @@
 //! Saved schedule diagnostics. [REQ-CRON-0126, ANC-014]
-use crate::{Cron, Schedule, validate_cwd};
+use crate::{Cron, CwdRule, Schedule, cwd_rule, validate_cwd};
 use sc_command::{Doctor, DoctorLevel, Finding};
 use sc_invoke::{Env, EnvSourceName, EnvSources};
 use sc_storage::{Transactional, Writer};
@@ -14,7 +14,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Doctor for Cron<S> {
 
     fn check(&self) -> Pin<Box<dyn Future<Output = Vec<Finding>> + Send + '_>> {
         Box::pin(async move {
-            let Ok(rows) = self.list().await else {
+            let Ok(rows) = self.rows().await else {
                 return vec![Finding {
                     level: DoctorLevel::Error,
                     message: "Cron could not read saved schedules.".into(),
@@ -54,37 +54,39 @@ impl<S: Writer<Schedule> + Transactional + 'static> Doctor for Cron<S> {
 async fn inspect(row: &Schedule, sources: &EnvSources) -> Vec<String> {
     let mut problems = Vec::new();
     let spec = &row.job.spec;
-    if let Some(name) = row.env_source.as_deref().filter(|name| *name != "map") {
-        let selected = EnvSourceName::new(name)
-            .ok()
-            .filter(|key| sources.get(key).is_some());
-        if selected.is_none() {
-            problems.push("environment source is not registered".into());
-        }
-        match validate_cwd(spec, true).await {
-            Err(_) => problems.push("cwd is missing or outside a Git work tree".into()),
-            Ok(cwd) => {
-                if let Some(source) = selected
-                    && sources
-                        .resolve(
-                            &row.job.kind,
-                            Some(Path::new(&cwd)),
-                            Some(&source),
-                            &[],
-                            &row.env,
-                            &Env::new(),
-                        )
-                        .await
-                        .is_err()
-                {
-                    problems.push("environment source could not be read".into());
+    match cwd_rule(spec, row.env_source.as_deref()) {
+        CwdRule::WorkTree(name) => {
+            let selected = EnvSourceName::new(name)
+                .ok()
+                .filter(|key| sources.get(key).is_some());
+            if selected.is_none() {
+                problems.push("environment source is not registered".into());
+            }
+            match validate_cwd(spec, true).await {
+                Err(_) => problems.push("cwd is missing or outside a Git work tree".into()),
+                Ok(cwd) => {
+                    if let Some(source) = selected
+                        && sources
+                            .resolve(
+                                &row.job.kind,
+                                Some(Path::new(&cwd)),
+                                Some(&source),
+                                &[],
+                                &row.env,
+                                &Env::new(),
+                            )
+                            .await
+                            .is_err()
+                    {
+                        problems.push("environment source could not be read".into());
+                    }
                 }
             }
         }
-    } else if spec.get("cwd").is_some_and(|cwd| !cwd.is_null())
-        && validate_cwd(spec, false).await.is_err()
-    {
-        problems.push("cwd is missing or not an absolute directory".into());
+        CwdRule::Directory if validate_cwd(spec, false).await.is_err() => {
+            problems.push("cwd is missing or not an absolute directory".into())
+        }
+        CwdRule::Directory | CwdRule::Unspecified => {}
     }
     for key in &row.env_passthrough {
         if key.is_empty() || key.contains(['=', '\0']) {

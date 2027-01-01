@@ -145,7 +145,7 @@ pub(crate) fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
 }
 pub(crate) async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
     tree.kill_started = Some(std::time::Instant::now());
-    let kill_error = tree.child.start_kill().err();
+    let kill_error = kill_error(tree.child.start_kill());
     let reaped = reap_status(async {
         tree.child.wait().await?;
         tree.reaped = true;
@@ -155,6 +155,17 @@ pub(crate) async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
     // A completed async attempt has already spent its grace period.
     tree.session = false;
     termination_result(kill_error, reaped)
+}
+fn kill_error(result: io::Result<()>) -> Option<io::Error> {
+    result.err().filter(|error| !missing_group(error))
+}
+#[cfg(unix)]
+fn missing_group(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(libc::ESRCH)
+}
+#[cfg(not(unix))]
+fn missing_group(_: &io::Error) -> bool {
+    false
 }
 async fn reap_status(wait: impl Future<Output = io::Result<()>>) -> io::Result<()> {
     tokio::time::timeout(REAP_GRACE, wait)
@@ -279,6 +290,20 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.to_string().contains("reap failed: wait denied"));
+    }
+
+    #[test]
+    fn only_a_missing_process_group_is_a_benign_kill_failure() {
+        assert!(kill_error(Ok(())).is_none());
+        #[cfg(unix)]
+        assert!(kill_error(Err(io::Error::from_raw_os_error(libc::ESRCH))).is_none());
+        assert!(kill_error(Err(io::Error::from(io::ErrorKind::NotFound))).is_some());
+        assert_eq!(
+            kill_error(Err(io::Error::from(io::ErrorKind::PermissionDenied)))
+                .unwrap()
+                .kind(),
+            io::ErrorKind::PermissionDenied
+        );
     }
 
     #[cfg(unix)]

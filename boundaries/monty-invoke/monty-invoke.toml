@@ -18,7 +18,7 @@ roots = []
 [dependencies]
 allowed_dependents = ["sc-script"]
 allowed_dependencies = ["async-trait", "monty", "monty-types", "sc-error", "sc-invoke", "serde_json", "sha2", "tokio", "tokio-util"]
-allowed_dev_dependencies = ["hexide-testing", "tokio"]
+allowed_dev_dependencies = ["hexide-testing", "tempfile", "tokio"]
 forbidden_edges = []
 
 [references]

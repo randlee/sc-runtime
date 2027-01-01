@@ -19,7 +19,7 @@ use std::{
     pin::Pin,
     sync::{Arc, Mutex},
 };
-use tokio::sync::{Mutex as AsyncMutex, Notify, oneshot, watch};
+use tokio::sync::{Mutex as AsyncMutex, Notify, broadcast, oneshot};
 
 pub const AI_CREATE: &str = "ai.create";
 pub const AI_SEND: &str = "ai.send";
@@ -59,7 +59,7 @@ struct Live {
 
 pub struct Ai<S> {
     store: Arc<S>,
-    pub(crate) events: watch::Sender<u64>,
+    pub(crate) events: broadcast::Sender<SessionId>,
     profiles: Arc<BTreeMap<String, Profile>>,
     adapters: AdapterRegistry,
     sources: sc_invoke::EnvSources,
@@ -93,6 +93,7 @@ type TxResult<'a, R> = Pin<Box<dyn Future<Output = Result<R, Error>> + Send + 'a
 impl<S: AiStore> Ai<S> {
     async fn tx<D: Clone + Send + 'static, R: Send>(
         &self,
+        session: Option<SessionId>,
         data: D,
         mut produce: impl for<'t> FnMut(&'t mut S::Tx, D) -> TxResult<'t, R> + Send,
     ) -> Result<R, Error> {
@@ -100,8 +101,9 @@ impl<S: AiStore> Ai<S> {
             .store
             .transaction(move |tx| produce(tx, data.clone()))
             .await?;
-        self.events
-            .send_modify(|version| *version = version.wrapping_add(1));
+        if let Some(session) = session {
+            let _ = self.events.send(session);
+        }
         Ok(result)
     }
     /// Validate profiles and recover unfinished work without redispatching it.
@@ -122,7 +124,7 @@ impl<S: AiStore> Ai<S> {
         }
         let ai = Self {
             store: Arc::new(store),
-            events: watch::channel(0).0,
+            events: broadcast::channel(256).0,
             profiles: Arc::new(profiles),
             adapters,
             sources,
@@ -162,10 +164,7 @@ impl<S: AiStore> Ai<S> {
             .profiles
             .get(&request.profile)
             .ok_or_else(|| profile_not_found(&request.profile))?;
-        self.adapters
-            .get(&profile.backend)
-            .ok_or_else(|| backend_unavailable(profile.backend.as_str()))?
-            .validate_profile(profile)?;
+        self.check_profile(profile).await?;
         let template = Session {
             id: SessionId(0),
             request_id: request.request_id.clone(),
@@ -179,7 +178,7 @@ impl<S: AiStore> Ai<S> {
             created_ms: self.host.now_ms(),
         };
         let result = self
-            .tx(template, |tx, template| {
+            .tx(None, template, |tx, template| {
                 Box::pin(async move {
                     let filter =
                         Filter::all().eq("request_id", V::Text(template.request_id.0.clone()));
@@ -271,7 +270,7 @@ impl<S: AiStore> Ai<S> {
     }
     async fn accept(&self, request: SendRequest) -> Result<(SendResponse, Session), Error> {
         let now = self.host.now_ms();
-        self.tx(request, |tx, request| {
+        self.tx(Some(request.session_id), request, |tx, request| {
             Box::pin(async move {
                 let session = session_in(tx, request.session_id).await?;
                 let repeated =
@@ -381,6 +380,36 @@ impl<S: AiStore> Ai<S> {
         }
         Ok(response)
     }
+    async fn profile_env(&self, profile: &Profile) -> Result<sc_invoke::Env, Error> {
+        let kind = sc_invoke::JobKind::new("process")?;
+        let caller = sc_invoke::Env::new();
+        let launch = &profile.launch;
+        let cwd = launch
+            .cwd
+            .as_deref()
+            .or_else(|| profile.workspace.as_deref().map(std::path::Path::new));
+        Ok(self
+            .sources
+            .resolve(
+                &kind,
+                cwd,
+                launch.env_source.as_ref(),
+                &launch.env_passthrough,
+                &launch.env,
+                &caller,
+            )
+            .await?
+            .into_owned())
+    }
+    async fn check_profile(&self, profile: &Profile) -> Result<(), Error> {
+        let adapter = self
+            .adapters
+            .get(&profile.backend)
+            .ok_or_else(|| backend_unavailable(profile.backend.as_str()))?;
+        adapter.validate_profile(profile)?;
+        let env = self.profile_env(profile).await?;
+        adapter.check(profile, &env).await
+    }
     async fn open_handle(&self, session: &Session) -> Result<Box<dyn AiSessionHandle>, Error> {
         let mut profile = self
             .profiles
@@ -389,21 +418,7 @@ impl<S: AiStore> Ai<S> {
             .clone();
         profile.backend = session.backend.clone();
         profile.workspace = session.workspace.clone();
-        let kind = sc_invoke::JobKind::new("process")?;
-        let caller = sc_invoke::Env::new();
-        let launch = &profile.launch;
-        let env = self
-            .sources
-            .resolve(
-                &kind,
-                launch.cwd.as_deref(),
-                launch.env_source.as_ref(),
-                &launch.env_passthrough,
-                &launch.env,
-                &caller,
-            )
-            .await?
-            .into_owned();
+        let env = self.profile_env(&profile).await?;
         let adapter = self
             .adapters
             .get(&session.backend)
@@ -418,7 +433,7 @@ impl<S: AiStore> Ai<S> {
             .await?;
         let native_ref = opened.native_ref.clone();
         let id = session.id;
-        self.tx(native_ref, |tx, native_ref| {
+        self.tx(Some(id), native_ref, |tx, native_ref| {
             Box::pin(async move {
                 let mut session = session_in(tx, id).await?;
                 session.native_ref = native_ref;
@@ -440,7 +455,7 @@ impl<S: AiStore> Ai<S> {
         }
         let now = self.host.now_ms();
         let id = session.id;
-        self.tx((), |tx, ()| {
+        self.tx(Some(id), (), |tx, ()| {
             Box::pin(async move {
                 let mut run = get_or(tx.get::<Run>(&key(run_id.0)), || {
                     sc_storage::codes::schema_mismatch("AI run is missing")
@@ -508,7 +523,7 @@ impl<S: AiStore> Ai<S> {
 impl<S: AiStore> Ai<S> {
     async fn append(&self, id: SessionId, run: RunId, payload: EventPayload) -> Result<(), Error> {
         let now = self.host.now_ms();
-        self.tx(payload, |tx, payload| {
+        self.tx(Some(id), payload, |tx, payload| {
             Box::pin(async move {
                 let current = get_or(tx.get::<Run>(&key(run.0)), outcome_unknown).await?;
                 if !current.state.is_active() {
@@ -556,7 +571,7 @@ impl<S: AiStore> Ai<S> {
         code: Option<String>,
     ) -> Result<(), Error> {
         let now = self.host.now_ms();
-        self.tx(code, |tx, code| {
+        self.tx(Some(id), code, |tx, code| {
             Box::pin(async move {
                 let mut run = get_or(tx.get::<Run>(&key(run_id.0)), || {
                     sc_storage::codes::schema_mismatch("AI run is missing")
@@ -594,7 +609,7 @@ impl<S: AiStore> Ai<S> {
     }
     async fn recover(&self) -> Result<(), Error> {
         let now = self.host.now_ms();
-        self.tx((), |tx, ()| {
+        self.tx(None, (), |tx, ()| {
             Box::pin(async move {
                 let active = Filter::all().r#in(
                     "state",
@@ -638,6 +653,7 @@ impl<S: AiStore> Ai<S> {
     ) -> Result<(), Error> {
         let now = self.host.now_ms();
         self.tx(
+            Some(id),
             (native_request, summary),
             |tx, (native_request, summary)| {
                 Box::pin(async move {
@@ -696,11 +712,16 @@ impl<S: AiStore> Ai<S> {
                     input,
                 }
             }
-            BackendEvent::ToolFinished { tool_id, ok } => {
+            BackendEvent::ToolFinished {
+                tool_id,
+                ok,
+                output,
+            } => {
                 let next = tools.len() as u64 + 1;
                 EventPayload::ToolFinished {
                     tool_id: *tools.entry(tool_id).or_insert(next),
                     ok,
+                    output,
                 }
             }
             BackendEvent::ApprovalRequested {
@@ -800,7 +821,7 @@ impl<S: AiStore> Ai<S> {
     }
     async fn cancel_accepted(&self, id: SessionId) -> Result<Option<RunId>, Error> {
         let now = self.host.now_ms();
-        self.tx((), |tx, ()| {
+        self.tx(Some(id), (), |tx, ()| {
             Box::pin(async move {
                 session_in(tx, id).await?;
                 let accepted = by_session(id).eq("state", crate::store::text(&RunState::Accepted)?);
@@ -832,7 +853,7 @@ impl<S: AiStore> Ai<S> {
         .await
     }
     async fn reserve_decision(&self, request: DecideRequest) -> Result<Approval, Error> {
-        self.tx(request, |tx, request| {
+        self.tx(Some(request.session_id), request, |tx, request| {
             Box::pin(async move {
                 let session = session_in(tx, request.session_id).await?;
                 if session.decision_token != request.decision_token {
@@ -879,23 +900,27 @@ impl<S: AiStore> Ai<S> {
             Decision::Decline => ApprovalState::Declined,
         };
         approval.resolved_ms = Some(self.host.now_ms());
-        self.tx(approval.clone(), |tx, approval| {
-            Box::pin(async move {
-                tx.upsert(&approval).await?;
-                append_in(
-                    tx,
-                    approval.session_id,
-                    Some(approval.run_id),
-                    EventPayload::ApprovalResolved {
-                        approval_id: approval.id,
-                        decision: request.decision,
-                    },
-                    approval.resolved_ms.unwrap_or(approval.requested_ms),
-                )
-                .await
-                .map(|_| ())
-            })
-        })
+        self.tx(
+            Some(approval.session_id),
+            approval.clone(),
+            |tx, approval| {
+                Box::pin(async move {
+                    tx.upsert(&approval).await?;
+                    append_in(
+                        tx,
+                        approval.session_id,
+                        Some(approval.run_id),
+                        EventPayload::ApprovalResolved {
+                            approval_id: approval.id,
+                            decision: request.decision,
+                        },
+                        approval.resolved_ms.unwrap_or(approval.requested_ms),
+                    )
+                    .await
+                    .map(|_| ())
+                })
+            },
+        )
         .await?;
         Ok(DecideResponse {
             approval_id: approval.id,
@@ -914,10 +939,7 @@ impl<S: AiStore> Doctor for Ai<S> {
         Box::pin(async move {
             let mut findings = Vec::new();
             for (id, profile) in self.profiles.iter() {
-                let result = match self.adapters.get(&profile.backend) {
-                    Some(adapter) => adapter.check(profile).await,
-                    None => Err(backend_unavailable(profile.backend.as_str())),
-                };
+                let result = self.check_profile(profile).await;
                 findings.push(match result {
                     Ok(()) => Finding {
                         level: DoctorLevel::Ok,
@@ -931,7 +953,14 @@ impl<S: AiStore> Doctor for Ai<S> {
                         let fields = error.fields();
                         Finding {
                             level: DoctorLevel::Error,
-                            message: fields.message.into_owned(),
+                            message: if error.code() == crate::error::BACKEND_UNAVAILABLE {
+                                format!(
+                                    "Profile {id}: backend {} not reachable",
+                                    profile.backend.as_str()
+                                )
+                            } else {
+                                format!("Profile {id}: {}", fields.message)
+                            },
                             hint: fields.hints.join("\n"),
                         }
                     }

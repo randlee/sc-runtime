@@ -86,9 +86,10 @@ impl Decoder {
     }
 
     fn record(line: &[u8], sink: &EventSink) -> Result<bool, Error> {
-        let record: Record = serde_json::from_slice(line).map_err(|_| unavailable())?;
-        if record.error.is_some() {
-            return Err(unavailable());
+        let record: Record =
+            serde_json::from_slice(line).map_err(|error| unavailable().with_source(error))?;
+        if let Some(error) = record.error {
+            return Err(unavailable().with_field("backend_error", error));
         }
         if let Some(message) = record.message
             && !message.content.is_empty()
@@ -112,14 +113,17 @@ pub(super) async fn chat(
         .json(&request)
         .send()
         .await
-        .map_err(|_| unavailable())?;
-    if !response.status().is_success() {
-        return Err(unavailable());
-    }
+        .map_err(|error| unavailable().with_source(error))?;
+    let response = response
+        .error_for_status()
+        .map_err(|error| unavailable().with_source(error))?;
     let mut stream = response.bytes_stream();
     let mut decoder = Decoder::default();
     while let Some(chunk) = stream.next().await {
-        if decoder.push(&chunk.map_err(|_| unavailable())?, sink)? {
+        if decoder.push(
+            &chunk.map_err(|error| unavailable().with_source(error))?,
+            sink,
+        )? {
             return Ok(());
         }
     }

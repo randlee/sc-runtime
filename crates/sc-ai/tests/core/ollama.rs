@@ -16,6 +16,22 @@ async fn ollama_service(db: SharedDb, stub: &Stub, model: Option<String>) -> Ai<
 }
 
 #[tokio::test]
+async fn doctor_identifies_unreachable_ollama_profile() {
+    let _guard = hexide_testing::HangGuard::new();
+    let stub = Stub::new(vec![], 500).await;
+    let (_dir, db) = database();
+    let ai = ollama_service(db, &stub, Some("fixture-model".into())).await;
+    let findings = ai.check().await;
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].level, DoctorLevel::Error);
+    assert_eq!(
+        findings[0].message,
+        "Profile local: backend ollama not reachable"
+    );
+    assert!(!findings[0].hint.is_empty());
+}
+
+#[tokio::test]
 async fn missing_model_is_rejected_before_creating_a_session() {
     let _guard = hexide_testing::HangGuard::new();
     let stub = Stub::new(vec![], 200).await;
