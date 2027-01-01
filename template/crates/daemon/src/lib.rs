@@ -25,11 +25,11 @@ mod env_sources;
 pub mod observability;
 pub mod ops;
 pub mod routes;
+{% if mcp_app %}#[cfg(feature = "mcp-app")] pub mod view;{% endif %}
 {% if ai %}
 {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
 pub mod ai;
 {% endif %}
-{% if mcp_app %}#[cfg(feature = "mcp-app")] pub mod view;{% endif %}
 
 use std::path::PathBuf;
 

@@ -82,7 +82,13 @@ class CronEnvironmentTests(unittest.TestCase):
                 }
                 self.assertEqual(
                     driver["validate"](schema, answers),
-                    {**answers, "licence": "MIT", "script_endpoints": True},
+                    # Phase N 4.1 / D17: enabling cron does not opt into AI.
+                    {
+                        **answers,
+                        "licence": "MIT",
+                        "script_endpoints": True,
+                        "ai": False,
+                    },
                 )
 
         rejected = ("none", "postgres", "mysql", None)

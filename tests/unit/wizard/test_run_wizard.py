@@ -98,9 +98,11 @@ class RunnerTests(unittest.TestCase):
                 raise ImportError("no jsonschema")
             return real_import(name, *args, **kwargs)
 
-        with mock.patch("builtins.__import__", side_effect=fake_import):
-            with self.assertRaises(self.runner.WizardError) as raised:
-                self.runner.validate_answers(self.fixture, self.schema)
+        with (
+            mock.patch("builtins.__import__", side_effect=fake_import),
+            self.assertRaises(self.runner.WizardError) as raised,
+        ):
+            self.runner.validate_answers(self.fixture, self.schema)
         self.assertEqual(raised.exception.code, "GEN.TOOL_MISSING")
         self.assertEqual(
             raised.exception.recovery,
@@ -171,7 +173,8 @@ cat << 'EOF'
         if writes:
             self.assertEqual(
                 json.loads(output.read_text(encoding="utf-8")),
-                {**self.fixture, "script_endpoints": True},
+                # Phase N 4.1 / D17: an omitted AI option defaults to false.
+                {**self.fixture, "script_endpoints": True, "ai": False},
             )
             self.runner.validate_answers(
                 json.loads(output.read_text(encoding="utf-8")), self.schema
