@@ -14,9 +14,11 @@ async fn failed_envelope_without_a_class_uses_default_status() {
     };
     let failure = serde_json::json!({"ok": false, "error": {"message": "failure"}});
     let expected = failure.clone();
-    let (code, text) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure.clone())))
-        .await
-        .expect("operation");
+    let (code, text) = execute_inner(operation, async |_, _, _, _| {
+        Ok(Reply::Value(failure.clone()))
+    })
+    .await
+    .expect("operation");
     assert_eq!(code, ExitCode::from(1));
     assert_eq!(
         serde_json::from_str::<Value>(&text).expect("envelope"),
@@ -34,9 +36,11 @@ async fn failed_envelope_uses_error_class_status() {
         extension: None,
     };
     let failure = serde_json::json!({"ok": false, "error": {"class": "ARGUMENT"}});
-    let (code, _) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure.clone())))
-        .await
-        .expect("operation");
+    let (code, _) = execute_inner(operation, async |_, _, _, _| {
+        Ok(Reply::Value(failure.clone()))
+    })
+    .await
+    .expect("operation");
     assert_eq!(code, ExitCode::from(2));
 }
 
@@ -115,9 +119,16 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
 #[tokio::test]
 async fn extension_registry_dispatches_and_writes_without_ai() {
     let _guard = hexide_testing::HangGuard::new();
-    fn handle<'a>(matches: &'a clap::ArgMatches, output: &'a mut dyn std::io::Write) -> ExtensionResult<'a> {
+    fn handle<'a>(
+        matches: &'a clap::ArgMatches,
+        output: &'a mut dyn std::io::Write,
+    ) -> ExtensionResult<'a> {
         Box::pin(async move {
-            let value = matches.subcommand_matches("echo").expect("echo").get_one::<String>("value").expect("value");
+            let value = matches
+                .subcommand_matches("echo")
+                .expect("echo")
+                .get_one::<String>("value")
+                .expect("value");
             writeln!(output, "{value}").expect("write");
             output.flush().expect("flush");
             Ok(ExitCode::SUCCESS)
@@ -131,7 +142,21 @@ async fn extension_registry_dispatches_and_writes_without_ai() {
         .try_get_matches_from([APP_NAME, "echo", "controlled"])
         .expect("extension command");
     let mut captured = Vec::new();
-    let code = execute_extension(&registry, &matches, &mut captured).await.expect("dispatch");
+    let code = execute_extension(&registry, &matches, &mut captured)
+        .await
+        .expect("dispatch");
     assert_eq!(code, ExitCode::SUCCESS);
     assert_eq!(captured, b"controlled\n");
+}
+
+#[test]
+fn doctor_is_a_base_command_with_explicit_skip_names() {
+    let args = ["doctor", "--skip", "one,two", "--json"].map(String::from);
+    let Command::Op(operation) = parse(&args).expect("doctor without AI") else {
+        panic!("doctor is an operation");
+    };
+    assert_eq!(operation.path, "/ops/system.doctor");
+    assert_eq!(operation.body, serde_json::json!({"skip": ["one", "two"]}));
+    assert!(operation.json);
+    assert!(operation.extension.is_none());
 }

@@ -165,9 +165,9 @@ Use `ai stop` to interrupt a run. For an approval, `ai decide` needs the
 session ID, approval ID, decision token and an `approve` or `decline` decision.
 The browser consumes server-sent events at `/ai/sessions/{session_id}/events`.
 
-The generated AI build exposes `system.doctor` as `doctor`. Inspect findings
-for profile and configuration problems. The CLI's comma-separated `--skip`
-names combine with `ai.skip_checks`. For a custom application, register checks
+The generated CLI exposes `system.doctor` as `doctor`, including with AI
+disabled. Inspect findings for profile and configuration problems. The CLI's
+comma-separated `--skip` names combine with `doctor.skip_checks`. For a custom application, register checks
 on `sc_command::Doctors` and call `add_to` on the operation registry. Share
 the registry with the runtime via `.doctors(...)`. For verified MCP session
 counts, pass the same session manager used by the MCP service to

@@ -16,8 +16,6 @@ enum AiCommands {
         #[command(subcommand)]
         action: AiAction,
     },
-    /// Run the generated daemon's registered diagnostic checks.
-    Doctor(api_types::ai::DoctorRequest),
 }
 
 pub(super) fn extend(mut extensions: Vec<Extension>) -> Vec<Extension> {
@@ -55,27 +53,23 @@ fn request(matches: &clap::ArgMatches) -> Result<(Operation, bool), sc_error::Er
         sc_error::Error::from(ParseError::UnknownCommand {}).with_message(error.to_string())
     })?;
     let mut follow = false;
-    let (op, body) = match command {
-        AiCommands::Doctor(request) => {
-            (api_types::ai::SYSTEM_DOCTOR, serde_json::to_value(request))
+    let AiCommands::Ai { action } = command;
+    let (op, body) = match action {
+        AiAction::Create(request) => (api_types::ai::AI_CREATE, serde_json::to_value(request)),
+        AiAction::Send(request) => (api_types::ai::AI_SEND, serde_json::to_value(request)),
+        AiAction::Stop(request) => (api_types::ai::AI_STOP, serde_json::to_value(request)),
+        AiAction::Decide(request) => (api_types::ai::AI_DECIDE, serde_json::to_value(request)),
+        AiAction::Profiles => (api_types::ai::AI_PROFILES, Ok(Value::Null)),
+        AiAction::EventsAfter {
+            request,
+            follow: requested,
+        } => {
+            follow = requested;
+            (
+                api_types::ai::AI_EVENTS_AFTER,
+                serde_json::to_value(request),
+            )
         }
-        AiCommands::Ai { action } => match action {
-            AiAction::Create(request) => (api_types::ai::AI_CREATE, serde_json::to_value(request)),
-            AiAction::Send(request) => (api_types::ai::AI_SEND, serde_json::to_value(request)),
-            AiAction::Stop(request) => (api_types::ai::AI_STOP, serde_json::to_value(request)),
-            AiAction::Decide(request) => (api_types::ai::AI_DECIDE, serde_json::to_value(request)),
-            AiAction::Profiles => (api_types::ai::AI_PROFILES, Ok(Value::Null)),
-            AiAction::EventsAfter {
-                request,
-                follow: requested,
-            } => {
-                follow = requested;
-                (
-                    api_types::ai::AI_EVENTS_AFTER,
-                    serde_json::to_value(request),
-                )
-            }
-        },
     };
     let operation = Operation {
         path: sc_command::op_path(op.as_str())
