@@ -43,6 +43,14 @@ pub async fn build_with_scripts(
 /// # Errors
 /// Returns an operation error if the registration names conflict.
 pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
+    describe_with_extensions(&crate::extensions())
+}
+
+/// Describes operations and routes for the supplied consumer extensions.
+///
+/// # Errors
+/// Returns an operation error if the registration names conflict.
+pub fn describe_with_extensions(extensions: &[crate::extensions::Extension]) -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
     let doctors = sc_command::Doctors::default();
     let mut ops = registrations(
         Binding::Describe,
@@ -53,7 +61,7 @@ pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
         &doctors,
     )?;
     let mut extra = Vec::new();
-    for extension in crate::extensions() { extra.push((extension.describe)(&mut ops)?); }
+    for extension in extensions { extra.push((extension.describe)(&mut ops)?); }
     let built = finish(ops)?;
     let mut openapi = built.http.get_openapi().clone();
     openapi.merge(crate::routes::ready_openapi());
