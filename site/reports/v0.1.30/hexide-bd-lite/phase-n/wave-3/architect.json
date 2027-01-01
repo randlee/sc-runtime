@@ -1,0 +1,301 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "wave": 3,
+ "phase": "n",
+ "scope": [
+  "crates/sc-ai",
+  "crates/sc-cron",
+  "crates/sc-runtime",
+  "crates/sc-invoke",
+  "packages/sc-runtime-ui"
+ ],
+ "frozen_head": "c85f68c0c3c0801705886be2fefeaf018f887f02",
+ "crates": [
+  {
+   "crate": "sc-ai",
+   "lines": 2860,
+   "limit": 2860
+  },
+  {
+   "crate": "sc-cron",
+   "lines": 769,
+   "limit": 769
+  },
+  {
+   "crate": "sc-runtime",
+   "lines": 1483,
+   "limit": 1483
+  },
+  {
+   "crate": "sc-invoke",
+   "lines": 1036,
+   "limit": 1036
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 217
+  }
+ ],
+ "findings": [
+  {
+   "id": "hexide-F1",
+   "severity": "important",
+   "location": "crates/sc-ai/src/codex/actor.rs:122",
+   "summary": "crates/sc-ai/src/codex/actor.rs:122 run() drops the wire/receive error; keep the first error (D42 outcome stays Unknown)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F2",
+   "severity": "minor",
+   "location": "crates/sc-ai/src/codex/actor.rs:152",
+   "summary": "crates/sc-ai/src/codex/actor.rs:152 a Start during a bound turn overwrites active; guard on active.is_some()",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F3",
+   "severity": "minor",
+   "location": "crates/sc-ai/Cargo.toml:17",
+   "summary": "crates/sc-ai/Cargo.toml:17 ollama feature recorded in ADR-AI-0001 (#624, D43)",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "hexide-F4",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:91",
+   "summary": "crates/sc-cron/src/lib.rs:91 Schedule and ScheduleView have separate roles; a macro or nested struct costs more than it saves (4.6 declined; removal bead wave_3.13 kept)",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "hexide-F5",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/builder.rs:225",
+   "summary": "crates/sc-runtime/src/builder.rs:225 REQ-RT-0046/D47 require mcp_sessions to take the application's Arc",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "hexide-F6",
+   "severity": "minor",
+   "location": "crates/sc-ai/tests/codex/mod.rs:365",
+   "summary": "crates/sc-ai/tests/codex/mod.rs:365 the live test passed silently when REQUIRE_CODEX was unset; now #[ignore]",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F7",
+   "severity": "minor",
+   "location": "crates/sc-ai/src/adapter.rs:100",
+   "summary": "crates/sc-ai/src/adapter.rs:100 ToolFinished.output bound recorded in REQ-AI-0012 (#625)",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "hexide-F8",
+   "severity": "minor",
+   "location": "crates/sc-ai/src/codex/mod.rs:53",
+   "summary": "crates/sc-ai/src/codex/mod.rs:53 check()/open() duplicate spawn+init; check() lost the init error",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "apyr-.26-EPERM",
+   "severity": "important",
+   "location": "crates/sc-invoke/src/process.rs:",
+   "summary": "crates/sc-invoke/src/process.rs: no race-free group-level liveness probe on macOS (killpg(pgid,0) tests permission only); EPERM stays surfaced per REQ-INV-0015; 4.7 is a null result",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-phase-n.27",
+   "severity": "blocking",
+   "location": "packages/sc-runtime-ui/src/ai/panel.ts:295",
+   "summary": "packages/sc-runtime-ui/src/ai/panel.ts:295 REQ-UI-0009 pending approvals never expire on live run end",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.28",
+   "severity": "important",
+   "location": "packages/sc-runtime-ui/test/ai/panel.spec.ts:65",
+   "summary": "packages/sc-runtime-ui/test/ai/panel.spec.ts:65 cold dynamic imports race the expect (flaky)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.29",
+   "severity": "important",
+   "location": "panel.spec.ts:346",
+   "summary": "panel.spec.ts:346 state.calls read before the route handler runs (race)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.30",
+   "severity": "important",
+   "location": "crates/sc-ai/tests/codex/mod.rs:329",
+   "summary": "crates/sc-ai/tests/codex/mod.rs:329 write-then-exec script (ETXTBSY race)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.31",
+   "severity": "important",
+   "location": "crates/sc-ai/src/codex/mod.rs:90",
+   "summary": "crates/sc-ai/src/codex/mod.rs:90 close error hides the open error; same connect path as F8",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.32",
+   "severity": "minor",
+   "location": "crates/sc-ai/src/codex/mod.rs:18",
+   "summary": "crates/sc-ai/src/codex/mod.rs:18 and ops.rs:384 derive the effective cwd twice; one helper, validate_profile check kept",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.33",
+   "severity": "minor",
+   "location": "crates/sc-ai/Cargo.toml:30",
+   "summary": "crates/sc-ai/Cargo.toml:30 undeclared tokio process/io-util features",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "hexide-F1",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.4",
+   "reason": "crates/sc-ai/src/codex/actor.rs:122 run() drops the wire/receive error; keep the first error (D42 outcome stays Unknown)"
+  },
+  {
+   "finding": "hexide-F2",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.4",
+   "reason": "crates/sc-ai/src/codex/actor.rs:152 a Start during a bound turn overwrites active; guard on active.is_some()"
+  },
+  {
+   "finding": "hexide-F3",
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "crates/sc-ai/Cargo.toml:17 ollama feature recorded in ADR-AI-0001 (#624, D43)"
+  },
+  {
+   "finding": "hexide-F4",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "crates/sc-cron/src/lib.rs:91 Schedule and ScheduleView have separate roles; a macro or nested struct costs more than it saves (4.6 declined; removal bead wave_3.13 kept)"
+  },
+  {
+   "finding": "hexide-F5",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "crates/sc-runtime/src/builder.rs:225 REQ-RT-0046/D47 require mcp_sessions to take the application's Arc"
+  },
+  {
+   "finding": "hexide-F6",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.5",
+   "reason": "crates/sc-ai/tests/codex/mod.rs:365 the live test passed silently when REQUIRE_CODEX was unset; now #[ignore]"
+  },
+  {
+   "finding": "hexide-F7",
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "crates/sc-ai/src/adapter.rs:100 ToolFinished.output bound recorded in REQ-AI-0012 (#625)"
+  },
+  {
+   "finding": "hexide-F8",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.5",
+   "reason": "crates/sc-ai/src/codex/mod.rs:53 check()/open() duplicate spawn+init; check() lost the init error"
+  },
+  {
+   "finding": "apyr-.26-EPERM",
+   "call": "declined",
+   "fix_bead": "run-phase-n.waves-wave_4.7",
+   "reason": "crates/sc-invoke/src/process.rs: no race-free group-level liveness probe on macOS (killpg(pgid,0) tests permission only); EPERM stays surfaced per REQ-INV-0015; 4.7 is a null result"
+  },
+  {
+   "finding": "run-phase-n.27",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.8",
+   "reason": "packages/sc-runtime-ui/src/ai/panel.ts:295 REQ-UI-0009 pending approvals never expire on live run end"
+  },
+  {
+   "finding": "run-phase-n.28",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.9",
+   "reason": "packages/sc-runtime-ui/test/ai/panel.spec.ts:65 cold dynamic imports race the expect (flaky)"
+  },
+  {
+   "finding": "run-phase-n.29",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.9",
+   "reason": "panel.spec.ts:346 state.calls read before the route handler runs (race)"
+  },
+  {
+   "finding": "run-phase-n.30",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.10",
+   "reason": "crates/sc-ai/tests/codex/mod.rs:329 write-then-exec script (ETXTBSY race)"
+  },
+  {
+   "finding": "run-phase-n.31",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.5",
+   "reason": "crates/sc-ai/src/codex/mod.rs:90 close error hides the open error; same connect path as F8"
+  },
+  {
+   "finding": "run-phase-n.32",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.10",
+   "reason": "crates/sc-ai/src/codex/mod.rs:18 and ops.rs:384 derive the effective cwd twice; one helper, validate_profile check kept"
+  },
+  {
+   "finding": "run-phase-n.33",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_4.10",
+   "reason": "crates/sc-ai/Cargo.toml:30 undeclared tokio process/io-util features"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "n/a: no phase-n commit touches it",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes: phase-m shared-errors migration (run-phase-m.8/.17/.19/.44) never updated the phase-j target of 180",
+   "action": "limit set to 217 by pyr, D48"
+  }
+ ],
+ "limit_changes": [
+  {
+   "crate": "sc-invoke",
+   "from": 1025,
+   "to": 1036,
+   "reason": ".26 kill-after-exit ordering plus ESRCH classification, class (a), D36.1"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "from": 180,
+   "to": 217,
+   "reason": "phase-m carry-over, D48"
+  },
+  {
+   "crate": "sc-runtime-ui",
+   "from": 1045,
+   "to": 1059,
+   "reason": "4.8 REQ-UI-0009 live approval expiry, class (a), D45.1"
+  }
+ ],
+ "summary": "Triage bead run-phase-n.waves-wave_3.wave_end-hexide_wave_triage (decider hex-arch-1) at c85f68c. 16 findings triaged (8 hexide review, 7 QA, 1 carried caveat): 11 fix, 2 decision (records), 3 declined. Fix beads 5 (run-phase-n.waves-wave_4.10, run-phase-n.waves-wave_4.4, run-phase-n.waves-wave_4.5, run-phase-n.waves-wave_4.8, run-phase-n.waves-wave_4.9); findings per fix bead: .4=2, .5=3, .8=1, .9=2, .10=3. wave_4.8 is 1:1 with one P1 finding, so it is not a Discrepancy. All fix beads are closed on wave/phase-n-4. Wave row: every reviewed crate ends exactly at its limit at c85f68c (sc-ai 2860, sc-cron 769, sc-runtime 1483, sc-invoke 1036); the net delta against 3220109 was not measured (the sc-lint Python helper would not start on the base checkout), so no net-vs-budget number is claimed. Design questions this wave, counted from my rulings: at least 6 (.26 x3, 3.1 Cut 4, 3.9 mcp_sessions D47, 3.1 live test). Critical evaluation: wave 3's single dev bead (3.1, Codex) used the entire sc-ai headroom and drew 7 of the 10 fixes, which concentrate in codex/. Two of my own calls were reversed on evidence (4.6 over-reach, 4.7 EPERM). sc-runtime-desktop 217/180 is carried from phase m and set by D48.\n\nfinding|call|fix bead|reason\nhexide-F1|fix|run-phase-n.waves-wave_4.4|crates/sc-ai/src/codex/actor.rs:122 run() drops the wire/receive error; keep the first error (D42 outcome stays Unknown)\nhexide-F2|fix|run-phase-n.waves-wave_4.4|crates/sc-ai/src/codex/actor.rs:152 a Start during a bound turn overwrites active; guard on active.is_some()\nhexide-F3|decision|-|crates/sc-ai/Cargo.toml:17 ollama feature recorded in ADR-AI-0001 (#624, D43)\nhexide-F4|declined|-|crates/sc-cron/src/lib.rs:91 Schedule and ScheduleView have separate roles; a macro or nested struct costs more than it saves (4.6 declined; removal bead wave_3.13 kept)\nhexide-F5|declined|-|crates/sc-runtime/src/builder.rs:225 REQ-RT-0046/D47 require mcp_sessions to take the application's Arc\nhexide-F6|fix|run-phase-n.waves-wave_4.5|crates/sc-ai/tests/codex/mod.rs:365 the live test passed silently when REQUIRE_CODEX was unset; now #[ignore]\nhexide-F7|decision|-|crates/sc-ai/src/adapter.rs:100 ToolFinished.output bound recorded in REQ-AI-0012 (#625)\nhexide-F8|fix|run-phase-n.waves-wave_4.5|crates/sc-ai/src/codex/mod.rs:53 check()/open() duplicate spawn+init; check() lost the init error\napyr-.26-EPERM|declined|run-phase-n.waves-wave_4.7|crates/sc-invoke/src/process.rs: no race-free group-level liveness probe on macOS (killpg(pgid,0) tests permission only); EPERM stays surfaced per REQ-INV-0015; 4.7 is a null result\nrun-phase-n.27|fix|run-phase-n.waves-wave_4.8|packages/sc-runtime-ui/src/ai/panel.ts:295 REQ-UI-0009 pending approvals never expire on live run end\nrun-phase-n.28|fix|run-phase-n.waves-wave_4.9|packages/sc-runtime-ui/test/ai/panel.spec.ts:65 cold dynamic imports race the expect (flaky)\nrun-phase-n.29|fix|run-phase-n.waves-wave_4.9|panel.spec.ts:346 state.calls read before the route handler runs (race)\nrun-phase-n.30|fix|run-phase-n.waves-wave_4.10|crates/sc-ai/tests/codex/mod.rs:329 write-then-exec script (ETXTBSY race)\nrun-phase-n.31|fix|run-phase-n.waves-wave_4.5|crates/sc-ai/src/codex/mod.rs:90 close error hides the open error; same connect path as F8\nrun-phase-n.32|fix|run-phase-n.waves-wave_4.10|crates/sc-ai/src/codex/mod.rs:18 and ops.rs:384 derive the effective cwd twice; one helper, validate_profile check kept\nrun-phase-n.33|fix|run-phase-n.waves-wave_4.10|crates/sc-ai/Cargo.toml:30 undeclared tokio process/io-util features\n\nRemoval accounting (phase-wide, from finding beads)\ncrate|estimated|landed|kept|obsolete|pending\nsc-cron|14|0|14|0|0\n(the only removal finding is W3-F4, bead run-phase-n.waves-wave_3.13)"
+}
