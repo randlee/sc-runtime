@@ -158,9 +158,10 @@ impl<S: AiStore> Ai<S> {
             .profiles
             .get(&request.profile)
             .ok_or_else(|| profile_not_found(&request.profile))?;
-        if self.adapters.get(&profile.backend).is_none() {
-            return Err(backend_unavailable(profile.backend.as_str()));
-        }
+        self.adapters
+            .get(&profile.backend)
+            .ok_or_else(|| backend_unavailable(profile.backend.as_str()))?
+            .validate_profile(profile)?;
         let template = Session {
             id: SessionId(0),
             request_id: request.request_id.clone(),

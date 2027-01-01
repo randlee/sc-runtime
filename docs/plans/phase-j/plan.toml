@@ -51,7 +51,8 @@ crate = "sc-ai"
 baseline = 0
 # D38.2: +6 explicit re-exports required by boundary-facades lint (no glob pub use)
 # D38.3: +283 2.1 Ollama adapter (planning gap; hex-arch-1 found no over-build) +83 2.3 event_stream (after trim)
-target = 2173
+# D38.4: +7 2.14 Postgres append-race fix (P1, hex-arch-1 approved)
+target = 2180
 
 [[reduce]]
 crate = "sc-config"
