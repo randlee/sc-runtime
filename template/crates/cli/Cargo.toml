@@ -20,7 +20,7 @@ python = [{% if script_endpoints %}"scripts", "daemon/python"{% endif %}]
 general-db = ["daemon/general-db"]
 cron = [{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}"daemon/cron"{% endif %}]
 {% if ai %}
-ai = ["daemon/ai"]
+ai = ["daemon/ai", "dep:futures-util"]
 {% endif %}
 
 [dependencies]
@@ -33,6 +33,9 @@ sc-config.workspace = true
 sc-transport.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+{% if ai %}
+futures-util = { version = "0.3", optional = true, default-features = false, features = ["std"] }
+{% endif %}
 tokio = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
@@ -47,7 +50,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 service = { path = "../service", version = "0.1.1" }
 tempfile = "3"
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "net", "io-util", "test-util"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "net", "io-util", "test-util"{% if ai %}, "process"{% endif %}] }
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 {% if ai %}
 tokio-util.workspace = true

@@ -153,20 +153,20 @@ enum CliCommand {
     },
     {% if ai %}
     /// AI session commands.
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    #[cfg(feature = "ai")]
     #[command(name = word(api_types::ai::AI_CREATE, true))]
     Ai {
         #[command(subcommand)]
         action: AiAction,
     },
     /// Run the generated daemon's registered diagnostic checks.
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    #[cfg(feature = "ai")]
     Doctor(api_types::ai::DoctorRequest),
     {% endif %}
 }
 
 {% if ai %}
-{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+#[cfg(feature = "ai")]
 #[derive(Subcommand, Debug)]
 enum AiAction {
     Create(api_types::ai::CreateRequest),
@@ -302,7 +302,7 @@ pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
             }
         },
         {% if ai %}
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         CliCommand::Ai { action } => match action {
             AiAction::Create(request) => (api_types::ai::AI_CREATE, serde_json::to_value(request)),
             AiAction::Send(request) => (api_types::ai::AI_SEND, serde_json::to_value(request)),
@@ -314,7 +314,7 @@ pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
                 (api_types::ai::AI_EVENTS_AFTER, serde_json::to_value(request))
             }
         },
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         CliCommand::Doctor(request) => {
             (api_types::ai::SYSTEM_DOCTOR, serde_json::to_value(request))
         }
@@ -417,6 +417,16 @@ fn transport_fields(error: &sc_error::Error) -> (Option<String>, String) {
 /// failures are reported to stderr and return an empty string.
 pub async fn execute(operation: Operation) -> (ExitCode, String) {
     let json = operation.json;
+    {% if ai %}
+    #[cfg(feature = "ai")]
+    if operation.follow {
+        let mut output = Vec::new();
+        return match follow_operation(&operation, &mut output).await {
+            Ok(code) => (code, String::from_utf8_lossy(&output).into_owned()),
+            Err(error) => (sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT), String::new()),
+        };
+    }
+    {% endif %}
     execute_inner(operation, post_widget)
         .await
         .unwrap_or_else(|error| {
@@ -430,6 +440,15 @@ pub async fn execute(operation: Operation) -> (ExitCode, String) {
 /// Runs a report-only command, printing configuration failures to stderr.
 pub async fn run(operation: Operation) -> ExitCode {
     let json = operation.json;
+    {% if ai %}
+    #[cfg(feature = "ai")]
+    if operation.follow {
+        return match follow_operation(&operation, &mut std::io::stdout()).await {
+            Ok(code) => code,
+            Err(error) => sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT),
+        };
+    }
+    {% endif %}
     match execute_inner(operation, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
@@ -451,14 +470,8 @@ async fn execute_inner(
     }: Operation,
     mut post: impl AsyncFnMut(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
 ) -> Result<(ExitCode, String), sc_error::Error> {
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     if follow {
-        return follow_events(endpoint.as_deref(), &path, body, json, &mut post).await;
-    }
-    {% if ai %}#[cfg(not(feature = "ai"))]{% endif %}
-    if follow {
-        let error: sc_error::Error = ParseError::UnknownCommand {}.into();
-        return Err(error.with_message("AI event following is not enabled in this build"));
+        return Err(sc_error::Error::from(ParseError::UnknownCommand {}).with_message("AI following requires streaming command execution"));
     }
     match post(endpoint.as_deref(), &path, &body, json).await? {
         Reply::Value(value) => {
@@ -485,43 +498,85 @@ async fn execute_inner(
     }
 }
 
-{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-async fn follow_events(
-    endpoint: Option<&str>,
-    path: &str,
-    mut request: Value,
-    json: bool,
-    post: &mut impl AsyncFnMut(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
-) -> Result<(ExitCode, String), sc_error::Error> {
-    let mut cursor = request.get("cursor").and_then(Value::as_u64).unwrap_or(0);
-    let mut output = Vec::new();
-    loop {
-        request["cursor"] = Value::from(cursor);
-        match post(endpoint, path, &request, json).await? {
-            Reply::Report(code, text) => return Ok((code, text)),
-            Reply::Value(value) if value.get("ok").and_then(Value::as_bool) == Some(true) => {
-                let data = value.get("data").unwrap_or(&Value::Null);
-                let events = data.get("events").and_then(Value::as_array).cloned().unwrap_or_default();
-                for event in events {
-                    cursor = event.get("seq").and_then(Value::as_u64).unwrap_or(cursor);
-                    let terminal = event.get("kind").and_then(Value::as_str) == Some("run_finished");
-                    output.push(event.to_string());
-                    if terminal {
-                        return Ok((ExitCode::SUCCESS, output.join("\n")));
-                    }
+{% if ai %}
+#[cfg(feature = "ai")]
+async fn follow_operation(operation: &Operation, output: &mut impl std::io::Write) -> Result<ExitCode, sc_error::Error> {
+    let endpoint = resolve(operation.endpoint.as_deref()).map_err(|error| match error {
+        RequestError::Transport(error) => map_transport(&error),
+        RequestError::Config(error) => error,
+    })?;
+    let client = Client::new(endpoint)
+        .and_then(|client| client.with_header("x-request-id", &correlation_id()))
+        .map_err(|error| map_transport(&error))?;
+    let session = operation.body.get("session_id").and_then(Value::as_i64)
+        .ok_or_else(codes::follow_failed)?;
+    let cursor = operation.body.get("cursor").and_then(Value::as_u64).unwrap_or(0);
+    let path = format!("/ai/sessions/{session}/events?cursor={cursor}");
+    let lines = client.get_lines(&path).await.map_err(|error| map_transport(&error))?;
+    follow_events(lines, cursor, output).await
+}
+
+#[cfg(feature = "ai")]
+#[derive(Default)]
+struct EventFrame { name: String, id: String, data: String, has_data: bool }
+
+#[cfg(feature = "ai")]
+impl EventFrame {
+    fn push(&mut self, line: &str) -> Result<(), sc_error::Error> {
+        let (field, value) = line.split_once(':').unwrap_or((line, ""));
+        let value = value.strip_prefix(' ').unwrap_or(value);
+        match field {
+            "event" => self.name = value.into(),
+            "id" => self.id = value.into(),
+            "data" => {
+                if self.data.len().saturating_add(value.len()).saturating_add(1) > 1024 * 1024 {
+                    return Err(codes::follow_failed().with_source(std::io::Error::new(std::io::ErrorKind::InvalidData, "SSE event exceeds 1 MiB")));
                 }
-                cursor = data.get("next_cursor").and_then(Value::as_u64).unwrap_or(cursor);
-                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                if self.has_data { self.data.push('\n'); }
+                self.has_data = true;
+                self.data.push_str(value);
             }
-            Reply::Value(value) => {
-                let class = value.get("error").and_then(|error| error.get("class")).and_then(Value::as_str);
-                let code = ExitCode::from(class.map_or(1, |class| sc_error_cli::exit_code_for_class(class, sc_error_cli::DEFAULT_EXIT)));
-                let text = if json { value.to_string() } else { value.get("error").and_then(|error| error.get("message")).and_then(Value::as_str).unwrap_or("AI event request failed").to_owned() };
-                return Ok((code, text));
-            }
+            _ => {}, // SSE comments and extension fields carry no application event.
         }
+        Ok(())
+    }
+
+    fn emit(&mut self, cursor: &mut u64, output: &mut impl std::io::Write) -> Result<bool, sc_error::Error> {
+        let frame = std::mem::take(self);
+        if !frame.has_data || (!frame.name.is_empty() && frame.name != "ai.event") { return Ok(false); }
+        let event: Value = serde_json::from_str(&frame.data)
+            .map_err(|error| codes::follow_failed().with_source(error))?;
+        let seq = event.get("seq").and_then(Value::as_u64).ok_or_else(codes::follow_failed)?;
+        if !frame.id.is_empty() && frame.id != seq.to_string() { return Err(codes::follow_failed()); }
+        if seq <= *cursor { return Ok(false); }
+        serde_json::to_writer(&mut *output, &event).map_err(|error| codes::follow_failed().with_source(error))?;
+        output.write_all(b"\n").and_then(|()| output.flush())
+            .map_err(|error| codes::follow_failed().with_source(error))?;
+        *cursor = seq;
+        Ok(matches!(event.get("kind").and_then(Value::as_str), Some("run_finished" | "outcome_unknown")))
     }
 }
+
+#[cfg(feature = "ai")]
+async fn follow_events(
+    lines: impl futures_util::Stream<Item = Result<String, sc_error::Error>>,
+    mut cursor: u64,
+    output: &mut impl std::io::Write,
+) -> Result<ExitCode, sc_error::Error> {
+    use futures_util::StreamExt;
+    let mut lines = std::pin::pin!(lines);
+    let mut frame = EventFrame::default();
+    while let Some(line) = lines.next().await {
+        let line = line.map_err(|error| map_transport(&error))?;
+        if line.is_empty() {
+            if frame.emit(&mut cursor, output)? { return Ok(ExitCode::SUCCESS); }
+        } else {
+            frame.push(&line)?;
+        }
+    }
+    Err(codes::follow_failed().with_source(std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "SSE ended before a terminal outcome")))
+}
+{% endif %}
 
 fn transport_report(error: &sc_error::Error, json: bool) -> (ExitCode, String) {
     let text = if json {
@@ -766,6 +821,12 @@ fn load_transport() -> Result<TransportConfig, sc_error::Error> {
 #[path = "../tests/support/report_only.rs"]
 mod report_only_tests;
 
+{% if ai %}
+#[cfg(all(test, feature = "ai"))]
+#[path = "../tests/support/follow.rs"]
+mod follow_tests;
+{% endif %}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -918,17 +979,17 @@ mod operation_tests {
             .collect();
         let ai_commands: &[&str] = &[
         {% if ai %}
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         "ai.create",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         "ai.send",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         "ai.stop",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         "ai.decide",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         "ai.profiles",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        #[cfg(feature = "ai")]
         "ai.events-after",
         {% endif %}
         ];
@@ -941,7 +1002,7 @@ mod operation_tests {
     }
 
     {% if ai %}
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    #[cfg(feature = "ai")]
     #[test]
     fn ai_commands_dispatch_to_their_operation_names() {
         let cases: &[(&[&str], sc_command::OpName)] = &[
@@ -967,48 +1028,6 @@ mod operation_tests {
     }
     {% endif %}
 
-    {% if ai %}
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    #[tokio::test]
-    async fn follow_prints_a_terminal_event_without_another_poll() {
-        let args = [
-            "ai".to_owned(),
-            "events-after".to_owned(),
-            "--session-id".to_owned(),
-            "42".to_owned(),
-            "--json".to_owned(),
-            "--follow".to_owned(),
-        ];
-        let Command::Op(operation) = parse(&args).expect("events-after command") else {
-            panic!("events-after command did not produce an operation")
-        };
-        let calls = std::cell::Cell::new(0);
-        let (code, output) = execute_inner(
-            operation,
-            async |endpoint, path, request, json| {
-                calls.set(calls.get() + 1);
-                assert_eq!(endpoint, None);
-                assert_eq!(path, sc_command::op_path(api_types::ai::AI_EVENTS_AFTER.as_str()).expect("operation path"));
-                assert_eq!(request["session_id"], 42);
-                assert_eq!(request["cursor"], 0);
-                assert!(json);
-                Ok(Reply::Value(serde_json::json!({
-                    "ok": true,
-                    "data": {
-                        "events": [{"seq": 1, "kind": "run_finished"}],
-                        "next_cursor": 1
-                    }
-                })))
-            },
-        )
-        .await
-        .expect("follow result");
-
-        assert_eq!(code, ExitCode::SUCCESS);
-        assert!(output.contains("run_finished"));
-        assert_eq!(calls.get(), 1);
-    }
-    {% endif %}
 
     #[cfg(feature = "cron")]
     #[test]
