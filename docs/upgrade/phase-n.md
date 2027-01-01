@@ -152,6 +152,10 @@ the server-sent event stream and prints and flushes one JSON event per line as
 it arrives. It ends on `run_finished` or `outcome_unknown`, including recovered
 Unknown runs, without polling.
 
+The CLI registers optional commands through a shared extension list of clap
+subcommands and output handlers. AI parsing and streaming live in the optional
+AI module; AI-disabled generation omits that module and its tests entirely.
+
 ```sh
 widget-app --json ai send --request-id demo-send-1 --session-id "$SESSION_ID" --text "Hello"
 widget-app --json ai events-after --session-id "$SESSION_ID" --cursor 0 --follow

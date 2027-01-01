@@ -77,7 +77,6 @@ class LiquidTests(unittest.TestCase):
                 "AGENTS.md.j2",
                 "CLAUDE.md.j2",
                 *icons,
-                "ui/vite.config.ts",
                 "ui/vite.view.config.ts",
                 "ui/vitest.config.ts",
                 "ui/parity.json",
