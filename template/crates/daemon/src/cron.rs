@@ -718,11 +718,28 @@ mod tests {
 
     #[tokio::test]
     async fn cron_environment_source_reads_project_files() {
+        // Both init and the scheduler's Git checks must ignore ambient Git settings.
+        let thread = std::thread::current();
+        let name = thread.name().unwrap();
+        if std::env::var("CRON_SOURCE_FIXTURE").as_deref() != Ok(name) {
+            let home = tempfile::tempdir().unwrap();
+            let mut env = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "TEMP", "TMP"]);
+            env.insert("HOME".into(), home.path().to_str().unwrap().into());
+            env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+            env.insert("CRON_SOURCE_FIXTURE".into(), name.into());
+            let exe = std::env::current_exe().unwrap();
+            let mut child = hexide_testing::child(exe.to_str().unwrap(), &env);
+            child.args(["--exact", name, "--nocapture"]);
+            let output = hexide_testing::output_guarded(child, &name);
+            assert!(output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"), "{output:?}");
+            return;
+        }
         let root = crate::env_sources::project();
-        assert!(std::process::Command::new("git")
-            .args(["init", "--quiet"])
-            .current_dir(root.path())
-            .status().unwrap().success());
+        let git = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "HOME", "GIT_CONFIG_NOSYSTEM"]);
+        let mut init = hexide_testing::child("git", &git);
+        init.args(["init", "--quiet"]).current_dir(root.path());
+        let output = hexide_testing::output_guarded(init, &"git init");
+        assert!(output.status.success(), "{output:?}");
         for (source, config, shared) in [("dotenv", None, "dotenv"), ("config", Some("config"), "local")] {
             let (cron, _) = open_with_config(default_cron_config());
             let output = run_job(&cron, "process", json!({
