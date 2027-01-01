@@ -20,6 +20,9 @@ sc_error::error_codes! {
     CODEX_UNAUTHENTICATED wire "AI.CODEX_UNAUTHENTICATED"
         => UNAUTHENTICATED, Error, "the Codex installation is not authenticated",
            "Sign in to Codex on this machine, then retry.";
+    CLAUDE_UNAUTHENTICATED wire "AI.CLAUDE_UNAUTHENTICATED"
+        => UNAUTHENTICATED, Error, "the Claude Code installation is not authenticated",
+           "Sign in to Claude Code on this machine or provide an API key, then retry.";
     WORKSPACE_REFUSED(workspace) wire "AI.WORKSPACE_REFUSED"
         => FORBIDDEN, Error, "workspace `{workspace}` is not approved for this profile",
            "Select a workspace the profile configures.";

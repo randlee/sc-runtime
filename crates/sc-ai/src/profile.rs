@@ -11,6 +11,20 @@ pub struct Profile {
     #[serde(default)]
     pub launch: sc_invoke::LaunchSpec,
     pub workspace: Option<String>,
+    /// Approval behaviour requested for runs (wave 1 owns the final type).
+    #[serde(default)]
+    pub permission: PermissionMode,
+}
+
+/// Approval behaviour a profile requests from its backend.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum PermissionMode {
+    /// Every gated tool call surfaces an approval request.
+    #[default]
+    Ask,
+    /// The backend approves within its own policy without asking.
+    Auto,
 }
 impl Profile {
     pub(crate) fn effective_cwd(&self) -> Option<&std::path::Path> {

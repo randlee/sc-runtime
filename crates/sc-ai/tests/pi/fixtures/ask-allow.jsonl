@@ -1,0 +1,8 @@
+{"type":"agent_start","sessionId":"s1"}
+{"type":"message_update","message":{},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"ok","partial":{}}}
+{"type":"message_update","message":{},"assistantMessageEvent":{"type":"thinking_delta","contentIndex":1,"delta":"hmm","partial":{}}}
+{"type":"tool_execution_start","toolCallId":"call-1","toolName":"write","args":{"path":"note.txt","content":"hi"}}
+{"type":"ask_request","id":"ask-1","questions":[{"id":"approval:u1","question":"Allow the `write` tool to run?\n{\"path\":\"note.txt\"}","header":"approval","options":[{"label":"Allow","description":"Run this tool call"},{"label":"Deny","description":"Reject this tool call"}],"multi":false}],"timeoutMs":60000}
+{"type":"ask_request","id":"ask-2","questions":[{"id":"q-model","question":"Which file?","header":"q","options":[],"multi":false}]}
+{"type":"tool_execution_end","toolCallId":"call-1","toolName":"write","result":{"content":[{"type":"text","text":"wrote 2 bytes"}],"isError":false},"isError":false}
+{"type":"agent_end","sessionId":"s1","messages":[]}

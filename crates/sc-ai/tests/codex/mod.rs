@@ -26,6 +26,7 @@ fn profile(mode: &str, argument: Option<&str>) -> Profile {
             args,
             ..Default::default()
         },
+        permission: Default::default(),
     }
 }
 async fn opened(mode: &str, argument: Option<&str>, native_ref: Option<String>) -> Opened {
@@ -100,6 +101,30 @@ async fn native_thread_is_reused_and_resumed_with_allocated_request_ids_and_boun
         RunOutcome::Completed
     );
     resumed.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn permission_mode_selects_the_native_approval_policy() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut profile = profile("normal", None);
+    profile.permission = crate::PermissionMode::Auto;
+    profile.launch.args.push("--auto".into());
+    let mut session = CodexAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile,
+            native_ref: None,
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        terminal(&mut start(&mut *session.handle, 1, "hello").await)
+            .await
+            .1,
+        RunOutcome::Completed
+    );
+    session.handle.close().await.unwrap();
 }
 
 #[tokio::test]
@@ -385,6 +410,7 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
         model: None,
         launch: sc_invoke::LaunchSpec::default(),
         workspace: Some(dir.path().to_string_lossy().into_owned()),
+        permission: Default::default(),
     };
     let env = hexide_testing::declared_env(&[
         "HOME",

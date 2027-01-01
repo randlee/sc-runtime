@@ -50,6 +50,7 @@ fn profile() -> Profile {
         model: None,
         launch: sc_invoke::LaunchSpec::default(),
         workspace: Some("fixture-workspace".into()),
+        permission: Default::default(),
     }
 }
 async fn service(db: SharedDb, fixture: FixtureAdapter) -> Ai<SharedDb> {

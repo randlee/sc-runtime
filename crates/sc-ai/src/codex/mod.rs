@@ -55,6 +55,19 @@ impl AiAdapter for CodexAdapter {
     }
 }
 
+/// Adds the approval policy (and, for Auto, the sandbox) to `thread/start` and
+/// `thread/resume` params. Ask names `on-request` so user config cannot silence prompts.
+fn approval_params(mode: crate::PermissionMode, params: &mut serde_json::Value) {
+    let (policy, sandbox) = match mode {
+        crate::PermissionMode::Ask => ("on-request", None),
+        crate::PermissionMode::Auto => ("never", Some("workspace-write")),
+    };
+    params["approvalPolicy"] = policy.into();
+    if let Some(sandbox) = sandbox {
+        params["sandbox"] = sandbox.into();
+    }
+}
+
 async fn open_with_close(
     binding: SessionBinding,
     close: impl AsyncFnOnce(&mut wire::Wire) -> Result<(), Error>,
@@ -70,6 +83,7 @@ async fn open_with_close(
     if let Some(model) = binding.profile.model {
         params["model"] = model.into();
     }
+    approval_params(binding.profile.permission, &mut params);
     let result = wire.call(method, params).await.and_then(|response| {
         response["thread"]["id"]
             .as_str()

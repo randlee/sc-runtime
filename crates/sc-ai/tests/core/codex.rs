@@ -126,6 +126,7 @@ async fn native_service_with_argument(
         backend: BackendName::new("codex"),
         model: None,
         workspace: Some(cwd.clone()),
+        permission: Default::default(),
         launch: sc_invoke::LaunchSpec {
             program: Some(if cfg!(windows) { "python" } else { "python3" }.into()),
             args: vec![

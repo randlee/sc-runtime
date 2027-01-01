@@ -5,6 +5,11 @@
 #![doc = include_str!("../README.md")]
 
 mod adapter;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "wired by ai-facade in wave 3 (D13)")
+)]
+mod claude;
 mod codex;
 pub mod error;
 #[cfg(any(test, feature = "test-util"))]
@@ -13,6 +18,11 @@ mod model;
 #[cfg(feature = "ollama")]
 mod ollama;
 mod ops;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "wired by ai-facade in wave 3 (D13)")
+)]
+mod pi;
 mod profile;
 mod sse;
 mod store;
@@ -38,7 +48,7 @@ pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,
     AiHost, DEFAULT_PAGE, MAX_PAGE, describe, register,
 };
-pub use profile::Profile;
+pub use profile::{PermissionMode, Profile};
 pub use store::{AiStore, Approval, Event, Run, Session};
 
 /// Job kind used to select AI session defaults in [`sc_invoke::EnvSources`].

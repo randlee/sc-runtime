@@ -34,6 +34,7 @@ pub(super) async fn install_fixture_ai(
             model: None,
             launch: sc_invoke::LaunchSpec::default(),
             workspace: None,
+            permission: Default::default(),
         },
     )]);
     let ai = sc_ai::Ai::new(

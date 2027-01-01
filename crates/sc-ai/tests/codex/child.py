@@ -80,6 +80,12 @@ value = receive()
 assert value["method"] in ("thread/start", "thread/resume")
 assert value["id"] > last
 last = value["id"]
+if "--auto" in sys.argv:
+    assert value["params"]["approvalPolicy"] == "never"
+    assert value["params"]["sandbox"] == "workspace-write"
+else:
+    assert value["params"]["approvalPolicy"] == "on-request"
+    assert "sandbox" not in value["params"]
 if value["method"] == "thread/resume":
     assert value["params"]["threadId"] == thread
 if mode == "bad_open":
