@@ -17,7 +17,7 @@
 **MUST statements:**
 
 - `spawn_session` MUST reject a session launch whose working directory is omitted, is not an absolute path, or names a directory that does not exist.
-- `spawn_session` MUST read the merged environment for a session launch exactly once, at spawn.
+- The session caller MUST resolve the environment for a session launch exactly once, with `EnvSources::resolve`, before calling `spawn_session`.
 
 ### Rationale
 
@@ -28,4 +28,4 @@ A long-running session uses the environment resolved when it starts; later sourc
 **Acceptance Criteria:**
 
 - [ ] Session launches with an omitted working directory, a relative working directory, or an absolute path to a missing directory are rejected.
-- [ ] A session launched with an absolute working directory receives the environment resolved at spawn. A controlled source records one read; changing its supplied values after spawn and driving further session input causes no additional source read.
+- [ ] A session launched with an absolute working directory receives the environment the session caller resolved with `EnvSources::resolve` before calling `spawn_session`. A controlled source records one read; changing its supplied values after spawn and driving further session input causes no additional source read.
