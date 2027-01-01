@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-n wave 2 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-n wave 2 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-2 hexide-bd-reviewer-aggressive</a></th><td>11</td><td>8</td><td>0</td><td>0</td><td>1</td><td>2</td><td></td><td>-40</td><td>sc-runtime-ui</td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-2 quality-mgr run-qa</a></th><td>8</td><td>3</td><td>0</td><td>0</td><td>0</td><td>5</td><td></td><td>0</td><td>sc-runtime-ui, sc-runtime-desktop</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-2 hexide-bd-architect hex-arch-1</a></th><td>19</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>8</td><td>0</td><td>sc-runtime-ui</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer-aggressive <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer-aggressive&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;scope&quot;:[&quot;diff 6a448de..3220109 (phase-n wave 2)&quot;],&quot;frozen_head&quot;:&quot;3220109e29bf3d09066368cdf4f831516b031b0f&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime-ui&quot;,&quot;lines&quot;:1190,&quot;limit&quot;:150},{&quot;crate&quot;:&quot;sc-ai&quot;,&quot;lines&quot;:2180,&quot;limit&quot;:2180}],&quot;findings&quot;:[{&quot;id&quot;:&quot;F1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;docs/plans/phase-j/plan.toml:138&quot;,&quot;summary&quot;:&quot;sc-runtime-ui about 1190 production lines against a frozen budget of 150; no ruling raises it.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;decision&quot;},{&quot;id&quot;:&quot;F2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/src/ai/panel.ts:300&quot;,&quot;summary&quot;:&quot;replay() pages events_after from cursor 0 before every connect, even though SSE already replays from the cursor.&quot;,&quot;net_line_delta&quot;:-22,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;F3&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-ai/src/ollama/mod.rs:32&quot;,&quot;summary&quot;:&quot;Ollama reqwest client has no connect or read timeout; a hung endpoint blocks session open indefinitely.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F4&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-ai/src/ollama/wire.rs:89&quot;,&quot;summary&quot;:&quot;Every Ollama failure collapses to AI.BACKEND_UNAVAILABLE with its cause discarded.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F5&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-cron/src/lib.rs:355&quot;,&quot;summary&quot;:&quot;Schedule serializes secret env values; list() redacts by writing a fake &#x27;&lt;redacted&gt;&#x27; value into a real JobEnv.&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F6&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;template/crates/daemon/src/cron.rs:196&quot;,&quot;summary&quot;:&quot;Redaction mapping duplicated in the template.&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F7&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-cron/src/doctor.rs:57&quot;,&quot;summary&quot;:&quot;Env-source/cwd rule written three times (add, normalize_cwd, doctor).&quot;,&quot;net_line_delta&quot;:-10,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F8&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-ai/src/ops.rs:104&quot;,&quot;summary&quot;:&quot;Global watch channel wakes every SSE tail on any session&#x27;s commit.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F9&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-ai/Cargo.toml:32&quot;,&quot;summary&quot;:&quot;reqwest and rustls in sc-ai conflict with D17&#x27;s no-HTTP-dependency rule.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;F10&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/src/ai/scope-css.mjs:9&quot;,&quot;summary&quot;:&quot;Removing all @property rules leaves the Tailwind --tw-* initial values unset inside the panel.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;F11&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/test/ai/panel.spec.ts:290&quot;,&quot;summary&quot;:&quot;expect.poll with a 20s wall-clock timeout: a timing-dependent test.&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;}],&quot;net_line_delta&quot;:-40,&quot;summary&quot;:&quot;11 findings at 3220109. Line counts are estimates (sc-lint was unavailable in the reviewer sandbox).&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>3220109e29bf3d09066368cdf4f831516b031b0f</code> · scope diff 6a448de..3220109 (phase-n wave 2) · net line delta -40</p>
+  <p class="section-summary">11 findings at 3220109. Line counts are estimates (sc-lint was unavailable in the reviewer sandbox).</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime-ui</th><td>1190</td><td><span class="status status-fail">150</span></td></tr>
+      <tr><th scope="row">sc-ai</th><td>2180</td><td>2180</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">F1</th><td>important</td><td><code>docs/plans/phase-j/plan.toml:138</code></td><td>sc-runtime-ui about 1190 production lines against a frozen budget of 150; no ruling raises it.</td><td>0</td><td>decision</td></tr>
+      <tr><th scope="row">F2</th><td>minor</td><td><code>packages/sc-runtime-ui/src/ai/panel.ts:300</code></td><td>replay() pages events_after from cursor 0 before every connect, even though SSE already replays from the cursor.</td><td>-22</td><td>open</td></tr>
+      <tr><th scope="row">F3</th><td>important</td><td><code>crates/sc-ai/src/ollama/mod.rs:32</code></td><td>Ollama reqwest client has no connect or read timeout; a hung endpoint blocks session open indefinitely.</td><td>0</td><td>fixed</td></tr>
+      <tr><th scope="row">F4</th><td>important</td><td><code>crates/sc-ai/src/ollama/wire.rs:89</code></td><td>Every Ollama failure collapses to AI.BACKEND_UNAVAILABLE with its cause discarded.</td><td>0</td><td>fixed</td></tr>
+      <tr><th scope="row">F5</th><td>important</td><td><code>crates/sc-cron/src/lib.rs:355</code></td><td>Schedule serializes secret env values; list() redacts by writing a fake &#x27;&lt;redacted&gt;&#x27; value into a real JobEnv.</td><td>-4</td><td>fixed</td></tr>
+      <tr><th scope="row">F6</th><td>minor</td><td><code>template/crates/daemon/src/cron.rs:196</code></td><td>Redaction mapping duplicated in the template.</td><td>-4</td><td>fixed</td></tr>
+      <tr><th scope="row">F7</th><td>minor</td><td><code>crates/sc-cron/src/doctor.rs:57</code></td><td>Env-source/cwd rule written three times (add, normalize_cwd, doctor).</td><td>-10</td><td>fixed</td></tr>
+      <tr><th scope="row">F8</th><td>minor</td><td><code>crates/sc-ai/src/ops.rs:104</code></td><td>Global watch channel wakes every SSE tail on any session&#x27;s commit.</td><td>0</td><td>fixed</td></tr>
+      <tr><th scope="row">F9</th><td>minor</td><td><code>crates/sc-ai/Cargo.toml:32</code></td><td>reqwest and rustls in sc-ai conflict with D17&#x27;s no-HTTP-dependency rule.</td><td>0</td><td>fixed</td></tr>
+      <tr><th scope="row">F10</th><td>minor</td><td><code>packages/sc-runtime-ui/src/ai/scope-css.mjs:9</code></td><td>Removing all @property rules leaves the Tailwind --tw-* initial values unset inside the panel.</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">F11</th><td>important</td><td><code>packages/sc-runtime-ui/test/ai/panel.spec.ts:290</code></td><td>expect.poll with a 20s wall-clock timeout: a timing-dependent test.</td><td>0</td><td>fixed</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr run-qa <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr run-qa&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;phase-n&quot;,&quot;wave-2&quot;],&quot;frozen_head&quot;:&quot;3220109e29bf3d09066368cdf4f831516b031b0f&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime-ui&quot;,&quot;lines&quot;:1019,&quot;limit&quot;:150},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-n.18&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/src/ai/panel.ts:256&quot;,&quot;summary&quot;:&quot;REQ-UI-0009: approval card never shows &#x27;acknowledged&#x27;; no five-state tests&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-n.19&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/src/ai/panel.ts:637&quot;,&quot;summary&quot;:&quot;REQ-UI-0010: streamed transcript is an aria-live region&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-n.20&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/src/ai/panel.ts:141&quot;,&quot;summary&quot;:&quot;REQ-UI-0008: error hints not rendered; no hint or narrow-desktop test&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-n.24&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/monty-invoke/src/tests.rs:770&quot;,&quot;summary&quot;:&quot;just test step 3 red: env_source test needs absolute cwd after 2.10 F9&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-n.25&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-runtime/tests/fixtures/utoipa5-router/Cargo.lock&quot;,&quot;summary&quot;:&quot;just test step 14 red: fixture lock stale under --locked&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;run-phase-n.21&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/router.rs:643&quot;,&quot;summary&quot;:&quot;REQ-RT-0046: dropped MCP session stays counted (fixed by 3.9, rechecked by source)&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;},{&quot;id&quot;:&quot;run-phase-n.22&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;packages/sc-runtime-ui/test/ai/panel.spec.ts:313&quot;,&quot;summary&quot;:&quot;20s widened wait hides order-dependent cold start (flaky)&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-n.23&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-ai/src/ops.rs:930&quot;,&quot;summary&quot;:&quot;doctor finding names no profile&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed&quot;}],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;FAIL at 3220109 (6a448de..3220109, beads 2.1-2.15): just lint 0; budgets 0 with 2 OVER triggers; just test 5 (step 3 workspace, step 14 generation). Reviewers: req-qa, arch-qa (PASS), ruthless-boundary-qa, flaky-test-qa. Wave-1 fixes .13/.15/.16 verified closed. Declined: RBQA-W2-F001 (axum dev-dep pre-existing at 6a448de, lint green), F002 (reqwest is the 2.1 Ollama adapter, in allowed_dependencies), F003 (nit), REQ-QA-006 (= .17). Fixes not independently re-run.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>3220109e29bf3d09066368cdf4f831516b031b0f</code> · scope phase-n, wave-2 · net line delta 0</p>
+  <p class="section-summary">FAIL at 3220109 (6a448de..3220109, beads 2.1-2.15): just lint 0; budgets 0 with 2 OVER triggers; just test 5 (step 3 workspace, step 14 generation). Reviewers: req-qa, arch-qa (PASS), ruthless-boundary-qa, flaky-test-qa. Wave-1 fixes .13/.15/.16 verified closed. Declined: RBQA-W2-F001 (axum dev-dep pre-existing at 6a448de, lint green), F002 (reqwest is the 2.1 Ollama adapter, in allowed_dependencies), F003 (nit), REQ-QA-006 (= .17). Fixes not independently re-run.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime-ui</th><td>1019</td><td><span class="status status-fail">150</span></td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-n.18</th><td>blocking</td><td><code>packages/sc-runtime-ui/src/ai/panel.ts:256</code></td><td>REQ-UI-0009: approval card never shows &#x27;acknowledged&#x27;; no five-state tests</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-n.19</th><td>blocking</td><td><code>packages/sc-runtime-ui/src/ai/panel.ts:637</code></td><td>REQ-UI-0010: streamed transcript is an aria-live region</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-n.20</th><td>blocking</td><td><code>packages/sc-runtime-ui/src/ai/panel.ts:141</code></td><td>REQ-UI-0008: error hints not rendered; no hint or narrow-desktop test</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-n.24</th><td>blocking</td><td><code>crates/monty-invoke/src/tests.rs:770</code></td><td>just test step 3 red: env_source test needs absolute cwd after 2.10 F9</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-n.25</th><td>blocking</td><td><code>crates/sc-runtime/tests/fixtures/utoipa5-router/Cargo.lock</code></td><td>just test step 14 red: fixture lock stale under --locked</td><td>0</td><td>fixed</td></tr>
+      <tr><th scope="row">run-phase-n.21</th><td>important</td><td><code>crates/sc-runtime/src/router.rs:643</code></td><td>REQ-RT-0046: dropped MCP session stays counted (fixed by 3.9, rechecked by source)</td><td>0</td><td>fixed</td></tr>
+      <tr><th scope="row">run-phase-n.22</th><td>important</td><td><code>packages/sc-runtime-ui/test/ai/panel.spec.ts:313</code></td><td>20s widened wait hides order-dependent cold start (flaky)</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-n.23</th><td>minor</td><td><code>crates/sc-ai/src/ops.rs:930</code></td><td>doctor finding names no profile</td><td>0</td><td>fixed</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect hex-arch-1 <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect hex-arch-1&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;wave&quot;:2,&quot;phase&quot;:&quot;n&quot;,&quot;frozen_head&quot;:&quot;3220109e29bf3d09066368cdf4f831516b031b0f&quot;,&quot;triage&quot;:[{&quot;finding&quot;:&quot;hexide-F5&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.3&quot;,&quot;reason&quot;:&quot;secret values serialized via public Schedule; list() returns ScheduleView with names only&quot;},{&quot;finding&quot;:&quot;hexide-F7&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.3&quot;,&quot;reason&quot;:&quot;env-source/cwd rule single-sourced&quot;},{&quot;finding&quot;:&quot;hexide-F6&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.4&quot;,&quot;reason&quot;:&quot;template DTO maps from ScheduleView&quot;},{&quot;finding&quot;:&quot;hexide-F11&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.5&quot;,&quot;reason&quot;:&quot;flaky 20s wall-clock poll&quot;},{&quot;finding&quot;:&quot;hexide-F2&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.6&quot;,&quot;reason&quot;:&quot;duplicate history replay on reconnect&quot;},{&quot;finding&quot;:&quot;hexide-F10&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.6&quot;,&quot;reason&quot;:&quot;restore --tw-* initials; inside-render check&quot;},{&quot;finding&quot;:&quot;hexide-F3&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.7&quot;,&quot;reason&quot;:&quot;Ollama client timeouts&quot;},{&quot;finding&quot;:&quot;hexide-F4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.7&quot;,&quot;reason&quot;:&quot;keep failure causes&quot;},{&quot;finding&quot;:&quot;hexide-F8&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.7&quot;,&quot;reason&quot;:&quot;per-session wake with lag re-query&quot;},{&quot;finding&quot;:&quot;hexide-F9&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.7&quot;,&quot;reason&quot;:&quot;reqwest behind optional ollama feature (D43)&quot;},{&quot;finding&quot;:&quot;hexide-F1&quot;,&quot;call&quot;:&quot;decision&quot;,&quot;reason&quot;:&quot;sc-runtime-ui panel planned (D1) but never budgeted; D45, limit set from measured count after 3.6&quot;},{&quot;finding&quot;:&quot;run-phase-n.18&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.6&quot;,&quot;reason&quot;:&quot;REQ-UI-0009 approval labels&quot;},{&quot;finding&quot;:&quot;run-phase-n.19&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.6&quot;,&quot;reason&quot;:&quot;REQ-UI-0010 live region&quot;},{&quot;finding&quot;:&quot;run-phase-n.20&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.6&quot;,&quot;reason&quot;:&quot;REQ-UI-0008 error hints&quot;},{&quot;finding&quot;:&quot;run-phase-n.22&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.6&quot;,&quot;reason&quot;:&quot;cold-start order dependence (flaky)&quot;},{&quot;finding&quot;:&quot;run-phase-n.21&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.9&quot;,&quot;reason&quot;:&quot;REQ-RT-0046 session count via mcp_sessions (D47)&quot;},{&quot;finding&quot;:&quot;run-phase-n.23&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.7&quot;,&quot;reason&quot;:&quot;doctor finding names profile&quot;},{&quot;finding&quot;:&quot;run-phase-n.24&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.10&quot;,&quot;reason&quot;:&quot;monty-invoke test needs absolute cwd after F9&quot;},{&quot;finding&quot;:&quot;run-phase-n.25&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-n.waves-wave_3.11&quot;,&quot;reason&quot;:&quot;stale fixture Cargo.lock&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-runtime-ui&quot;,&quot;plan_followed&quot;:&quot;yes: 2.2 built the planned Nuxt UI panel (D1, ANC-022)&quot;,&quot;over_designed&quot;:&quot;partly: panel.ts is 825 lines; F2 removes duplicate replay; simplify pass at phase end&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes: phase-j budget of 150 never covered the panel&quot;,&quot;action&quot;:&quot;limit change (D45), measured after 3.6&quot;},{&quot;crate&quot;:&quot;sc-ai&quot;,&quot;plan_followed&quot;:&quot;yes: 2.1 Ollama, 2.3 event_stream, 2.14 race fix&quot;,&quot;over_designed&quot;:&quot;2.3 yes (+110, trimmed to +83 via a Tail state struct); 2.1 no&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes: 1807 covered 1.4 only&quot;,&quot;action&quot;:&quot;limit change 1807 to 2173 to 2180 (D38.4)&quot;}],&quot;limit_changes&quot;:[{&quot;crate&quot;:&quot;sc-ai&quot;,&quot;from&quot;:1807,&quot;to&quot;:2173,&quot;reason&quot;:&quot;2.1 Ollama +283 (a), 2.3 +83 after trim&quot;},{&quot;crate&quot;:&quot;sc-ai&quot;,&quot;from&quot;:2173,&quot;to&quot;:2180,&quot;reason&quot;:&quot;2.14 Postgres append-race fix +7 (D38.4)&quot;}],&quot;summary&quot;:&quot;11 hexide and 8 QA findings triaged; all accepted. Fixes are in wave 3 (3.3-3.7, 3.9-3.11; P1: 3.3, 3.5, 3.6, 3.10, 3.11). F1 is a limit change (D45); F9 and F10 recorded as D43 and D44. Observation: 2.10 closed with just test red (monty-invoke), so its full-gate citation missed the workspace step.&quot;,&quot;scope&quot;:[&quot;crates/sc-ai&quot;,&quot;crates/sc-cron&quot;,&quot;crates/sc-command&quot;,&quot;crates/sc-invoke&quot;,&quot;crates/sc-runtime&quot;,&quot;packages/sc-runtime-ui&quot;,&quot;template&quot;],&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime-ui&quot;,&quot;lines&quot;:1190,&quot;limit&quot;:150},{&quot;crate&quot;:&quot;sc-ai&quot;,&quot;lines&quot;:2180,&quot;limit&quot;:2180}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>3220109e29bf3d09066368cdf4f831516b031b0f</code> · scope crates/sc-ai, crates/sc-cron, crates/sc-command, crates/sc-invoke, crates/sc-runtime, packages/sc-runtime-ui, template · net line delta 0</p>
+  <p class="section-summary">11 hexide and 8 QA findings triaged; all accepted. Fixes are in wave 3 (3.3-3.7, 3.9-3.11; P1: 3.3, 3.5, 3.6, 3.10, 3.11). F1 is a limit change (D45); F9 and F10 recorded as D43 and D44. Observation: 2.10 closed with just test red (monty-invoke), so its full-gate citation missed the workspace step.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime-ui</th><td>1190</td><td><span class="status status-fail">150</span></td></tr>
+      <tr><th scope="row">sc-ai</th><td>2180</td><td>2180</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">hexide-F5</th><td>fix</td><td>run-phase-n.waves-wave_3.3</td><td>secret values serialized via public Schedule; list() returns ScheduleView with names only</td></tr>
+      <tr><th scope="row">hexide-F7</th><td>fix</td><td>run-phase-n.waves-wave_3.3</td><td>env-source/cwd rule single-sourced</td></tr>
+      <tr><th scope="row">hexide-F6</th><td>fix</td><td>run-phase-n.waves-wave_3.4</td><td>template DTO maps from ScheduleView</td></tr>
+      <tr><th scope="row">hexide-F11</th><td>fix</td><td>run-phase-n.waves-wave_3.5</td><td>flaky 20s wall-clock poll</td></tr>
+      <tr><th scope="row">hexide-F2</th><td>fix</td><td>run-phase-n.waves-wave_3.6</td><td>duplicate history replay on reconnect</td></tr>
+      <tr><th scope="row">hexide-F10</th><td>fix</td><td>run-phase-n.waves-wave_3.6</td><td>restore --tw-* initials; inside-render check</td></tr>
+      <tr><th scope="row">hexide-F3</th><td>fix</td><td>run-phase-n.waves-wave_3.7</td><td>Ollama client timeouts</td></tr>
+      <tr><th scope="row">hexide-F4</th><td>fix</td><td>run-phase-n.waves-wave_3.7</td><td>keep failure causes</td></tr>
+      <tr><th scope="row">hexide-F8</th><td>fix</td><td>run-phase-n.waves-wave_3.7</td><td>per-session wake with lag re-query</td></tr>
+      <tr><th scope="row">hexide-F9</th><td>fix</td><td>run-phase-n.waves-wave_3.7</td><td>reqwest behind optional ollama feature (D43)</td></tr>
+      <tr><th scope="row">hexide-F1</th><td>decision</td><td></td><td>sc-runtime-ui panel planned (D1) but never budgeted; D45, limit set from measured count after 3.6</td></tr>
+      <tr><th scope="row">run-phase-n.18</th><td>fix</td><td>run-phase-n.waves-wave_3.6</td><td>REQ-UI-0009 approval labels</td></tr>
+      <tr><th scope="row">run-phase-n.19</th><td>fix</td><td>run-phase-n.waves-wave_3.6</td><td>REQ-UI-0010 live region</td></tr>
+      <tr><th scope="row">run-phase-n.20</th><td>fix</td><td>run-phase-n.waves-wave_3.6</td><td>REQ-UI-0008 error hints</td></tr>
+      <tr><th scope="row">run-phase-n.22</th><td>fix</td><td>run-phase-n.waves-wave_3.6</td><td>cold-start order dependence (flaky)</td></tr>
+      <tr><th scope="row">run-phase-n.21</th><td>fix</td><td>run-phase-n.waves-wave_3.9</td><td>REQ-RT-0046 session count via mcp_sessions (D47)</td></tr>
+      <tr><th scope="row">run-phase-n.23</th><td>fix</td><td>run-phase-n.waves-wave_3.7</td><td>doctor finding names profile</td></tr>
+      <tr><th scope="row">run-phase-n.24</th><td>fix</td><td>run-phase-n.waves-wave_3.10</td><td>monty-invoke test needs absolute cwd after F9</td></tr>
+      <tr><th scope="row">run-phase-n.25</th><td>fix</td><td>run-phase-n.waves-wave_3.11</td><td>stale fixture Cargo.lock</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: sc-runtime-ui</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes: 2.2 built the planned Nuxt UI panel (D1, ANC-022)</dd>
+      <dt>Over-designed</dt><dd>partly: panel.ts is 825 lines; F2 removes duplicate replay; simplify pass at phase end</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes: phase-j budget of 150 never covered the panel</dd>
+      <dt>Action</dt><dd>limit change (D45), measured after 3.6</dd>
+    </dl>
+  </article>
+  <article class="finding">
+    <h4>Limit overage: sc-ai</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes: 2.1 Ollama, 2.3 event_stream, 2.14 race fix</dd>
+      <dt>Over-designed</dt><dd>2.3 yes (+110, trimmed to +83 via a Tail state struct); 2.1 no</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes: 1807 covered 1.4 only</dd>
+      <dt>Action</dt><dd>limit change 1807 to 2173 to 2180 (D38.4)</dd>
+    </dl>
+  </article>
+  <p>Limit sc-ai: 1807 → 2173 (2.1 Ollama +283 (a), 2.3 +83 after trim)</p>
+  <p>Limit sc-ai: 2173 → 2180 (2.14 Postgres append-race fix +7 (D38.4))</p>
+</section>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
