@@ -10,7 +10,7 @@ async fn failed_envelope_without_a_class_uses_default_status() {
         body: serde_json::json!({"id": "item"}),
         endpoint: None,
         json: true,
-        follow: false,
+        extension: None,
     };
     let failure = serde_json::json!({"ok": false, "error": {"message": "failure"}});
     let expected = failure.clone();
@@ -31,7 +31,7 @@ async fn failed_envelope_uses_error_class_status() {
         body: serde_json::json!({"id": "item"}),
         endpoint: None,
         json: true,
-        follow: false,
+        extension: None,
     };
     let failure = serde_json::json!({"ok": false, "error": {"class": "ARGUMENT"}});
     let (code, _) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure.clone())))
@@ -110,4 +110,28 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
             .and_then(|name| name.to_str())
             .is_some_and(|name| name == format!("{APP_NAME}-daemon"))
     );
+}
+
+#[tokio::test]
+async fn extension_registry_dispatches_and_writes_without_ai() {
+    let _guard = hexide_testing::HangGuard::new();
+    fn handle<'a>(matches: &'a clap::ArgMatches, output: &'a mut dyn std::io::Write) -> ExtensionResult<'a> {
+        Box::pin(async move {
+            let value = matches.subcommand_matches("echo").expect("echo").get_one::<String>("value").expect("value");
+            writeln!(output, "{value}").expect("write");
+            output.flush().expect("flush");
+            Ok(ExitCode::SUCCESS)
+        })
+    }
+    let registry = vec![Extension {
+        command: clap::Command::new("echo").arg(clap::Arg::new("value").required(true)),
+        handler: handle,
+    }];
+    let matches = extend_command(CliArgs::command(), &registry)
+        .try_get_matches_from([APP_NAME, "echo", "controlled"])
+        .expect("extension command");
+    let mut captured = Vec::new();
+    let code = execute_extension(&registry, &matches, &mut captured).await.expect("dispatch");
+    assert_eq!(code, ExitCode::SUCCESS);
+    assert_eq!(captured, b"controlled\n");
 }
