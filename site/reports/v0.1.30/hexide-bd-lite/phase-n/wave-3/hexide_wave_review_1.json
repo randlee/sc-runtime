@@ -1,0 +1,77 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "diff 3220109..c85f68c (phase-n wave 3)"
+  ],
+  "frozen_head": "c85f68c0c3c0801705886be2fefeaf018f887f02",
+  "crates": [],
+  "net_line_delta": 0,
+  "summary": "8 findings at c85f68c (1 important, 7 minor; F2 and F5 questions). Line budgets not checked (sc-lint not run by the reviewer).",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "crates/sc-ai/src/codex/actor.rs:122",
+      "summary": "Codex actor discards wire/receive errors; run ends Unknown and the cause is lost.",
+      "net_line_delta": 0,
+      "outcome": "fixed 5394e7e"
+    },
+    {
+      "id": "F2",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/codex/actor.rs:152",
+      "summary": "Start during an already-bound turn silently replaces the active run.",
+      "net_line_delta": 0,
+      "outcome": "fixed 5394e7e"
+    },
+    {
+      "id": "F3",
+      "severity": "minor",
+      "location": "crates/sc-ai/Cargo.toml:17",
+      "summary": "Optional `ollama` feature not in any record.",
+      "net_line_delta": 0,
+      "outcome": "fixed (records #624, ADR-AI-0001)"
+    },
+    {
+      "id": "F4",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:91",
+      "summary": "ScheduleView duplicates 11 Schedule fields.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/builder.rs:225",
+      "summary": "mcp_sessions needs the session manager handed over twice.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F6",
+      "severity": "minor",
+      "location": "crates/sc-ai/tests/codex/mod.rs:365",
+      "summary": "Live Codex test passes when REQUIRE_CODEX is unset.",
+      "net_line_delta": 0,
+      "outcome": "fixed 1a3fe94"
+    },
+    {
+      "id": "F7",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/adapter.rs:100",
+      "summary": "ToolFinished.output public event field not in records.",
+      "net_line_delta": 0,
+      "outcome": "fixed (records #625, REQ-AI-0012)"
+    },
+    {
+      "id": "F8",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/codex/mod.rs:53",
+      "summary": "check()/open() duplicate spawn+init+close; check() loses the init error.",
+      "net_line_delta": 0,
+      "outcome": "fixed 1a3fe94"
+    }
+  ]
+}
