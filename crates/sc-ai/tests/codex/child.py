@@ -62,6 +62,10 @@ def item(method, output="safe output", identifier="native-tool"):
 
 value = request("initialize")
 assert value["params"]["clientInfo"]["name"] == "sc_ai"
+if mode == "bad_initialize":
+    print("{", flush=True)
+    receive()
+    sys.exit(0)
 result(value, {})
 assert receive()["method"] == "initialized"
 value = request("account/read")

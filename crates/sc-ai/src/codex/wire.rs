@@ -11,19 +11,24 @@ pub(super) struct Wire {
     next_id: u64,
 }
 impl Wire {
-    pub(super) async fn spawn(
+    pub(super) async fn connect(
         spec: &sc_invoke::LaunchSpec,
         env: sc_invoke::Env,
         cancel: CancellationToken,
     ) -> Result<Self, Error> {
         let mut session = sc_invoke::spawn_session(spec, env, cancel.clone()).await?;
         let stdin = session.take_stdin().ok_or_else(unavailable)?;
-        Ok(Self {
+        let mut wire = Self {
             session,
             stdin,
             cancel,
             next_id: 0,
-        })
+        };
+        let result = wire.initialize().await;
+        if result.is_err() {
+            let _ = wire.close().await;
+        }
+        result.map(|()| wire)
     }
     pub(super) async fn send(&mut self, value: Value) -> Result<(), Error> {
         let mut bytes = serde_json::to_vec(&value).map_err(|e| unavailable().with_source(e))?;
@@ -52,16 +57,14 @@ impl Wire {
         let id = self.request(method, params).await?;
         loop {
             let value = self.next().await?;
-            if value.get("method").is_some() {
-                if let Some(id) = value.get("id") {
-                    self.reject(id.clone()).await?;
-                }
+            if let (Some(_), Some(id)) = (value.get("method"), value.get("id")) {
+                self.reject(id.clone()).await?;
             } else if value.get("id").and_then(Value::as_u64) == Some(id) {
                 return value.get("result").cloned().ok_or_else(unavailable);
             }
         }
     }
-    pub(super) async fn initialize(&mut self) -> Result<(), Error> {
+    async fn initialize(&mut self) -> Result<(), Error> {
         self.call("initialize", json!({"clientInfo":{"name":"sc_ai","title":"sc-ai","version":env!("CARGO_PKG_VERSION")}})).await?;
         self.send(json!({"method":"initialized"})).await?;
         let account = self

@@ -51,22 +51,19 @@ impl AiAdapter for CodexAdapter {
 
     async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
         let mut wire =
-            wire::Wire::spawn(&launch(profile)?, env.clone(), CancellationToken::new()).await?;
-        let result = wire.initialize().await;
-        wire.close().await?;
-        result
+            wire::Wire::connect(&launch(profile)?, env.clone(), CancellationToken::new()).await?;
+        wire.close().await
     }
 
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         let cancel = CancellationToken::new();
-        let mut wire = wire::Wire::spawn(
+        let mut wire = wire::Wire::connect(
             &launch(&binding.profile)?,
             binding.env.expose().clone(),
             cancel.clone(),
         )
         .await?;
         let result = async {
-            wire.initialize().await?;
             let (method, mut params) = match binding.native_ref {
                 Some(id) => ("thread/resume", serde_json::json!({"threadId":id})),
                 None => ("thread/start", serde_json::json!({})),

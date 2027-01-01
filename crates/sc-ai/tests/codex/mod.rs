@@ -362,11 +362,8 @@ async fn a_profile_without_env_settings_or_arguments_launches_and_is_reaped() {
 }
 
 #[tokio::test]
+#[ignore = "requires an authenticated Codex app-server installation"]
 async fn live_codex_two_turns_share_native_thread_and_persist_history() {
-    if std::env::var("REQUIRE_CODEX").as_deref() != Ok("1") {
-        eprintln!("live Codex not requested; set REQUIRE_CODEX=1");
-        return;
-    }
     let _guard = hexide_testing::HangGuard::new();
     let dir = tempfile::tempdir().unwrap();
     let configured = Profile {
@@ -395,7 +392,7 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
             env: sc_invoke::JobEnv::new(env.clone()),
         })
         .await
-        .expect("REQUIRE_CODEX=1 requires a reachable authenticated Codex installation");
+        .expect("live probe requires a reachable authenticated Codex installation");
     let thread = session.native_ref.as_ref().unwrap().clone();
     for id in 1..=2 {
         let mut stream = start(
@@ -420,10 +417,9 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
     }
     // Read the real persisted history through a second supervised app-server.
     let mut inspector =
-        wire::Wire::spawn(&launch(&configured).unwrap(), env, CancellationToken::new())
+        wire::Wire::connect(&launch(&configured).unwrap(), env, CancellationToken::new())
             .await
             .unwrap();
-    inspector.initialize().await.unwrap();
     let history = inspector
         .call(
             "thread/read",
@@ -497,4 +493,38 @@ async fn bound_turn_rejects_overlapping_start_and_keeps_original_sink() {
     session.handle.interrupt(RunId(1)).await.unwrap();
     assert_eq!(terminal(&mut original).await.1, RunOutcome::Interrupted);
     session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn check_and_open_keep_the_initialize_error_after_supervised_cleanup() {
+    let _guard = hexide_testing::HangGuard::new();
+    for mode in ["unauth", "bad_initialize"] {
+        let check = CodexAdapter
+            .check(&profile(mode, None), &sc_invoke::Env::new())
+            .await
+            .unwrap_err();
+        let open = CodexAdapter
+            .open(SessionBinding {
+                session_id: SessionId(1),
+                profile: profile(mode, None),
+                native_ref: None,
+                env: sc_invoke::JobEnv::default(),
+            })
+            .await
+            .err()
+            .expect("initialization must fail");
+        for error in [check, open] {
+            if mode == "unauth" {
+                assert_eq!(error.code(), crate::error::CODEX_UNAUTHENTICATED);
+            } else {
+                assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+                assert!(
+                    std::error::Error::source(&error)
+                        .unwrap()
+                        .to_string()
+                        .contains("EOF while parsing")
+                );
+            }
+        }
+    }
 }
