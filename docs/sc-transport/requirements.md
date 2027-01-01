@@ -1,6 +1,6 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0019; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0020; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
@@ -28,7 +28,7 @@ pair, not only sc-runtime ones.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-TRN-0001 through REQ-TRN-0019 | Requirements | - |
+| REQ-TRN-0001 through REQ-TRN-0020 | Requirements | - |
 | NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008 | Non-functional requirements | - |
 
 ---
@@ -1182,12 +1182,57 @@ surface.
 
 ---
 
+## REQ-TRN-0020: `Client::get_lines` streams the response body as lines
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Added 2026-12-31 (owner, phase-n, decision D49; fix .43). `Client::get_lines(path)` sends an HTTP `GET` to `path` on the client's endpoint, like `get` ([REQ-TRN-0009](requirements.md)), but does not decode the body as one JSON document. The stream type comes from `futures` ([NFR-TRN-0001](requirements.md)). The line cap is 1 MiB, that is 1,048,576 bytes: a line of exactly 1,048,576 bytes is accepted. This record does not yet name the `TransportError` variant of an over-long line, because no code for fix .43 exists at the time of writing.
+
+**MUST statements:**
+
+- `Client::get_lines` MUST return the response body as a stream of lines.
+- When the response status is not 2xx, `get_lines` MUST return `TransportError::ResponseDecode` carrying the status and a body preview.
+- When a line of the response body is longer than 1,048,576 bytes, the stream returned by `get_lines` MUST yield an `Err` of `TransportError`.
+
+**MUST NOT statements:**
+
+- `get_lines` MUST NOT apply a timeout to the whole response body.
+
+### Rationale
+
+A streamed body can be long-lived, so a whole-body timeout would cut off a healthy stream; the line cap bounds the memory one line can take instead. A non-2xx answer reuses the decode-failure report of [REQ-TRN-0018](requirements.md) so a caller sees the status and a bounded preview.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls `get_lines` on a route that returns three newline-separated lines and asserts the stream yields those three lines in order.
+- [ ] A test calls `get_lines` on a route that sends lines slower than the client's request timeout, for longer in total than that timeout, and asserts every line arrives.
+- [ ] A test calls `get_lines` on a route that returns status 500 with a short body and asserts `ResponseDecode` with status 500 and a `body_preview` containing that body.
+- [ ] A test streams one line of 1,048,576 bytes and asserts it is yielded, then one line of 1,048,577 bytes and asserts the stream yields an `Err`.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0009](requirements.md)
+- [REQ-TRN-0018](requirements.md)
+- [NFR-TRN-0001](requirements.md)
+
+---
+
 ## NFR-TRN-0001: `sc-transport` direct dependencies, with and without `server`
 
 **Status:** Active  
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Created:** 2026-09-19
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -1203,12 +1248,19 @@ follows from the client's `Serialize` and `DeserializeOwned` bounds
 ([REQ-TRN-0005](requirements.md)) and the `Deserialize` configuration type
 ([REQ-TRN-0001](requirements.md)); `serde_json` decodes a buffered body so
 `ResponseDecode` keeps `body_preview`; `sc-error` declares `TransportError`
-with `sc_error::error_codes!`. The list does not name `sc-observability-types`.
+with `sc_error::error_codes!`; `futures` supplies the line stream that
+`Client::get_lines` returns ([REQ-TRN-0020](requirements.md)). The list does
+not name `sc-observability-types`.
+
+Amended 2026-12-31 (owner, phase-n, decision D49; fix .43): `futures` is
+added. Like the other entries it states a minimum version only, with no upper
+bound and no exact pin ([REQ-RUN-0002](../requirements.md)).
 
 **MUST statements:**
 
-- With default features, the direct non-dev dependencies of `sc-transport` MUST be exactly `tokio`, `reqwest`, `serde`, `serde_json` and `sc-error`.
-- With the `server` feature, the direct non-dev dependencies of `sc-transport` MUST be exactly those five crates plus `axum`.
+- With default features, the direct non-dev dependencies of `sc-transport` MUST be exactly `tokio`, `reqwest`, `serde`, `serde_json`, `sc-error` and `futures`.
+- With the `server` feature, the direct non-dev dependencies of `sc-transport` MUST be exactly those six crates plus `axum`.
+- `crates/sc-transport/Cargo.toml` MUST declare `futures` with the minimum version `0.3`, `default-features = false` and the `std` feature as its only feature.
 
 ### Rationale
 
@@ -1220,8 +1272,9 @@ keeps that binary small and makes any new dependency a reviewed change.
 
 **Acceptance Criteria:**
 
-- [ ] `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints, after the first line, exactly five lines, beginning with `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
-- [ ] The same command with `--features server` prints, after the first line, exactly six lines, beginning with `axum `, `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+- [ ] `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints, after the first line, exactly six lines, beginning with `futures `, `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+- [ ] The same command with `--features server` prints, after the first line, exactly seven lines, beginning with `axum `, `futures `, `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+- [ ] Inspection of `crates/sc-transport/Cargo.toml` finds `futures = { version = "0.3", default-features = false, features = ["std"] }` under `[dependencies]`.
 
 ---
 
@@ -1341,9 +1394,9 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-31
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -1394,8 +1447,13 @@ workspace. The forbidden-crate table gains `sc-runtime-db-sqlx` and
 `sc-storage`, so that it is identical to the `sc-transport` row of
 REQ-RUN-0005, as the MUST statement below requires.
 
+Amended 2026-12-31 (owner, phase-n, decision D49; fix .43): `futures`
+(minimum version 0.3, default features off, `std` feature only;
+[NFR-TRN-0001](requirements.md)) is added to `allowed_dependencies` for
+`Client::get_lines`. It is a crates.io crate, not a crate of this workspace.
+
 `allowed_dependencies` for the default build is `tokio`, `reqwest`, `serde`,
-`serde_json` and `sc-error`. `axum` is absent from that list because the manifest has no
+`serde_json`, `sc-error` and `futures`. `axum` is absent from that list because the manifest has no
 feature key; [NFR-TRN-0007](requirements.md) checks it with `cargo tree`.
 `sc-lint-boundary` checks inter-crate edges and the public facade list only.
 
@@ -1437,7 +1495,7 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
    `sc-cron` is omitted until it is a workspace member, because sc-lint 0.8.0
    exits 3 for a target absent from the workspace. Its `allowed_dependents`
    list is `sc-runtime-desktop` and `sc-runtime`. Its `allowed_dependencies` are `tokio`, `reqwest`,
-   `serde`, `serde_json` and `sc-error`.
+   `serde`, `serde_json`, `sc-error` and `futures`.
 4. `sc-lint lint sc-boundary --root crates/sc-transport` exits 0. Root
    `just lint` across all four manifests stays with a-5.
 5. `cargo test -p sc-transport` passes from a clean checkout.
