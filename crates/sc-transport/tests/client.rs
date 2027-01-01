@@ -419,12 +419,28 @@ async fn get_lines_rejects_status_and_invalid_or_oversized_lines() {
             "/denied",
             get(|| async { (axum::http::StatusCode::FORBIDDEN, "x".repeat(1024)) }),
         )
+        .route(
+            "/failure",
+            get(|| async { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, "failure") }),
+        )
+        .route("/three", get(|| async { "one\ntwo\nthree\n" }))
         .route("/invalid", get(|| async { vec![0xff_u8, b'\n'] }))
         .route(
             "/long",
             get(|| async { format!("{}\r\n{}\n", "a".repeat(1 << 20), "b".repeat((1 << 20) + 1)) }),
         );
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let lines = client.get_lines("/three").await.unwrap();
+    assert_eq!(
+        futures::TryStreamExt::try_collect::<Vec<_>>(lines)
+            .await
+            .unwrap(),
+        ["one", "two", "three"]
+    );
+    let failure = client.get_lines("/failure").await.err().expect("500");
+    assert!(
+        matches!(TransportError::of(&failure), Some(TransportError::ResponseDecode {status:500, body_preview}) if body_preview == "failure")
+    );
     let denied = client.get_lines("/denied").await.err().expect("403");
     let ordinary = client.get::<Named>("/denied").await.unwrap_err();
     assert_eq!(denied.code(), ordinary.code());

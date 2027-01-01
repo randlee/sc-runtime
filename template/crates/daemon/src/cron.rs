@@ -104,6 +104,7 @@ pub fn open(
         .map_err(startup_failure)?;
 
     let mut invokers = Invokers::new();
+    crate::env_sources::register(invokers.env_sources_mut())?;
     for invoker in [
         Box::new(sc_invoke::ProcessInvoker) as Box<dyn Invoker>,
         Box::new(sc_invoke::PythonInvoker),
@@ -738,6 +739,44 @@ mod tests {
             .await
             .expect("process sees allowlisted PATH");
         assert!(result.0.is_empty(), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn cron_environment_source_reads_project_files() {
+        // Both init and the scheduler's Git checks must ignore ambient Git settings.
+        let thread = std::thread::current();
+        let name = thread.name().unwrap();
+        if std::env::var("CRON_SOURCE_FIXTURE").as_deref() != Ok(name) {
+            let home = tempfile::tempdir().unwrap();
+            let mut env = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "TEMP", "TMP"]);
+            env.insert("HOME".into(), home.path().to_str().unwrap().into());
+            env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+            env.insert("CRON_SOURCE_FIXTURE".into(), name.into());
+            let exe = std::env::current_exe().unwrap();
+            let mut child = hexide_testing::child(exe.to_str().unwrap(), &env);
+            child.args(["--exact", name, "--nocapture"]);
+            let output = hexide_testing::output_guarded(child, &name);
+            assert!(output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"), "{output:?}");
+            return;
+        }
+        let root = crate::env_sources::project();
+        let git = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "HOME", "GIT_CONFIG_NOSYSTEM"]);
+        let mut init = hexide_testing::child("git", &git);
+        init.args(["init", "--quiet"]).current_dir(root.path());
+        let output = hexide_testing::output_guarded(init, &"git init");
+        assert!(output.status.success(), "{output:?}");
+        for (source, config, shared) in [("dotenv", None, "dotenv"), ("config", Some("config"), "local")] {
+            let (cron, _) = open_with_config(default_cron_config());
+            let output = run_job(&cron, "process", json!({
+                "cwd": root.path(),
+                "argv": [python_command(), "-I", "-c",
+                    "import json,os; print(json.dumps({k: os.environ.get(k) for k in ('from_dotenv','from_config','shared','unrelated')}))"],
+                "env_source": source
+            })).await;
+            assert_eq!(output, json!([{
+                "from_dotenv": "dotenv", "from_config": config, "shared": shared, "unrelated": null
+            }]));
+        }
     }
 
     fn python_command() -> &'static str {

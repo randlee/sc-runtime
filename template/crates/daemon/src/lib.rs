@@ -20,6 +20,8 @@ pub mod scripts {
 pub use composition::{endpoint, start};
 #[cfg(feature = "cron")]
 pub mod cron;
+{% if ai %}#[cfg(any(feature = "cron", feature = "ai"))]{% else %}#[cfg(feature = "cron")]{% endif %}
+mod env_sources;
 pub mod observability;
 pub mod ops;
 pub mod routes;

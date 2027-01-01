@@ -126,3 +126,15 @@ script returns, so a custom read-write connection can still commit afterwards.
 A full Python pool returns a typed busy error. Monty is the option for untrusted
 scripts.
 {% endif %}
+
+## Job environment sources
+
+Cron jobs{% if ai %} and AI profiles{% endif %} can select `env_source` with an absolute `cwd`.
+For cron, use a directory inside a Git worktree. The default `map` reads
+no files. Select `dotenv` to load `<cwd>/.env`. Select `config` to overlay
+those values with the `env` string map from
+`<cwd>/.{{project-name}}/{{project-name}}.json` and then
+`<cwd>/.{{project-name}}/{{project-name}}.local.json`.
+For example, put `{"env":{"LOG_LEVEL":"info"}}` in the project file.
+Explicit job values override these files. Edit the cached sources in
+`crates/daemon/src/env_sources.rs`.

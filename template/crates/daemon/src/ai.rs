@@ -1,7 +1,7 @@
 //! Application composition for optional sc-ai support.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{Path as RoutePath, Query, State};
@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response, sse::{Event as SseEvent, Sse}};
 use axum::routing::get;
 use futures_util::StreamExt;
 use sc_ai::{AdapterRegistry, Ai, AiHost, BackendName, CodexAdapter, DecisionToken, OllamaAdapter, Profile};
-use sc_invoke::{Env, EnvSource, EnvSources};
+use sc_invoke::EnvSources;
 
 sc_error::error_codes! {
     classes { INTERNAL = "An unexpected internal failure; report the operation and retry." }
@@ -139,43 +139,8 @@ pub async fn compose(
 
 fn env_sources() -> Result<EnvSources, sc_error::Error> {
     let mut sources = EnvSources::new();
-    sources.register(Box::new(DotEnv))?;
-    sources.register(Box::new(ConfigEnv))?;
+    crate::env_sources::register(&mut sources)?;
     Ok(sources)
-}
-
-struct DotEnv;
-impl EnvSource for DotEnv {
-    fn name(&self) -> &str { "dotenv" }
-
-    fn source(&self, cwd: &Path) -> Result<Env, sc_error::Error> {
-        let pairs = sc_config::DotEnvSource::new(cwd)?.into_pairs();
-        pairs.into_iter().map(|(key, value)| {
-            let key = key.into_string().map_err(|_| sc_invoke::codes::env_source_failed("dotenv"))?;
-            let value = value.into_string().map_err(|_| sc_invoke::codes::env_source_failed("dotenv"))?;
-            Ok((key, value))
-        }).collect()
-    }
-}
-
-struct ConfigEnv;
-impl EnvSource for ConfigEnv {
-    fn name(&self) -> &str { "config" }
-
-    fn source(&self, cwd: &Path) -> Result<Env, sc_error::Error> {
-        let mut values = DotEnv.source(cwd)?;
-        let path = cwd.join("config/default.json");
-        let value: serde_json::Value = sc_config::Layers::new()
-            .push(sc_config::FileSource::new(path))
-            .load()?;
-        let Some(table) = value.get("env") else { return Ok(values) };
-        let object = table.as_object().ok_or_else(|| sc_config::codes::deserialize("env must be a string map"))?;
-        for (key, value) in object {
-            let value = value.as_str().ok_or_else(|| sc_config::codes::deserialize(format!("env.{key} must be a string")))?;
-            values.insert(key.clone(), value.to_owned());
-        }
-        Ok(values)
-    }
 }
 
 /// Configured profile values are consumer-editable; none are required.
@@ -302,28 +267,22 @@ mod tests {
 
     #[tokio::test]
     async fn environment_source_inclusion_chain_is_map_then_dotenv_then_config() {
-        let root = tempfile::tempdir().expect("project directory");
-        let config_dir = root.path().join("config");
-        std::fs::create_dir_all(&config_dir).expect("config directory");
-        std::fs::write(root.path().join(".env"), "from_dotenv=dotenv\nshared=dotenv\n")
-            .expect("dotenv");
-        std::fs::write(
-            config_dir.join("default.json"),
-            r#"{"env":{"from_config":"config","shared":"config"},"unrelated":"excluded"}"#,
-        )
-        .expect("default config");
-
+        let root = crate::env_sources::project();
         let sources = env_sources().expect("built-in sources");
         let kind = sc_invoke::JobKind::new("ai-session").expect("job kind");
-        let map_name = sc_invoke::EnvSourceName::new("map").expect("map source");
-        let dotenv_name = sc_invoke::EnvSourceName::new("dotenv").expect("dotenv source");
-        let config_name = sc_invoke::EnvSourceName::new("config").expect("config source");
-        let job = sc_invoke::JobEnv::new(Env::from([("shared".into(), "map".into())]));
-        let caller = Env::new();
-
-        let map = sources.resolve(&kind, Some(root.path()), Some(&map_name), &[], &job, &caller).await.expect("map");
-        let dotenv = sources.resolve(&kind, Some(root.path()), Some(&dotenv_name), &[], &job, &caller).await.expect("dotenv");
-        let config = sources.resolve(&kind, Some(root.path()), Some(&config_name), &[], &job, &caller).await.expect("config");
+        let resolve = async |source: &str| {
+            let configured = profiles(&serde_json::json!({
+                "profiles": {"local": {"backend": "codex", "launch": {
+                    "cwd": root.path(), "env_source": source, "env": {"shared": "map"}
+                }}}
+            })).unwrap();
+            let launch = &configured["local"].launch;
+            sources.resolve(&kind, launch.cwd.as_deref(), launch.env_source.as_ref(),
+                &launch.env_passthrough, &launch.env, &sc_invoke::Env::new()).await.unwrap().into_owned()
+        };
+        let map = resolve("map").await;
+        let dotenv = resolve("dotenv").await;
+        let config = resolve("config").await;
 
         assert_eq!(map.get("shared").map(String::as_str), Some("map"));
         assert_eq!(dotenv.get("shared").map(String::as_str), Some("map"));
