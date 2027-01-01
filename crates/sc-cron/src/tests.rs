@@ -358,12 +358,16 @@ async fn validation_is_before_write_and_concurrent_add_is_atomic() {
 }
 #[tokio::test]
 async fn trigger_delivers_output_errors_environment_and_logging() {
+    if ran_in_fixture() {
+        return;
+    }
     guard(async {
         let mut r = rig();
         let log = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
             sc_observability_types::ServiceName::new("scratch-cron").unwrap(),
         ));
         let c = memory(&r).with_log(log.clone(), LogLevel::All);
+        let repo = temp_repo();
         let mut alpha = new("alpha", "ok");
         alpha.env = JobEnv::new(Env::from([
             ("TOKEN".into(), "private-alpha".into()),
@@ -371,8 +375,11 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         ]));
         alpha.env_source = Some("test-source".into());
         alpha.env_passthrough = vec!["PATH".into()];
-        alpha.job.spec["cwd"] = serde_json::json!(std::env::current_dir().unwrap());
+        alpha.job.spec["cwd"] = serde_json::json!(repo.path());
         let passthrough_path = std::env::var("PATH").unwrap();
+        alpha.job.spec["env"] = serde_json::json!(alpha.env);
+        alpha.job.spec["env_source"] = serde_json::json!(alpha.env_source);
+        alpha.job.spec["env_passthrough"] = serde_json::json!(alpha.env_passthrough);
         let id = c.add(alpha).await.unwrap();
         assert_eq!(
             c.trigger(&id).await.unwrap(),
@@ -390,12 +397,29 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         let rendered = serde_json::to_string(&stored).unwrap();
         assert!(rendered.contains("TOKEN"));
         assert!(!rendered.contains("private-alpha"));
-        let encoded = stored.encode().unwrap();
+        assert_eq!(stored.env.expose()["TOKEN"], "<redacted>");
+        use sc_storage::Reader;
+        let row = c
+            .storage
+            .get(&[StorageValue::Integer(id.get())])
+            .await
+            .unwrap()
+            .unwrap();
+        for key in ["env", "env_source", "env_passthrough"] {
+            assert!(row.job.spec.get(key).is_none());
+        }
+        assert!(!format!("{row:?}").contains("private-alpha"));
+        let json = serde_json::to_value(&row).unwrap();
+        assert_eq!(json["env"]["TOKEN"], "private-alpha");
+        let restored: Schedule = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(restored.env.expose(), row.env.expose());
+        let encoded = row.encode().unwrap();
         let decoded = Schedule::decode(encoded).unwrap();
+        assert_eq!(serde_json::to_value(&decoded).unwrap(), json);
         assert_eq!(decoded.env.expose()["TOKEN"], "private-alpha");
         let mut beta = new("beta", "fail");
         beta.env_source = Some("test-source".into());
-        beta.job.spec["cwd"] = serde_json::json!(std::env::current_dir().unwrap());
+        beta.job.spec["cwd"] = serde_json::json!(repo.path());
         let failed = c.add(beta).await.unwrap();
         assert!(c.trigger(&failed).await.is_err());
         assert_eq!(r.started.recv().await.unwrap()["FROM_SOURCE"], "source");
@@ -439,13 +463,66 @@ async fn schedules_without_a_source_bypass_the_kind_default() {
     .await;
 }
 #[tokio::test]
+async fn conflicting_nested_environment_is_rejected_before_storage() {
+    let cron = memory(&rig());
+    for (key, value) in [
+        ("env", serde_json::json!({"TOKEN": "private"})),
+        ("env_source", serde_json::json!("map")),
+        ("env_passthrough", serde_json::json!(["PATH"])),
+    ] {
+        let mut job = new(key, "ok");
+        job.job.spec[key] = value;
+        let error = cron.add(job).await.unwrap_err();
+        assert_eq!(error.code(), sc_invoke::codes::INVALID_SPEC);
+        assert!(!error.to_string().contains("private"));
+    }
+    assert!(cron.list().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn map_schedules_validate_any_supplied_directory() {
+    if ran_in_fixture() {
+        return;
+    }
+    let root = fixture_dir();
+    init_git(root.path(), true);
+    let file = root.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    for source in [None, Some(String::from("map"))] {
+        let cron = memory(&rig());
+        let mut job = new("map", "ok");
+        job.env_source = source;
+        for path in [
+            Path::new("relative").to_owned(),
+            root.path().join("missing"),
+            file.clone(),
+        ] {
+            job.job.spec["cwd"] = serde_json::json!(path);
+            assert_eq!(
+                cron.add(job.clone()).await.unwrap_err().code(),
+                sc_invoke::codes::INVALID_SPEC
+            );
+        }
+        assert!(cron.list().await.unwrap().is_empty());
+        job.job.spec["cwd"] = serde_json::json!(root.path());
+        cron.add(job).await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn add_rejects_unknown_or_non_repo_sources_without_writing() {
+    if ran_in_fixture() {
+        return;
+    }
     guard(async {
         let r = rig();
         let cron = memory(&r);
+        let repo = temp_repo();
+        let bare = fixture_dir();
+        init_git(bare.path(), true);
         let mut unknown = new("unknown-source", "ok");
         unknown.env_source = Some("not-registered".into());
-        unknown.job.spec["cwd"] = serde_json::json!(std::env::current_dir().unwrap());
+        unknown.job.spec["cwd"] = serde_json::json!(repo.path());
         assert!(matches!(
             cron.add(unknown).await,
             Err(error) if error.code() == sc_invoke::codes::INVALID_SPEC
@@ -453,7 +530,7 @@ async fn add_rejects_unknown_or_non_repo_sources_without_writing() {
         for cwd in [
             None,
             Some(serde_json::json!("relative/path")),
-            Some(serde_json::json!(std::env::temp_dir())),
+            Some(serde_json::json!(bare.path())),
         ] {
             let mut invalid = new("invalid-cwd", "ok");
             invalid.env_source = Some("test-source".into());
@@ -471,16 +548,19 @@ async fn add_rejects_unknown_or_non_repo_sources_without_writing() {
 }
 #[tokio::test]
 async fn source_removal_and_removed_cwd_are_run_errors_delivered_to_on_result() {
+    if ran_in_fixture() {
+        return;
+    }
     guard(async {
         let mut r = rig();
         let storage = MemoryStorage::default();
         let cron = Cron::new(storage.clone(), r.registry.clone(), r.app.clone())
             .with_clock(r.clock.clone());
-        let repo = temp_repo("cron-source-removal");
+        let repo = temp_repo();
 
         let mut unregistered = new("removed-source", "ok");
         unregistered.env_source = Some("test-source".into());
-        unregistered.job.spec["cwd"] = serde_json::json!(repo);
+        unregistered.job.spec["cwd"] = serde_json::json!(repo.path());
         let unregistered_id = cron.add(unregistered).await.unwrap();
 
         let mut registry_without_source = Invokers::new();
@@ -509,9 +589,9 @@ async fn source_removal_and_removed_cwd_are_run_errors_delivered_to_on_result() 
 
         let mut removed_cwd = new("removed-cwd", "ok");
         removed_cwd.env_source = Some("test-source".into());
-        removed_cwd.job.spec["cwd"] = serde_json::json!(repo);
+        removed_cwd.job.spec["cwd"] = serde_json::json!(repo.path());
         let removed_id = cron.add(removed_cwd).await.unwrap();
-        std::fs::remove_dir_all(&repo).unwrap();
+        repo.close().unwrap();
         let error = cron.trigger(&removed_id).await.unwrap_err();
         assert_eq!(error.code(), sc_invoke::codes::INVALID_SPEC);
         let (seen, result) = r.results.recv().await.unwrap();
@@ -521,19 +601,59 @@ async fn source_removal_and_removed_cwd_are_run_errors_delivered_to_on_result() 
     })
     .await;
 }
-fn temp_repo(name: &str) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("sc-cron-{name}-{}", std::process::id()));
-    if path.exists() {
-        std::fs::remove_dir_all(&path).unwrap();
+fn fixture_dir() -> tempfile::TempDir {
+    tempfile::tempdir_in(std::env::current_exe().unwrap().parent().unwrap()).unwrap()
+}
+
+// Run the real Git probes and passthrough lookups with a controlled parent.
+fn ran_in_fixture() -> bool {
+    let thread = std::thread::current();
+    let name = thread.name().unwrap();
+    if std::env::var("SC_CRON_FIXTURE").as_deref() == Ok(name) {
+        return false;
     }
-    std::fs::create_dir_all(&path).unwrap();
-    let status = std::process::Command::new("git")
-        .current_dir(&path)
-        .args(["init", "--quiet"])
-        .status()
+    let home = fixture_dir();
+    let mut env = hexide_testing::declared_env(&["SYSTEMROOT"]);
+    let git_dir = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .find(|dir| {
+            dir.is_absolute()
+                && dir
+                    .join(format!("git{}", std::env::consts::EXE_SUFFIX))
+                    .is_file()
+        })
         .unwrap();
-    assert!(status.success());
-    path
+    env.insert("PATH".into(), git_dir.to_str().unwrap().into());
+    env.insert("HOME".into(), home.path().to_str().unwrap().into());
+    env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+    env.insert("SC_CRON_FIXTURE".into(), name.into());
+    env.insert("SC_CRON_DOCTOR_PRESENT".into(), "private-value".into());
+    let exe = std::env::current_exe().unwrap();
+    let mut command = hexide_testing::child(exe.to_str().unwrap(), &env);
+    command.args(["--exact", name, "--nocapture"]);
+    let output = hexide_testing::output_guarded(command, &name);
+    assert!(
+        output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+        "{output:?}"
+    );
+    true
+}
+
+fn init_git(path: &Path, bare: bool) {
+    let env = hexide_testing::declared_env(&["PATH", "HOME", "SYSTEMROOT", "GIT_CONFIG_NOSYSTEM"]);
+    let git = Path::new(&env["PATH"]).join(format!("git{}", std::env::consts::EXE_SUFFIX));
+    let mut command = hexide_testing::child(git.to_str().unwrap(), &env);
+    command.current_dir(path).args(["init", "--quiet"]);
+    if bare {
+        command.arg("--bare");
+    }
+    let output = hexide_testing::output_guarded(command, &"git init");
+    assert!(output.status.success(), "{output:?}");
+}
+
+fn temp_repo() -> tempfile::TempDir {
+    let dir = fixture_dir();
+    init_git(dir.path(), false);
+    dir
 }
 #[tokio::test]
 async fn new_schedule_and_legacy_schedule_default_environment_fields() {
@@ -1095,6 +1215,9 @@ fn cron_error_codes_round_trip_declared_fields() {
 
 #[tokio::test]
 async fn doctor_operation_lists_removed_source_and_deleted_directory_together() {
+    if ran_in_fixture() {
+        return;
+    }
     use axum::{
         body::{Body, to_bytes},
         http::Request,
@@ -1104,12 +1227,12 @@ async fn doctor_operation_lists_removed_source_and_deleted_directory_together() 
 
     let mut r = rig();
     let cron = memory(&r);
-    let repo = temp_repo("doctor-removed");
-    let subdir = repo.join("deleted");
+    let repo = temp_repo();
+    let subdir = repo.path().join("deleted");
     std::fs::create_dir(&subdir).unwrap();
     let mut named = new("no-source", "ok");
     named.env_source = Some("test-source".into());
-    named.job.spec["cwd"] = serde_json::json!(repo);
+    named.job.spec["cwd"] = serde_json::json!(repo.path());
     named.env = JobEnv::new(Env::from([("TOKEN".into(), "secret-value".into())]));
     let id = cron.add(named).await.unwrap();
     cron.set_enabled(&id, false).await.unwrap();
@@ -1148,18 +1271,20 @@ async fn doctor_operation_lists_removed_source_and_deleted_directory_together() 
     }
     assert!(!body.to_string().contains("secret-value"));
     assert!(r.started.try_recv().is_err());
-    std::fs::remove_dir_all(repo).unwrap();
 }
 
 #[tokio::test]
 async fn doctor_rechecks_source_and_work_tree_and_recovers_after_storage_error() {
+    if ran_in_fixture() {
+        return;
+    }
     use sc_command::{DoctorLevel, DoctorRequest, Doctors};
     let r = rig();
     let cron = memory(&r);
-    let repo = temp_repo("doctor-availability");
+    let repo = temp_repo();
     let mut job = new("checked", "ok");
     job.env_source = Some("test-source".into());
-    job.job.spec["cwd"] = serde_json::json!(repo);
+    job.job.spec["cwd"] = serde_json::json!(repo.path());
     cron.add(job).await.unwrap();
     cron.add(new("map-only", "ok")).await.unwrap();
     let doctors = Doctors::default();
@@ -1179,12 +1304,12 @@ async fn doctor_rechecks_source_and_work_tree_and_recovers_after_storage_error()
     );
     assert!(!denied[0].message.contains("env denied"));
     r.fail_source.store(false, Ordering::SeqCst);
-    std::fs::remove_dir_all(repo.join(".git")).unwrap();
+    std::fs::remove_dir_all(repo.path().join(".git")).unwrap();
+    init_git(repo.path(), true);
     let outside = run().await;
     assert_eq!(outside.len(), 1);
     assert_eq!(outside[0].level, DoctorLevel::Error);
     assert!(outside[0].message.contains("checked") && outside[0].message.contains("work tree"));
-    std::fs::remove_dir_all(repo).unwrap();
     assert!(
         doctors
             .run(DoctorRequest {
@@ -1199,23 +1324,7 @@ async fn doctor_rechecks_source_and_work_tree_and_recovers_after_storage_error()
 async fn doctor_checks_only_requested_parent_names_and_never_prints_values() {
     use sc_command::{Doctor, DoctorLevel};
     const NAME: &str = "SC_CRON_DOCTOR_PRESENT";
-    if std::env::var(NAME).as_deref() != Ok("private-value")
-        || std::env::var_os("MISSING").is_some()
-    {
-        let exe = std::env::current_exe().unwrap();
-        let mut env = hexide_testing::declared_env(&["PATH", "SYSTEMROOT"]);
-        env.insert(NAME.into(), "private-value".into());
-        let mut command = hexide_testing::child(exe.to_str().unwrap(), &env);
-        command.args([
-            "--exact",
-            "tests::doctor_checks_only_requested_parent_names_and_never_prints_values",
-            "--nocapture",
-        ]);
-        let output = hexide_testing::output_guarded(command, &"cron doctor parent environment");
-        assert!(
-            output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
-            "{output:?}"
-        );
+    if ran_in_fixture() {
         return;
     }
     let r = rig();
