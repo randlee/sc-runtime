@@ -4,7 +4,7 @@ owner_crate_path = "sc_cron"
 name = "sc-cron"
 
 [public]
-facade = "codes, Timestamp, CronExpr, ScheduleId, Schedule, NewSchedule, CronError, CronApp, LogLevel, Clock, Cron"
+facade = "codes, Timestamp, CronExpr, ScheduleId, Schedule, ScheduleView, NewSchedule, CronError, CronApp, LogLevel, Clock, Cron"
 
 [implementation]
 type = "library"

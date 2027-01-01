@@ -38,6 +38,15 @@ interface FixtureState {
   streams: Array<WireEvent[]>;
   streamCursors: number[];
   calls: Array<{ op: string; body: Record<string, unknown> }>;
+  eventsAfterGate?: Promise<void>;
+}
+
+function deferred(): { promise: Promise<void>; release: () => void } {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
 }
 
 let server: ViteDevServer;
@@ -126,6 +135,7 @@ async function installRoutes(page: Page, state: FixtureState): Promise<void> {
         await reply(route, state.snapshot);
         return;
       case "ai.events_after": {
+        if (state.eventsAfterGate !== undefined) await state.eventsAfterGate;
         const cursor = Number(body.cursor ?? 0);
         const events = state.events.filter((event) => event.seq > cursor);
         await reply(route, {
@@ -240,6 +250,7 @@ function storedEvent(
 test("opens the AI entry on demand and replays a reconnect without duplicate transcript events", async ({
   page,
 }) => {
+  const eventsAfter = deferred();
   const state: FixtureState = {
     events: [
       storedEvent(1, "user_message", { text: "Earlier question" }),
@@ -274,6 +285,7 @@ test("opens the AI entry on demand and replays a reconnect without duplicate tra
     ],
     streamCursors: [],
     calls: [],
+    eventsAfterGate: eventsAfter.promise,
   };
   await installRoutes(page, state);
   await page.addInitScript(
@@ -308,17 +320,15 @@ test("opens the AI entry on demand and replays a reconnect without duplicate tra
     });
   const before = await computedPageStyles();
   await page.getByRole("button", { name: "Open AI panel" }).click();
-  await expect
-    .poll(() => page.locator("#ai-root").getAttribute("data-load-state"), {
-      timeout: 20_000,
-    })
-    .not.toBe("loading");
-  expect(await page.locator("#ai-root").getAttribute("data-load-state")).toBe(
+  await expect(page.locator("#ai-root")).toHaveAttribute(
+    "data-load-state",
     "ready",
   );
-  await expect
-    .poll(() => state.calls.map((call) => call.op))
-    .toContain("ai.profiles");
+  await expect(page.getByTestId("session-context")).toHaveText(
+    "fixture · fixture-backend · /workspace/demo",
+  );
+  expect(state.calls.map((call) => call.op)).toContain("ai.profiles");
+  eventsAfter.release();
   await expect(page.getByText("Earlier question")).toBeVisible();
   await expect(page.getByText("Earlier answer plus live")).toBeVisible();
   await expect(page.getByText("Restore the pending approval")).toBeVisible();

@@ -49,7 +49,7 @@ pub sc_cron::LogLevel::Off
 pub struct sc_cron::Cron<S>
 impl<S: sc_storage::asynchronous::Writer<sc_cron::Schedule> + sc_storage::asynchronous::Transactional + 'static> sc_cron::Cron<S>
 pub async fn sc_cron::Cron<S>::add(&self, sc_cron::NewSchedule) -> core::result::Result<sc_cron::ScheduleId, sc_error::error::Error>
-pub async fn sc_cron::Cron<S>::list(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_error::error::Error>
+pub async fn sc_cron::Cron<S>::list(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::ScheduleView>, sc_error::error::Error>
 pub fn sc_cron::Cron<S>::new(S, alloc::rcs::arc::Arc<sc_invoke::invoker::Invokers>, alloc::rcs::arc::Arc<dyn sc_cron::CronApp>) -> Self
 pub async fn sc_cron::Cron<S>::remove(&self, &sc_cron::ScheduleId) -> core::result::Result<(), sc_error::error::Error>
 pub async fn sc_cron::Cron<S>::run(&self, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<(), sc_error::error::Error>
@@ -104,6 +104,19 @@ impl sc_cron::ScheduleId
 pub fn sc_cron::ScheduleId::get(&self) -> i64
 impl core::convert::From<i64> for sc_cron::ScheduleId
 pub fn sc_cron::ScheduleId::from(i64) -> Self
+pub struct sc_cron::ScheduleView
+pub sc_cron::ScheduleView::cron: sc_cron::CronExpr
+pub sc_cron::ScheduleView::enabled: bool
+pub sc_cron::ScheduleView::env_names: alloc::vec::Vec<alloc::string::String>
+pub sc_cron::ScheduleView::env_passthrough: alloc::vec::Vec<alloc::string::String>
+pub sc_cron::ScheduleView::env_source: core::option::Option<alloc::string::String>
+pub sc_cron::ScheduleView::id: sc_cron::ScheduleId
+pub sc_cron::ScheduleView::input: serde_json::value::Value
+pub sc_cron::ScheduleView::job: sc_invoke::Job
+pub sc_cron::ScheduleView::last_error: core::option::Option<serde_json::value::Value>
+pub sc_cron::ScheduleView::last_run_at: core::option::Option<sc_cron::Timestamp>
+pub sc_cron::ScheduleView::name: alloc::string::String
+pub sc_cron::ScheduleView::next_due_at: sc_cron::Timestamp
 pub trait sc_cron::Clock: core::marker::Send + core::marker::Sync
 pub fn sc_cron::Clock::now(&self) -> sc_cron::Timestamp
 pub fn sc_cron::Clock::sleep_until<'life0, 'async_trait>(&'life0 self, sc_cron::Timestamp) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
