@@ -1,0 +1,166 @@
+{
+ "reviewer": "hex-arch-1",
+ "mode": "retrospective",
+ "scope": [
+  "phase n: waves 1-4, wave-4 fixes and phase-end fixes"
+ ],
+ "frozen_head": "a62613d5fed75a745f7d76704330f1e928aca570",
+ "crates": [
+  {
+   "crate": "monty-invoke",
+   "lines": 572,
+   "limit": 580
+  },
+  {
+   "crate": "sc-command",
+   "lines": 891,
+   "limit": 950
+  },
+  {
+   "crate": "sc-ai",
+   "lines": 2961,
+   "limit": 2962
+  },
+  {
+   "crate": "sc-config",
+   "lines": 1894,
+   "limit": 1930
+  },
+  {
+   "crate": "sc-config-py",
+   "lines": 173,
+   "limit": 174
+  },
+  {
+   "crate": "sc-cron",
+   "lines": 769,
+   "limit": 769
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "lines": 0,
+   "limit": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "lines": 1036,
+   "limit": 1049
+  },
+  {
+   "crate": "sc-record-attr",
+   "lines": 5,
+   "limit": 5
+  },
+  {
+   "crate": "sc-runtime",
+   "lines": 1483,
+   "limit": 1483
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "lines": 3927,
+   "limit": 4080
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "lines": 632,
+   "limit": 660
+  },
+  {
+   "crate": "sc-storage",
+   "lines": 367,
+   "limit": 400
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 1091,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-ui",
+   "lines": 1059,
+   "limit": 1059
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 217
+  },
+  {
+   "crate": "sc-script",
+   "lines": 393,
+   "limit": 820
+  }
+ ],
+ "findings": [],
+ "summary": "Phase n shipped the optional AI/chat generation option: sc-ai (sessions, event log with gapless per-session sequence, codex/claude/ollama backends, approvals), sc-invoke sessions and env sources, sc-config dotenv/directory layers, cron env and doctor, the sc-runtime-ui panel, and template ai=true/false rendering through a generic daemon/CLI extension list (D51) with Liquid confined to the permitted lines (D50). Four planned waves held, but wave 4 needed a fixes branch (.37-.64) and phase end needed a second one (.65-.69). Hexide found 42 findings in waves 3-4 (36 fixed, 3 declined, 3 owner decisions). Waves 1-2 reports carry no findings, because the wave-1 triage JSON was written to a scratchpad instead of the reports folder. All crates are within limits at a62613d except sc-transport 1091/1024. D53.1 has already returned its budget to 1024, and .69 removes get_lines to meet it. sc-ai ends at 2961/2962, sc-runtime 1483/1483, sc-cron 769/769, sc-runtime-desktop 217/217 and sc-runtime-ui 1059/1059, so several budgets were raised to the measured size, not reduced. The dominant cost was the local-versus-CI gap. 70 failed CI runs on phase-n branches: UI package 24, Store Postgres 18, Store MySQL 13, Crate CI 9, Template 5, Public API 1. Nine fix beads (.56-.64) existed only because CI ran fixtures that targeted local checks skipped. just test was red on landed commits twice (.24/.25 at 3220109, .54 at 2202445). My worst error: I directed .42 to an SSE --follow against ANC-021/REQ-RUN-0723, approved the supporting sc-transport get_lines (.43, D49), and missed it again in the final review. QA .66 caught it, and D53/D53.1 reversed both.",
+ "retrospective": {
+  "went_sideways": "(1) Local-vs-CI gap: devs closed beads on targeted checks, and CI then failed on what they skipped. That included generated fixtures for postgres/mysql/sqlite-ai and ai=false (.56, .61), schema snapshot check mode SCHEMA.STALE (.62), parity without SC_UI_NODE (.63), tbls membership seeing sc_ai_* tables (.58, .64), api_snapshots empty descriptions (.59), rustfmt (.60) and the widget_mcp tool list (.57). Root just test was not run before landing .24/.25 and 4.1 (.54: 31 failures + 3 errors in generation step 14). (2) Red CI was tolerated for long stretches: UI package failed 24 runs from wave 2 to wave 4 (vitest collecting Playwright panel.spec.ts) until wave_4.11, and live store jobs failed 31 runs. (3) Architect direction against records: SSE --follow (.42/.43) contradicted ANC-021 and was reversed at phase end (D53, D53.1). My '{% if ai %} blocks' direction for .44 violated REQ-RUN-0304 and was replaced by D50. The .50.3 Option<Ai<S>> shape was replaced by describe<X> (D52). (4) Wave 1-2 triage output never reached the reports folder. I miscounted the wave-3 triage (10/4 instead of 11/3) and filed a duplicate bead (.70 for .69).",
+  "helped": "- D-records came back fast from pyr (D50-D53.1 during phase end), so each reversal cost one note and one bead, not a stall.\n- Independent exact-SHA verification by another dev on every fix bead caught nothing false but made every close citable.\n- Confining Liquid to named lines and moving all AI code into whole files that the ai==false ignore list drops (D50) made the ai=false render checkable by grep, with no sc_ai references in shared files.\n- Deterministic tests replaced timing ones: the fixture-gated events_after instead of wall-clock expect.poll (3.5), start_paused interval polling for --follow (D53), and HangGuard on widget tests (.37).\n- Declining with evidence (4.6 distinct stored/public shapes, 4.7 macOS EPERM null result) kept two speculative fixes out of the code.",
+  "real_issues": "- No local command reproduces CI's Template fixture matrix and live store jobs, so 'green locally' meant green on a subset (run-gl9j).\n- Closing a bead does not require CI green on the landed SHA (hxd-qmfh).\n- Landing continued on red branches (hxd-f7a3).\n- sc-transport is over budget until .69 lands. Several budgets (sc-ai, sc-runtime, sc-cron, sc-runtime-desktop, sc-runtime-ui) were set to the measured size, so the phase grew production code with no reduction pressure. simplify notes on the epic (rustfmt bind list, 825-line panel.ts) are unmeasured.\n- run-40ra (Envelope<Vec<T>> component collision) forces two payload workarounds that stay until it is fixed.",
+  "recommendations": "- Close a dev or fix bead only with the landing SHA's check-runs completed green, or a full root just lint + just test at that SHA (hxd-qmfh).\n- When a branch head has a red job with no open fix bead, file one before the next landing (hxd-f7a3).\n- Add just ci-local, driven from the workflow's own fixture list, including both ai modes, check-mode schema, SC_UI_NODE and the live store membership tests (run-gl9j).\n- Architect: before directing a fix, quote the governing REQ/ANC line in the direction. I skipped this on .42 and .44, and both were reversed.\n- Write triage JSON straight into the reports folder, never a scratchpad.\n- Treat 'raise the budget to the measured size' as an overage trigger that needs an a/b/c class, not a default.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-qmfh",
+     "hxd-f7a3",
+     "hxd-jiyn"
+    ]
+   },
+   {
+    "repo": ".",
+    "ids": [
+     "run-gl9j"
+    ]
+   }
+  ],
+  "cancelled": [
+   {
+    "id": "run-phase-n.70",
+    "reason": "Duplicate of run-phase-n.69 (D53.1 get_lines removal, assigned to apyr)."
+   },
+   {
+    "id": "run-phase-n.45",
+    "reason": "folded into run-phase-n.41, closed at 2c34cca (runs verified independently)"
+   },
+   {
+    "id": "run-phase-n.waves-wave_4.7",
+    "reason": "Declined as null result per architect: controlled macOS killpg(0) returned EPERM for zombie-only and OK for a same-uid live member; kill(2) documents EPERM also for unsignalable live members, so it is not a safe all-zombie proof. Preserve strict EPERM propagation and process-group cleanup."
+   },
+   {
+    "id": "run-phase-n.waves-wave_3.12",
+    "reason": "duplicate of run-phase-n.26, which runt already holds as an active task; the architect's cause analysis was moved onto .26"
+   },
+   {
+    "id": "run-phase-n.2",
+    "reason": "superseded by D3 (environment sources, docs/plans/phase-n/decisions.md)"
+   },
+   {
+    "id": "run-phase-n.31",
+    "reason": "folded into run-phase-n.waves-wave_4.5; fixed at 1a3fe94 (apyr verified independently)"
+   },
+   {
+    "id": "run-phase-n.waves-wave_4.6",
+    "reason": "Declined by architect: Schedule and ScheduleView intentionally serve distinct stored and public representations. Nested shared fields would break public Rust API; a macro adds indirection for a small saving. No code changes."
+   },
+   {
+    "id": "run-phase-n.15",
+    "reason": "Duplicate F15 fixed by run-phase-n.waves-wave_2.12 at landed3220109e29bf3d09066368cdf4f831516b031b0f: public register no longer expects OpName; uses typed INPUT.INVALID through ?. Targetedsc-ai tests/clippy/budget pass; ADR-RUN-0006 already applies to all publishedcrates, so no recordedit required (architectagreed)."
+   },
+   {
+    "id": "run-phase-n.waves-wave_1.8",
+    "reason": "folded into run-phase-n.waves-wave_1.7 (D32, plan-scope-review PLAN-SCOPE-001)"
+   },
+   {
+    "id": "run-phase-n.39",
+    "reason": "folded into run-phase-n.41, closed at 2c34cca (runs verified independently)"
+   },
+   {
+    "id": "run-phase-n.17",
+    "reason": "Declined by hex-arch-1 wave-1 triage: the git probe is a decided design under D16/D32."
+   }
+  ]
+ },
+ "net_line_delta": 0
+}
