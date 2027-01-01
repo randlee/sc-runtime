@@ -99,6 +99,14 @@ while True:
         continue
     result(value, {"turn": {"id": turn}})
     notice("turn/started", turn={"id": turn})
+    if mode == "malformed":
+        print("{", flush=True)
+        receive()
+        sys.exit(0)
+    if mode == "bad_delta":
+        notice("item/agentMessage/delta", turnId=turn, itemId="text", delta=7)
+        receive()
+        sys.exit(0)
     if mode == "exit_turn":
         sys.exit(0)
     if mode == "env":

@@ -248,7 +248,8 @@ async fn child_exit_mid_turn_or_approval_is_unknown_without_redispatch() {
                     .any(|e| matches!(e, BackendEvent::ApprovalRequested { .. }))
             );
         }
-        session.handle.close().await.unwrap();
+        let error = session.handle.close().await.unwrap_err();
+        assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
         let (sink, _) = event_channel();
         assert!(
             session
@@ -445,5 +446,55 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
     assert!(turns.iter().all(|turn| turn["status"] == "completed"));
     eprintln!("live Codex thread={thread} turns={}", turns.len());
     inspector.close().await.unwrap();
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn actor_returns_first_wire_or_receive_error_after_unknown_and_reaping() {
+    let _guard = hexide_testing::HangGuard::new();
+    for mode in ["malformed", "bad_delta"] {
+        let mut session = opened(mode, None, None).await;
+        let mut stream = start(&mut *session.handle, 1, "hello").await;
+        assert_eq!(terminal(&mut stream).await.1, RunOutcome::Unknown);
+        let error = session.handle.close().await.unwrap_err();
+        assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+        let source = std::error::Error::source(&error);
+        if mode == "malformed" {
+            assert!(source.unwrap().to_string().contains("EOF while parsing"));
+        } else {
+            assert!(source.is_none());
+        }
+    }
+}
+
+#[tokio::test]
+async fn bound_turn_rejects_overlapping_start_and_keeps_original_sink() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("stop", None, None).await;
+    let mut original = start(&mut *session.handle, 1, "hello").await;
+    // The peer emits this only after the turn/start reply and turn/started.
+    assert_eq!(
+        original.recv().await.unwrap(),
+        BackendEvent::TextDelta {
+            text: "partial".into()
+        }
+    );
+    let (sink, mut rejected) = event_channel();
+    let error = session
+        .handle
+        .start_run(
+            RunStart {
+                run_id: RunId(2),
+                history: vec![],
+                input: "overlap".into(),
+            },
+            sink,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), crate::error::COMMAND_CONFLICT);
+    assert!(rejected.recv().await.is_none());
+    session.handle.interrupt(RunId(1)).await.unwrap();
+    assert_eq!(terminal(&mut original).await.1, RunOutcome::Interrupted);
     session.handle.close().await.unwrap();
 }
