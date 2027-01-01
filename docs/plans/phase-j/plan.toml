@@ -73,7 +73,8 @@ crate = "sc-cron"
 # independent = 549; sc-lint misses two leading-* dereferences
 baseline = 547
 # pyr ruling (2026-12-31): phase-n 1.3 cron-env + 2.7 Doctor impl = 737 at 4774e75 (planning gap, hex-arch-1 approved)
-target = 737
+# pyr ruling D46 (2026-12-31): +32 for 3.3 F5 ScheduleView redaction (secret-leak fix, 1c39195), class (a), hex-arch-1 approved
+target = 769
 frozen = true
 
 [[reduce]]
