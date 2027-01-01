@@ -225,9 +225,9 @@ Path amendments for plan.toml (ai-session-core): `crates/sc-ai/src/lib.rs`
 (two sites), `tests/ollama/mod.rs`, and
 `template/crates/daemon/tests/support/ai.rs`.
 
-D25/D13 adjustment: `docs/api/sc-ai.txt` is updated in this wave; the wave-3
-ai-facade export list drops `PermissionMode` and `new_native_session_id` because
-they are exported now. `sc-ai` is not in the CI public-api loop (`public-api.yml`
+D25/D13 adjustment: `docs/api/sc-ai.txt` is updated in this wave; the full
+export list (PermissionMode, new_native_session_id, ClaudeAdapter, PiAdapter) is o-4's
+(hardening STEP1-R3; the wave-3 ai-facade track is removed). `sc-ai` is not in the CI public-api loop (`public-api.yml`
 lists sc-config, sc-transport, sc-command, sc-runtime, sc-runtime-desktop,
 sc-storage, sc-runtime-db-sqlite, sc-runtime-db-sqlx, sc-invoke, sc-cron,
 monty-invoke, sc-script), so `sc-ai.txt` is maintained by hand-run
@@ -396,7 +396,7 @@ is discovered by the runner. Path amendment: that test file.
    assert the grandchild.
 10. gen-path is fixed in the script, not the Justfile.
 11. Python conformance leg has no host (OPEN, section 5).
-12. Export `PermissionMode` and the id helper now; wave 3 ai-facade drops them.
+12. Export `PermissionMode`, the id helper, ClaudeAdapter and PiAdapter now (o-4; ai-facade removed).
 
 ## 9. plan.toml path amendments (summary)
 

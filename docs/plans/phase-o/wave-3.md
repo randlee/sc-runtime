@@ -1,7 +1,9 @@
 # Phase O wave 3 design: facade, template backends, upgrade guide, live-run evidence
 
-Tracks: `ai-facade`, `template-ai-backends`, `docs-upgrade-o`. Order: ai-facade, then
-template-ai-backends, then docs-upgrade-o (plan `depends`). Wave 1 (Profile.permission,
+Hardening STEP1-R3: the ai-facade track is removed. Section 1.1-1.3 and 1.5 belong to o-4
+(ai-session-core, wave 1); section 1.4 README paragraphs to o-8 (Claude) and o-9 (pi); section 4
+live runs to o-12 (template-ai-backends). Tracks here: `template-ai-backends` (o-12, after o-8, o-9,
+o-10) and `docs-upgrade-o` (o-13, after o-4); the sprint beads are authoritative. Wave 1 (Profile.permission,
 PermissionMode, session-id helper, line limit, flush) and wave 2 (ClaudeAdapter, PiAdapter, Codex
 approval policy) are inputs. Decisions D13, D18, D19, D20 (void, D31 C1), D28-D31 bind.
 Evidence base: origin/develop c600f85, origin/scratch/phase-o-wave-1-proto 3402cf2,
@@ -26,7 +28,7 @@ design. The one piece that could be proved now (Liquid-safe README JSON) is made
 | REQ-AI-0036 | 2.2, 2.4 (mode per profile, default ask) |
 | ANC-001, 004, 007 | 2.1, 2.2 |
 
-## 1. Track ai-facade
+## 1. Facade content (superseded track; owned by o-4, README by o-8/o-9)
 
 ### 1.1 `crates/sc-ai/src/lib.rs`: final state
 
@@ -612,7 +614,7 @@ PY
 The README and guide profile blocks are byte-identical; the dev confirms with a one-line diff of the
 two extracted blocks and pastes the result on the bead.
 
-## 4. Live-run evidence (docs track)
+## 4. Live-run evidence (o-12, template-ai-backends)
 
 File: `docs/upgrade/phase-o-live-runs.md`. Recorded by hand, outside CI (REQ-AI-0041 rationale, ANC-006).
 It is a record, not a gate: no script reads it. Deletion condition: a CI-runnable live lane exists or
@@ -656,10 +658,10 @@ Rules:
 
 - E1. Every row is pass, fail, or not run with a reason. Nothing is summarised as "works".
 - E2. A failing row is filed as a bead against the adapter and leaves the docs bead open; the
-  architect is told. The docs track never edits adapter code or re-words a failure into a pass.
+  architect is told. o-12 never edits adapter code or re-words a failure into a pass.
 - E3. The transcripts are copied from terminal output, not reconstructed. Stderr is kept.
 - E4. A recorded pi transcript that differs from `crates/sc-ai/tests/pi/fixtures/ask-allow.jsonl` is
-  reported to the ai-pi owner (wave-2.md states that fixture is source-derived), not fixed here.
+  reported to the o-9 (ai-pi) owner (wave-2.md states that fixture is source-derived), not fixed here.
 - E5. The file states which rows were run by someone other than the dev who owns the docs bead, or
   that none were (no self-certification).
 
@@ -712,7 +714,7 @@ Rules:
 ## 7. Verification commands per track
 
 ```sh
-# ai-facade
+# facade checks (run by o-4)
 cargo fmt --all && cargo clippy -p sc-ai --all-targets -- -D warnings && cargo test -p sc-ai
 just lint
 # template-ai-backends (each layer below renders and builds a project; one validation per commit)
