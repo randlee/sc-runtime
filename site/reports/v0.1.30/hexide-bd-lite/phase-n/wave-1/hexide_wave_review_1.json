@@ -1,0 +1,174 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-invoke",
+    "crates/sc-cron",
+    "template/crates/daemon/src/cron.rs",
+    "template/crates/daemon/src/ops.rs",
+    "crates/sc-ai",
+    "crates/sc-config",
+    "crates/sc-command/src/doctor.rs"
+  ],
+  "frozen_head": "6a448de4d0e555c4c72126a650e6b1a714c4fea4",
+  "crates": [
+    {
+      "crate": "sc-invoke",
+      "lines": 1029,
+      "limit": 1025
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:132",
+      "summary": "REQ-CRON-0125 says each schedule MUST carry a `scope` of repo or global, set by the caller. Neither Schedule nor NewSchedule has a scope field. Instead, repo scope is guessed by running the `git` binary from the daemon's ambient PATH on every add and every run. That behaviour is not in any record. It puts a process dependency inside a library crate and replaces data with code.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:424",
+      "summary": "REQ-CRON-0109 says that when no source is named, cron uses the invoker kind's default source. Writing \"map\" explicitly when none is named overrides EnvSources::set_default, so every cron run without a named source ignores the kind default.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "template/crates/daemon/src/cron.rs:142",
+      "summary": "cron.environment.allow_process used to be an allowlist that limited which daemon variables reached a job. Now it only adds names. Any caller of cron.add, including a remote HTTP or MCP caller, can name any daemon variable in spec.env_passthrough (for example an API key) and have its value copied into a job it controls. The names are also frozen into the row when the schedule is added, so a later config change does not reach existing schedules. The record says values are resolved at execution.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "crates/sc-invoke/src/process.rs:59",
+      "summary": "This is a busy-spin poll loop that re-checks child state for up to 5 s on a Drop path, burning a full core. D9 B-5 asks for a bounded blocking wait, not a spin. No source without a wake is named: the OS offers a blocking wait.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "location": "crates/sc-invoke/src/spec.rs:14",
+      "summary": "The env fields are parsed twice. ProcessSpec and PythonSpec carry underscore fields that nothing reads; they exist only so that deny_unknown_fields accepts the keys. Invokers::invoke then parses the same keys again with a private EnvOptions (invoker.rs:78). PythonSpec copies them into ProcessSpec for no reader. D9 B-3 put the fields on the specs so there would be one parse.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F6",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:87",
+      "summary": "Schedule and NewSchedule add a third representation of the env fields. env_source is an untyped String, not EnvSourceName, so the name is re-validated by hand at add. The values are stripped out of job.spec at add (line 284) and spliced back into job.spec at every run (lines 417-431), and the template re-parses them from spec by hand (template cron.rs:121-140). sc-ai reuses sc_invoke::LaunchSpec; cron does not.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F7",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:299",
+      "summary": "sc-invoke already defines INVOKE.UNKNOWN_ENV_SOURCE for this condition, and the run path returns it. Cron::add returns INVALID_SPEC for the same condition, so one fault carries two wire codes depending on when it is detected.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F8",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:91",
+      "summary": "Schedule's Serialize writes \"<redacted>\" values, but its Deserialize reads real values. Any consumer that serializes a Schedule and deserializes it back (update, export, re-add) silently replaces every secret with the literal \"<redacted>\". encode() has to patch the real values back in by hand (lines 160-167). Redaction belongs in the list/get view (D4.10), not in the storage type's Serialize.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F9",
+      "severity": "minor",
+      "location": "crates/sc-invoke/src/env.rs:142",
+      "summary": "When a named source is selected with a relative cwd or none, resolve silently uses the daemon's current directory. D4.8 requires an absolute cwd when a directory-based source (dotenv or config) is read. Is the process-cwd fallback intended for direct callers?",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F10",
+      "severity": "important",
+      "location": "crates/sc-invoke/src/env.rs:151",
+      "summary": "The source's typed error (for example sc-config's CFG.READ or CFG.PARSE with path and line, which carry no values) is dropped. The operator receives a generic ENV_SOURCE_FAILED with no cause, path or remediation. The cause should be attached as a value.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F11",
+      "severity": "important",
+      "location": "crates/sc-ai/src/ops.rs:913",
+      "summary": "The doctor check throws away the adapter's typed error (AI.MODEL_MISSING, AI.CODEX_UNAUTHENTICATED and others, each with its own hint) and reports a generic \"not reachable\" with a generic hint. It also awaits each adapter.check in sequence with no bound, so one hung backend hangs system.doctor.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F12",
+      "severity": "important",
+      "location": "crates/sc-command/src/doctor.rs:109",
+      "summary": "The doctor registry is open (D5): consumers register arbitrary async checks. One check that never finishes blocks the whole system.doctor operation, and no finding names which check stalled. Findings also do not carry the name of the check that produced them, so a consumer cannot attribute them.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F13",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/ops.rs:128",
+      "summary": "This is a public one-line alias for Doctors::register(ai.clone()). D5 says checks are registered through one public call; this adds a second public path that no record names.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F14",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/error.rs:29",
+      "summary": "Bead 1.4 lists five AI.* codes. The crate publishes fourteen. PROFILE_NOT_FOUND, SESSION_NOT_FOUND, APPROVAL_NOT_FOUND, APPROVAL_STALE, DECISION_TOKEN_INVALID, INVALID_CURSOR and TEXT_TOO_LONG appear in no docs/sc-ai record (git grep at 6a448de). Nor do the public items AiHost, DEFAULT_PAGE, EVENT_CAPACITY and the AI_PROFILES op. Wire codes are a published contract.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "F15",
+      "severity": "important",
+      "location": "crates/sc-ai/src/ops.rs:953",
+      "summary": "register already returns Result, yet it panics in production code. No exception covers sc-ai. sc-command's Doctors::add_to shows the pattern without a panic (ok_or_else input_invalid).",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F16",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/adapter.rs:30",
+      "summary": "A doc line is left over from a removed capabilities field; Opened.native_ref's rustdoc now describes the wrong thing. error.rs:53 backend_unavailable_for_fixture is also a wrapper around a literal that exists only for the fixture.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F17",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/composition.rs:414",
+      "summary": "RuntimeStores::new now only forwards to new_with_cron_environment with an empty allowlist, and ops gained a parallel build_with_cron_environment. This gives two constructors for one type. The empty-allowlist path silently drops the configured allowlist for any caller still using new().",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F18",
+      "severity": "minor",
+      "location": "crates/sc-config/src/cache.rs:17",
+      "summary": "D4.5 requires staleness by modification time, size and file identity. On Windows, identity is skipped (documented at lines 59-60). Windows is a stated CI target (D4.14). Is the owner aware that identity is skipped on Windows?",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 0,
+  "summary": "18 findings at 6a448de"
+}
