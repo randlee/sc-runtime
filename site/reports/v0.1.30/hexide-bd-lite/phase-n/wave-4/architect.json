@@ -1,0 +1,404 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "wave": 4,
+ "phase": "n",
+ "scope": [
+  "template",
+  "docs/upgrade",
+  "crates/sc-ai",
+  "tests/unit/generation"
+ ],
+ "frozen_head": "22024454d64306a24e4e5c0da1859537ebcf4cc0",
+ "crates": [
+  {
+   "crate": "sc-ai",
+   "lines": 2860,
+   "limit": 2860
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 1006,
+   "limit": 1024
+  }
+ ],
+ "findings": [
+  {
+   "id": "hexide-F1",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ai.rs:63",
+   "summary": "SSE route lacks the D17 (4.1) F5 HTTP acceptance (bad Origin 403, replay once, drain close)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F2",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ai.rs:96",
+   "summary": "same_origin compares Origin to the caller's Host; D17 F9 requires one guard from the runtime allow-list",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F3",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/composition.rs:125",
+   "summary": "cron doctor never registered (D17 F6, REQ-CRON-0126)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F4",
+   "severity": "important",
+   "location": "template/crates/cli/tests/widget.rs:186",
+   "summary": "ai open+doctors wiring copied 4 times; one compose helper (~-45 lines)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F5",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/composition.rs:123",
+   "summary": "profiles parsed twice",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F6",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:128",
+   "summary": "ConfigDoctor uses the cwd-relative config; config_dir threaded through run",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F7",
+   "severity": "important",
+   "location": "template/crates/cli/src/lib.rs:513",
+   "summary": "--follow polls with sleep and hangs on Unknown; SSE over the new get_lines (.43)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F8",
+   "severity": "important",
+   "location": "template/crates/cli/src/lib.rs:503",
+   "summary": "--follow buffers until run_finished; stream one event per line",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F9",
+   "severity": "important",
+   "location": "template/crates/daemon/src/ai.rs:237",
+   "summary": "four generated codes unrecorded; recorded in REQ-RUN-0719/0720/0722/0725 (#629); tests in .41",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "hexide-F10",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/ai.rs:46",
+   "summary": "public items without rustdoc",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F11",
+   "severity": "minor",
+   "location": "template/cargo-generate.toml:61",
+   "summary": "ignore list names 3 nonexistent files",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F12",
+   "severity": "minor",
+   "location": "template/crates/cli/src/lib.rs:154",
+   "summary": "dead inner cfg(any()) blocks inside {% if ai %}",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F13",
+   "severity": "minor",
+   "location": "docs/upgrade/phase-n.md:150",
+   "summary": "Origin 403 and Last-Event-ID precedence undocumented",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "hexide-F14",
+   "severity": "minor",
+   "location": "template/ui/package.json:17",
+   "summary": "ui pin bumps undocumented; listed in the upgrade notes",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.34",
+   "severity": "blocking",
+   "location": "template/crates/cli/src/lib.rs:513",
+   "summary": "--follow sleeps in production (ADR-RUN-0011)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.35",
+   "severity": "important",
+   "location": "tests/unit/generation/test_template_ai.py:44",
+   "summary": "cargo subprocesses unbounded",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.36",
+   "severity": "important",
+   "location": "template/crates/cli/src/lib.rs:489",
+   "summary": "poll path untested and unbounded; replaced by SSE",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.37",
+   "severity": "minor",
+   "location": "template/crates/cli/tests/widget.rs",
+   "summary": "no HangGuard; fake server reads unbounded",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.38",
+   "severity": "important",
+   "location": "crates/sc-ai/src/codex/mod.rs:85",
+   "summary": "close error still hides the open error (.31 not fixed by 4.5)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.39",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/ops.rs:146",
+   "summary": "ai ops registered twice; drift test covers one op",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.44",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ops.rs",
+   "summary": "ai=false render keeps sc_ai code (REQ-RUN-0716/0717)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.45",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ai.rs",
+   "summary": "doctor only under ai; REQ-RUN-0720/0725 require it in every project (records win over D17's byte-identical rule)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.46",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ai.rs:132",
+   "summary": "env sources AI-local, not on DirectoryCache or cron (REQ-RUN-0721, D6)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.47",
+   "severity": "important",
+   "location": "tests/unit/generation/test_template_ai.py:100",
+   "summary": "generation tests miss the REQ-RUN-0716/0717/0719 acceptance checks",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.48",
+   "severity": "minor",
+   "location": "template/hooks/drop-template-exclude.rhai:8",
+   "summary": "post-hook does not name db; hook untested (REQ-RUN-0718)",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-n.54",
+   "severity": "blocking",
+   "location": "just test step 14",
+   "summary": "just test red at 2202445: 31 generation failures plus 3 errors after the ai option; expectations change only with a cited record",
+   "net_line_delta": 0,
+   "outcome": "fixed"
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "hexide-F1",
+   "call": "fix",
+   "fix_bead": "run-phase-n.40",
+   "reason": "SSE route lacks the D17 (4.1) F5 HTTP acceptance (bad Origin 403, replay once, drain close)"
+  },
+  {
+   "finding": "hexide-F2",
+   "call": "fix",
+   "fix_bead": "run-phase-n.40",
+   "reason": "same_origin compares Origin to the caller's Host; D17 F9 requires one guard from the runtime allow-list"
+  },
+  {
+   "finding": "hexide-F3",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "cron doctor never registered (D17 F6, REQ-CRON-0126)"
+  },
+  {
+   "finding": "hexide-F4",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "ai open+doctors wiring copied 4 times; one compose helper (~-45 lines)"
+  },
+  {
+   "finding": "hexide-F5",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "profiles parsed twice"
+  },
+  {
+   "finding": "hexide-F6",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "ConfigDoctor uses the cwd-relative config; config_dir threaded through run"
+  },
+  {
+   "finding": "hexide-F7",
+   "call": "fix",
+   "fix_bead": "run-phase-n.42",
+   "reason": "--follow polls with sleep and hangs on Unknown; SSE over the new get_lines (.43)"
+  },
+  {
+   "finding": "hexide-F8",
+   "call": "fix",
+   "fix_bead": "run-phase-n.42",
+   "reason": "--follow buffers until run_finished; stream one event per line"
+  },
+  {
+   "finding": "hexide-F9",
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "four generated codes unrecorded; recorded in REQ-RUN-0719/0720/0722/0725 (#629); tests in .41"
+  },
+  {
+   "finding": "hexide-F10",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "public items without rustdoc"
+  },
+  {
+   "finding": "hexide-F11",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "ignore list names 3 nonexistent files"
+  },
+  {
+   "finding": "hexide-F12",
+   "call": "fix",
+   "fix_bead": "run-phase-n.42",
+   "reason": "dead inner cfg(any()) blocks inside {% if ai %}"
+  },
+  {
+   "finding": "hexide-F13",
+   "call": "fix",
+   "fix_bead": "run-phase-n.40",
+   "reason": "Origin 403 and Last-Event-ID precedence undocumented"
+  },
+  {
+   "finding": "hexide-F14",
+   "call": "fix",
+   "fix_bead": "run-phase-n.40",
+   "reason": "ui pin bumps undocumented; listed in the upgrade notes"
+  },
+  {
+   "finding": "run-phase-n.34",
+   "call": "fix",
+   "fix_bead": "run-phase-n.42",
+   "reason": "--follow sleeps in production (ADR-RUN-0011)"
+  },
+  {
+   "finding": "run-phase-n.35",
+   "call": "fix",
+   "fix_bead": "run-phase-n.50",
+   "reason": "cargo subprocesses unbounded"
+  },
+  {
+   "finding": "run-phase-n.36",
+   "call": "fix",
+   "fix_bead": "run-phase-n.42",
+   "reason": "poll path untested and unbounded; replaced by SSE"
+  },
+  {
+   "finding": "run-phase-n.37",
+   "call": "fix",
+   "fix_bead": "run-phase-n.42",
+   "reason": "no HangGuard; fake server reads unbounded"
+  },
+  {
+   "finding": "run-phase-n.38",
+   "call": "fix",
+   "fix_bead": "run-phase-n.51",
+   "reason": "close error still hides the open error (.31 not fixed by 4.5)"
+  },
+  {
+   "finding": "run-phase-n.39",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "ai ops registered twice; drift test covers one op"
+  },
+  {
+   "finding": "run-phase-n.44",
+   "call": "fix",
+   "fix_bead": "run-phase-n.50",
+   "reason": "ai=false render keeps sc_ai code (REQ-RUN-0716/0717)"
+  },
+  {
+   "finding": "run-phase-n.45",
+   "call": "fix",
+   "fix_bead": "run-phase-n.41",
+   "reason": "doctor only under ai; REQ-RUN-0720/0725 require it in every project (records win over D17's byte-identical rule)"
+  },
+  {
+   "finding": "run-phase-n.46",
+   "call": "fix",
+   "fix_bead": "run-phase-n.49",
+   "reason": "env sources AI-local, not on DirectoryCache or cron (REQ-RUN-0721, D6)"
+  },
+  {
+   "finding": "run-phase-n.47",
+   "call": "fix",
+   "fix_bead": "run-phase-n.50",
+   "reason": "generation tests miss the REQ-RUN-0716/0717/0719 acceptance checks"
+  },
+  {
+   "finding": "run-phase-n.48",
+   "call": "fix",
+   "fix_bead": "run-phase-n.50",
+   "reason": "post-hook does not name db; hook untested (REQ-RUN-0718)"
+  },
+  {
+   "finding": "run-phase-n.54",
+   "call": "fix",
+   "fix_bead": "run-phase-n.50",
+   "reason": "just test red at 2202445: 31 generation failures plus 3 errors after the ai option; expectations change only with a cited record"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [
+  {
+   "crate": "sc-transport",
+   "from": 1024,
+   "to": 1091,
+   "reason": ".43 streaming get_lines, a planning gap found on .42, class (a), D49 (after the frozen head)"
+  }
+ ],
+ "summary": "Triage bead run-phase-n.waves-wave_4.wave_end-hexide_wave_triage (decider hex-arch-1) at 2202445. 26 findings triaged (14 hexide review, 12 QA): 25 fix, 1 decision, 0 declined. Distinct fix beads 6: 40=4, 41=8, 42=6, 49=1, 50=5, 51=1. .51 is 1:1 with one finding (a re-fix), so it is not a Discrepancy. One design gap surfaced during fixes and is not a finding: run-phase-n.43, the sc-transport streaming get_lines needed by .42 (+67 lines, D49). Fix status at triage: .41, .43, .49, .51 closed; .40 and .42 in progress; .50 open. Wave row: wave 4 changed no budgeted Rust crate (sc-lint prod counts identical at c85f68c and 2202445); the work is in template/ and docs, which have no [[reduce]] limit. The sum of dev line_budget values is not recorded on 4.1/4.2, so no net-vs-budget number is claimed. Design questions this wave, counted from my rulings: 7 (.42 streaming API, .42 deps and code, .43 deps, .43 errors x2, .41 config_dir, .49 layout, .51 seam). Observation: 4.1's Paths list left out wizard/answers.schema.json and the generator tests REQ-RUN-0366/0402 need (run-lead ruled them in scope): missed_in_plan. Critical evaluation: 4.1 closed with just test red (.54) and with three P1 record gaps (.44-.46) that its own D17 acceptance named. The wave's single large template bead is where nearly every finding landed; template-ai should have been split at planning despite exception X5.\n\nfinding|call|fix bead|reason\nhexide-F1|fix|run-phase-n.40|SSE route lacks the D17 (4.1) F5 HTTP acceptance (bad Origin 403, replay once, drain close)\nhexide-F2|fix|run-phase-n.40|same_origin compares Origin to the caller's Host; D17 F9 requires one guard from the runtime allow-list\nhexide-F3|fix|run-phase-n.41|cron doctor never registered (D17 F6, REQ-CRON-0126)\nhexide-F4|fix|run-phase-n.41|ai open+doctors wiring copied 4 times; one compose helper (~-45 lines)\nhexide-F5|fix|run-phase-n.41|profiles parsed twice\nhexide-F6|fix|run-phase-n.41|ConfigDoctor uses the cwd-relative config; config_dir threaded through run\nhexide-F7|fix|run-phase-n.42|--follow polls with sleep and hangs on Unknown; SSE over the new get_lines (.43)\nhexide-F8|fix|run-phase-n.42|--follow buffers until run_finished; stream one event per line\nhexide-F9|decision|-|four generated codes unrecorded; recorded in REQ-RUN-0719/0720/0722/0725 (#629); tests in .41\nhexide-F10|fix|run-phase-n.41|public items without rustdoc\nhexide-F11|fix|run-phase-n.41|ignore list names 3 nonexistent files\nhexide-F12|fix|run-phase-n.42|dead inner cfg(any()) blocks inside {% if ai %}\nhexide-F13|fix|run-phase-n.40|Origin 403 and Last-Event-ID precedence undocumented\nhexide-F14|fix|run-phase-n.40|ui pin bumps undocumented; listed in the upgrade notes\nrun-phase-n.34|fix|run-phase-n.42|--follow sleeps in production (ADR-RUN-0011)\nrun-phase-n.35|fix|run-phase-n.50|cargo subprocesses unbounded\nrun-phase-n.36|fix|run-phase-n.42|poll path untested and unbounded; replaced by SSE\nrun-phase-n.37|fix|run-phase-n.42|no HangGuard; fake server reads unbounded\nrun-phase-n.38|fix|run-phase-n.51|close error still hides the open error (.31 not fixed by 4.5)\nrun-phase-n.39|fix|run-phase-n.41|ai ops registered twice; drift test covers one op\nrun-phase-n.44|fix|run-phase-n.50|ai=false render keeps sc_ai code (REQ-RUN-0716/0717)\nrun-phase-n.45|fix|run-phase-n.41|doctor only under ai; REQ-RUN-0720/0725 require it in every project (records win over D17's byte-identical rule)\nrun-phase-n.46|fix|run-phase-n.49|env sources AI-local, not on DirectoryCache or cron (REQ-RUN-0721, D6)\nrun-phase-n.47|fix|run-phase-n.50|generation tests miss the REQ-RUN-0716/0717/0719 acceptance checks\nrun-phase-n.48|fix|run-phase-n.50|post-hook does not name db; hook untested (REQ-RUN-0718)\nrun-phase-n.54|fix|run-phase-n.50|just test red at 2202445: 31 generation failures plus 3 errors after the ai option; expectations change only with a cited record\n\nRemoval accounting (phase-wide, from finding beads)\ncrate|estimated|landed|kept|obsolete|pending\nsc-cron|14|0|14|0|0\n(F4's ~45-line template estimate is folded into .41 with no finding bead and no crate budget, so it is not counted.)"
+}
