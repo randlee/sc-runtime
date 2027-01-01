@@ -263,6 +263,58 @@ fn build_uses_item_type_in_vec_success_components() {
     }
 }
 
+#[test]
+fn build_uses_schemars_names_for_primitive_vec_items() {
+    let mut ops = Ops::<Server>::new();
+    ops.add(
+        OpName::new("list.strings").expect("valid name"),
+        Surfaces::ALL.without_mcp(),
+        |(): ()| async { Ok::<Vec<String>, sc_error::Error>(Vec::new()) },
+    );
+    ops.add(
+        OpName::new("list.int64").expect("valid name"),
+        Surfaces::ALL.without_mcp(),
+        |(): ()| async { Ok::<Vec<i64>, sc_error::Error>(Vec::new()) },
+    );
+    ops.add(
+        OpName::new("list.int32").expect("valid name"),
+        Surfaces::ALL.without_mcp(),
+        |(): ()| async { Ok::<Vec<i32>, sc_error::Error>(Vec::new()) },
+    );
+
+    let built = ops.build().expect("distinct primitive vector schemas");
+    let document = serde_json::to_value(built.http.get_openapi()).expect("OpenAPI");
+    let schemas = &document["components"]["schemas"];
+    let names = [
+        ("strings", "Vec_Array_of_string"),
+        ("int64", "Vec_Array_of_int64"),
+        ("int32", "Vec_Array_of_int32"),
+    ];
+
+    let mut found = Vec::new();
+    for (operation, name) in names {
+        let path = format!("/ops/list.{operation}");
+        let reference = document["paths"][path.as_str()]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+            .as_str()
+            .expect("response schema reference");
+        assert_eq!(reference, format!("#/components/schemas/Envelope_{name}"));
+        found.push(name);
+        assert!(
+            schemas[name]["description"]
+                .as_str()
+                .is_some_and(|description| !description.trim().is_empty()),
+            "array component {name} needs a description"
+        );
+    }
+    found.sort_unstable();
+    found.dedup();
+    assert_eq!(
+        found.len(),
+        3,
+        "primitive Vec types need distinct components"
+    );
+}
+
 fn published(mode: Option<AccessMode>, surfaces: Surfaces) -> (Value, Vec<rmcp::model::Tool>) {
     let mut ops = Ops::<Server>::new();
     match mode {

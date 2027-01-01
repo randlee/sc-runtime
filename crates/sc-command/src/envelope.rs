@@ -291,28 +291,46 @@ fn vec_item_schema_name<T: utoipa::ToSchema + schemars::JsonSchema>() -> Option<
         schema::{ArrayItems, Schema},
     };
 
-    let RefOr::T(Schema::Array(array)) = T::schema() else {
-        return None;
-    };
-    let ArrayItems::RefOrSchema(item) = array.items else {
-        return None;
-    };
-    let item = *item;
-
-    if let RefOr::Ref(reference) = &item {
-        return reference.ref_location.rsplit('/').next().map(str::to_owned);
+    if let RefOr::T(Schema::Array(array)) = T::schema()
+        && let ArrayItems::RefOrSchema(item) = array.items
+        && let RefOr::Ref(reference) = *item
+        && let Some(name) = reference.ref_location.rsplit('/').next()
+        && !name.is_empty()
+    {
+        return sanitize_component_name(name);
     }
+
     let mut generator = schemars::SchemaGenerator::default();
     let schema = <T as schemars::JsonSchema>::json_schema(&mut generator).to_value();
-    let item = schema.get("items")?;
-    if let Some(title) = item.get("title").and_then(serde_json::Value::as_str) {
-        return Some(title.to_owned());
+    if let Some(name) = schema
+        .get("items")
+        .and_then(|item| item.get("$ref"))
+        .and_then(serde_json::Value::as_str)
+        .and_then(|reference| reference.rsplit('/').next())
+        .filter(|name| !name.is_empty())
+    {
+        return sanitize_component_name(name);
     }
-    item.get("$ref")?
-        .as_str()?
-        .rsplit('/')
-        .next()
-        .map(str::to_owned)
+
+    sanitize_component_name(<T as schemars::JsonSchema>::schema_name().as_ref())
+        .or_else(|| sanitize_component_name(T::name().as_ref()))
+}
+
+#[cfg(feature = "schema")]
+fn sanitize_component_name(name: &str) -> Option<String> {
+    let mut sanitized = String::with_capacity(name.len());
+    let mut separator = false;
+    for character in name.chars() {
+        if character.is_ascii_alphanumeric() || character == '_' {
+            sanitized.push(character);
+            separator = false;
+        } else if !sanitized.is_empty() && !separator {
+            sanitized.push('_');
+            separator = true;
+        }
+    }
+    let sanitized = sanitized.trim_matches('_');
+    (!sanitized.is_empty()).then(|| sanitized.to_owned())
 }
 
 #[cfg(feature = "schema")]
@@ -377,9 +395,16 @@ mod typed_projection_schema {
     use super::Envelope;
     use utoipa::OpenApi;
 
-    #[utoipa::path(post, path = "/typed", responses((status = 200, body = Envelope<String>)))]
-    fn typed_route(value: &str) -> Envelope<String> {
-        Envelope::from(Ok(value.to_owned()))
+    #[derive(utoipa::ToSchema, serde::Serialize, schemars::JsonSchema)]
+    struct Body {
+        value: String,
+    }
+
+    #[utoipa::path(post, path = "/typed", responses((status = 200, body = Envelope<Body>)))]
+    fn typed_route(value: &str) -> Envelope<Body> {
+        Envelope::from(Ok(Body {
+            value: value.into(),
+        }))
     }
 
     #[derive(utoipa::OpenApi)]
@@ -391,7 +416,7 @@ mod typed_projection_schema {
     fn typed_envelope_schema_validates_both_serialized_results() {
         let spec = serde_json::to_value(Api::openapi()).unwrap();
         let reference = spec["paths"]["/typed"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].as_str().unwrap();
-        assert!(reference.contains("Envelope_String"), "{reference}");
+        assert!(reference.contains("Envelope_Body"), "{reference}");
         let schema = serde_json::json!({
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$ref": reference,
@@ -404,7 +429,7 @@ mod typed_projection_schema {
             validator.validate(&wire).unwrap();
         }
         assert!(!validator.is_valid(&serde_json::json!({
-            "version":"1", "ok":true, "data":42, "error":null
+            "version":"1", "ok":true, "data":{"value":42}, "error":null
         })));
     }
 
@@ -412,7 +437,7 @@ mod typed_projection_schema {
     fn actual_typed_path_preserves_generic_envelope_payload_schema() {
         let specification = serde_json::to_value(Api::openapi()).expect("OpenAPI");
         let response = &specification["paths"]["/typed"]["post"]["responses"]["200"];
-        assert!(response.to_string().contains("Envelope_String"));
+        assert!(response.to_string().contains("Envelope_Body"));
         let reference = response["content"]["application/json"]["schema"]["$ref"]
             .as_str()
             .expect("typed response schema reference");
@@ -421,13 +446,13 @@ mod typed_projection_schema {
             .expect("component reference");
         let schema = &specification["components"]["schemas"][component];
         assert_eq!(
-            specification["components"]["schemas"]["EnvelopeSuccess_String"]["properties"]["data"]
-                ["type"],
+            specification["components"]["schemas"]["EnvelopeSuccess_Body"]["properties"]["data"]["properties"]
+                ["value"]["type"],
             "string"
         );
         assert_eq!(
             schema["oneOf"][0]["$ref"],
-            "#/components/schemas/EnvelopeSuccess_String"
+            "#/components/schemas/EnvelopeSuccess_Body"
         );
         assert_eq!(
             schema["oneOf"][1]["$ref"],
