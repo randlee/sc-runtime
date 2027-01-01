@@ -25,6 +25,22 @@ pub struct Extension {
     pub wrap: fn(OpenApiRouter, &[String]) -> OpenApiRouter,
 }
 
+/// Shared runtime inputs used when composing consumer extensions.
+pub struct Context<'a> {
+    /// Directory containing the application's configuration layers.
+    pub config_dir: &'a Path,
+    /// Parsed daemon and extension command-line arguments.
+    pub matches: &'a clap::ArgMatches,
+    /// Cancellation token for draining extension work.
+    pub drain: CancellationToken,
+    /// Shared doctor configuration.
+    pub doctor: crate::DoctorConfig,
+    /// Extensions selected by the application.
+    pub extensions: &'a [Extension],
+    /// Host allow-list used by the runtime.
+    pub allowed_hosts: &'a [String],
+}
+
 /// Add registered extension arguments to the daemon command.
 #[must_use]
 pub fn extension_args(mut command: clap::Command) -> clap::Command {

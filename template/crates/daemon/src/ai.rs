@@ -20,8 +20,11 @@ sc_error::error_codes! {
 }
 
 include!("ai_store/{{db}}.rs");
+#[cfg(not(feature = "cron"))]
 #[path = "env_sources.rs"]
 mod env_sources;
+#[cfg(feature = "cron")]
+use crate::env_sources;
 #[path = "ai_origin.rs"]
 mod origin;
 

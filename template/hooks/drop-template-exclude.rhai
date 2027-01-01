@@ -6,7 +6,7 @@ if variable::get("mcp_app") && (!variable::get("mcp") || variable::get("ui") == 
     throw "mcp_app requires mcp and a UI";
 }
 if variable::get("ai") && variable::get("db") == "none" {
-    throw "ai requires a database";
+    throw "ai=true requires a database; db=none is unsupported";
 }
 // The template Cargo.toml excludes crates whose manifests are not valid
 // Cargo until this expansion finishes. Replace it with the expanded member

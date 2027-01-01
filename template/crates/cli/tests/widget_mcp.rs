@@ -48,13 +48,12 @@ async fn exercise() {
                     scripts,
                     #[cfg(feature = "cron")]
                     Some(cron),
-                    &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config"),
-                    &daemon::extension_args(clap::Command::new("fixture"))
-                        .get_matches_from(["fixture"]),
-                    Default::default(),
-                    Default::default(),
-                    daemon::extensions(),
-                    Vec::new(),
+                    daemon::extensions::Context {
+                        config_dir: &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config"),
+                        matches: &daemon::extension_args(clap::Command::new("fixture")).get_matches_from(["fixture"]),
+                        drain: Default::default(), doctor: Default::default(),
+                        extensions: &daemon::extensions(), allowed_hosts: &[],
+                    },
                 )
                 .await
             },
