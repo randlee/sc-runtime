@@ -37,11 +37,7 @@ pub(super) async fn install_fixture_ai(
         },
     )]);
     let ai = sc_ai::Ai::new(
-        {% if db == "sqlite" %}
-        project.stores.selected_database().database(),
-        {% else %}
-        project.stores.selected_database().storage().clone(),
-        {% endif %}
+        {{project-name | replace: "-", "_"}}_daemon::ai::ai_store(&project.stores),
         profiles,
         sc_ai::AdapterRegistry::new().with(backend, Arc::new(adapter)),
         sc_invoke::EnvSources::new(),

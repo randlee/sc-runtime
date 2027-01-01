@@ -178,7 +178,8 @@ async fn empty_allowed_hosts_accepts_native_calls_and_rejects_browser_origin() -
     project.allowed_hosts.clear();
     let _ai = ai_fixture::install_fixture_ai(&mut project, FixtureAdapter::new(Vec::new())).await?;
     let fixture = project.serve().await?;
-    let host = fixture.endpoint_str().strip_prefix("tcp:").expect("TCP fixture");
+    let endpoint = fixture.endpoint_str();
+    let host = endpoint.strip_prefix("tcp:").expect("TCP fixture");
     let base = format!("http://{host}");
     let http = reqwest::Client::new();
     let native = http

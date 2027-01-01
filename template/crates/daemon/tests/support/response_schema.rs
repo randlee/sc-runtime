@@ -36,16 +36,21 @@ pub(super) fn assert_description_matches(spec: &Value, described: &Value) {
     assert_eq!(described["components"], spec["components"]);
 }
 
+pub(super) struct OperationCheck<'a> {
+    pub spec: &'a Value,
+    pub path: &'a str,
+    pub operation: &'a Value,
+    pub name: &'a str,
+    pub body: Value,
+    pub invalid: Value,
+}
+
 pub(super) async fn check_operation(
     http: &axum::Router,
     fixture: &sc_runtime::testing::DaemonFixture,
-    spec: &Value,
-    path: &str,
-    operation: &Value,
-    name: &str,
-    body: Value,
-    invalid: Value,
+    case: OperationCheck<'_>,
 ) {
+    let OperationCheck { spec, path, operation, name, body, invalid } = case;
     let reference =
         &operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"];
     assert!(reference.is_string(), "{name} has no response schema");

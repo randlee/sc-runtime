@@ -75,7 +75,16 @@ async fn every_base_route_response_matches_declared_schema() {
             Value::Bool(false)
         };
         response_schema::check_operation(
-            &http, &fixture, &spec, path, operation, name, body, invalid,
+            &http,
+            &fixture,
+            response_schema::OperationCheck {
+                spec: &spec,
+                path,
+                operation,
+                name,
+                body,
+                invalid,
+            },
         )
         .await;
     }

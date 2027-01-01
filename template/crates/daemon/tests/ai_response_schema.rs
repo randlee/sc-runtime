@@ -104,12 +104,14 @@ async fn every_ai_route_response_matches_declared_schema() {
         response_schema::check_operation(
             &http,
             &fixture,
-            &spec,
-            path,
-            operation,
-            name,
-            body,
-            Value::Bool(false),
+            response_schema::OperationCheck {
+                spec: &spec,
+                path,
+                operation,
+                name,
+                body,
+                invalid: Value::Bool(false),
+            },
         )
         .await;
     }
