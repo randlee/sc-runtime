@@ -5,8 +5,8 @@ sc_error::error_codes! {
     classes { UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.", }
     pub enum AiCliError;
     FOLLOW_FAILED wire "CLI.FOLLOW_FAILED"
-        => UNAVAILABLE, Error, "the AI event stream could not be followed",
-           "Check the stream and output destination, then resume from the last event cursor.";
+        => UNAVAILABLE, Error, "the AI session event history could not be followed",
+           "Check the event history and output destination, then resume from the last event cursor.";
 }
 
 #[derive(Subcommand, Debug)]
@@ -125,110 +125,100 @@ async fn follow_operation(
         .get("cursor")
         .and_then(Value::as_u64)
         .unwrap_or(0);
-    let path = format!("/ai/sessions/{session}/events?cursor={cursor}");
-    let lines = client
-        .get_lines(&path)
-        .await
-        .map_err(|error| map_transport(&error))?;
-    follow_events(lines, cursor, output).await
-}
-
-#[derive(Default)]
-struct EventFrame {
-    name: String,
-    id: String,
-    data: String,
-    has_data: bool,
-}
-
-impl EventFrame {
-    fn push(&mut self, line: &str) -> Result<(), sc_error::Error> {
-        let (field, value) = line.split_once(':').unwrap_or((line, ""));
-        let value = value.strip_prefix(' ').unwrap_or(value);
-        match field {
-            "event" => self.name = value.into(),
-            "id" => self.id = value.into(),
-            "data" => {
-                if self
-                    .data
-                    .len()
-                    .saturating_add(value.len())
-                    .saturating_add(1)
-                    > 1024 * 1024
-                {
-                    return Err(follow_failed().with_source(std::io::Error::new(
-                        std::io::ErrorKind::InvalidData,
-                        "SSE event exceeds 1 MiB",
-                    )));
-                }
-                if self.has_data {
-                    self.data.push('\n');
-                }
-                self.has_data = true;
-                self.data.push_str(value);
+    let limit = operation.body.get("limit").cloned().unwrap_or(Value::Null);
+    follow_pages(
+        cursor,
+        std::time::Duration::from_millis(250),
+        output,
+        |cursor| {
+            let client = client.clone();
+            let limit = limit.clone();
+            async move {
+                let body = serde_json::json!({
+                    "session_id": session,
+                    "cursor": cursor,
+                    "limit": limit,
+                });
+                client
+                    .post("/ops/ai.events_after", &body)
+                    .await
+                    .map_err(|error| map_transport(&error))
             }
-            _ => {} // SSE comments and extension fields carry no application event.
-        }
-        Ok(())
-    }
+        },
+    )
+    .await
+}
 
-    fn emit(
-        &mut self,
-        cursor: &mut u64,
-        output: &mut (impl std::io::Write + ?Sized),
-    ) -> Result<bool, sc_error::Error> {
-        let frame = std::mem::take(self);
-        if !frame.has_data || (!frame.name.is_empty() && frame.name != "ai.event") {
-            return Ok(false);
+async fn follow_pages<F, Fut>(
+    mut cursor: u64,
+    interval: std::time::Duration,
+    output: &mut (impl std::io::Write + ?Sized),
+    mut events_after: F,
+) -> Result<ExitCode, sc_error::Error>
+where
+    F: FnMut(u64) -> Fut,
+    Fut: std::future::Future<Output = Result<Value, sc_error::Error>>,
+{
+    let mut ticker = tokio::time::interval(interval);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    ticker.tick().await;
+    loop {
+        let response = events_after(cursor).await?;
+        if response.get("ok").and_then(Value::as_bool) != Some(true) {
+            return Err(
+                follow_failed().with_message(response.get("error").map_or_else(
+                    || "events_after returned an error".to_owned(),
+                    Value::to_string,
+                )),
+            );
         }
-        let event: Value = serde_json::from_str(&frame.data)
-            .map_err(|error| follow_failed().with_source(error))?;
-        let seq = event
-            .get("seq")
+        let page = response.get("data").ok_or_else(follow_failed)?;
+        let events = page
+            .get("events")
+            .and_then(Value::as_array)
+            .ok_or_else(follow_failed)?;
+        let next_cursor = page
+            .get("next_cursor")
             .and_then(Value::as_u64)
             .ok_or_else(follow_failed)?;
-        if !frame.id.is_empty() && frame.id != seq.to_string() {
+        let has_more = page
+            .get("has_more")
+            .and_then(Value::as_bool)
+            .ok_or_else(follow_failed)?;
+        if next_cursor < cursor || (has_more && next_cursor == cursor) {
             return Err(follow_failed());
         }
-        if seq <= *cursor {
-            return Ok(false);
-        }
-        serde_json::to_writer(&mut *output, &event)
-            .map_err(|error| follow_failed().with_source(error))?;
-        output
-            .write_all(b"\n")
-            .and_then(|()| output.flush())
-            .map_err(|error| follow_failed().with_source(error))?;
-        *cursor = seq;
-        Ok(matches!(
-            event.get("kind").and_then(Value::as_str),
-            Some("run_finished" | "outcome_unknown")
-        ))
-    }
-}
-
-async fn follow_events(
-    lines: impl futures_util::Stream<Item = Result<String, sc_error::Error>>,
-    mut cursor: u64,
-    output: &mut (impl std::io::Write + ?Sized),
-) -> Result<ExitCode, sc_error::Error> {
-    use futures_util::StreamExt;
-    let mut lines = std::pin::pin!(lines);
-    let mut frame = EventFrame::default();
-    while let Some(line) = lines.next().await {
-        let line = line.map_err(|error| map_transport(&error))?;
-        if line.is_empty() {
-            if frame.emit(&mut cursor, output)? {
+        let mut last_seq = cursor;
+        for event in events {
+            let seq = event
+                .get("seq")
+                .and_then(Value::as_u64)
+                .ok_or_else(follow_failed)?;
+            if seq <= last_seq {
+                return Err(follow_failed());
+            }
+            last_seq = seq;
+            serde_json::to_writer(&mut *output, event)
+                .map_err(|error| follow_failed().with_source(error))?;
+            output
+                .write_all(b"\n")
+                .and_then(|()| output.flush())
+                .map_err(|error| follow_failed().with_source(error))?;
+            if matches!(
+                event.get("kind").and_then(Value::as_str),
+                Some("run_finished" | "outcome_unknown")
+            ) {
                 return Ok(ExitCode::SUCCESS);
             }
-        } else {
-            frame.push(&line)?;
+        }
+        if next_cursor < last_seq {
+            return Err(follow_failed());
+        }
+        cursor = next_cursor;
+        if !has_more {
+            ticker.tick().await;
         }
     }
-    Err(follow_failed().with_source(std::io::Error::new(
-        std::io::ErrorKind::UnexpectedEof,
-        "SSE ended before a terminal outcome",
-    )))
 }
 
 #[cfg(test)]
