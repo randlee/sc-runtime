@@ -277,7 +277,7 @@ mod tests {
     async fn environment_source_inclusion_chain_is_map_then_dotenv_then_config() {
         let root = env_sources::project();
         let sources = env_sources().expect("built-in sources");
-        let kind = sc_invoke::JobKind::new("ai-session").expect("job kind");
+        let kind = sc_invoke::JobKind::new(sc_ai::AI_JOB_KIND).expect("job kind");
         let resolve = async |source: &str| {
             let configured = profiles(&serde_json::json!({
                 "profiles": {"local": {"backend": "codex", "launch": {

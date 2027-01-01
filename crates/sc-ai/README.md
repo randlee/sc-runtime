@@ -8,6 +8,10 @@ outside the backend adapter; Codex adapters use `sc-invoke` session mode.
 Profiles require a registered backend name. Optional launch settings live in
 `sc_invoke::LaunchSpec`; its environment values and arguments are redacted in
 Debug. Register named environment sources before constructing `Ai`.
+Set per-kind source defaults with
+`sources.set_default(sc_invoke::JobKind::new(sc_ai::AI_JOB_KIND)?, source_name)?`.
+`AI_JOB_KIND` is `"ai-session"`; AI profile checks and backend launches use that
+kind when `launch.env_source` is omitted. An explicit source still overrides it.
 
 Enable the optional `ollama` Cargo feature to use `OllamaAdapter`. The default
 build omits the adapter and its HTTP client.

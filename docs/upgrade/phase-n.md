@@ -153,13 +153,13 @@ widget-app --json ai create --request-id demo-create-1 --profile local
 ```
 
 Set `SESSION_ID` to the value of `data.session_id` in the successful create
-envelope. Send IDs are unique within a session. With `--follow`, the CLI reads
-the server-sent event stream and prints and flushes one JSON event per line as
-it arrives. It ends on `run_finished` or `outcome_unknown`, including recovered
-Unknown runs, without polling.
+envelope. Send IDs are unique within a session. With `--follow`, the CLI polls
+`ai.events_after`, prints and flushes one JSON event per line, and uses each
+page's `next_cursor` for the next request. It waits between empty pages and ends
+on `run_finished` or `outcome_unknown`, including recovered Unknown runs.
 
 The CLI registers optional commands through a shared extension list of clap
-subcommands and output handlers. AI parsing and streaming live in the optional
+subcommands and output handlers. AI parsing and follow polling live in the optional
 AI module; AI-disabled generation omits that module and its tests entirely.
 
 ```sh

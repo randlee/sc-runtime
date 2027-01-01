@@ -622,6 +622,59 @@ impl sc_invoke::EnvSource for Source {
     }
 }
 #[tokio::test]
+async fn profiles_use_ai_job_kind_default_when_opening_backend() {
+    let _guard = hexide_testing::HangGuard::new();
+    let (directory, db) = database();
+    let fixture = FixtureAdapter::new(vec![BackendEvent::Finished(RunOutcome::Completed)]);
+    let mut configured = profile();
+    configured.launch.cwd = Some(directory.path().to_owned());
+    let mut sources = sc_invoke::EnvSources::new();
+    sources.register(Box::new(Source)).unwrap();
+    sources
+        .set_default(
+            sc_invoke::JobKind::new(crate::AI_JOB_KIND).unwrap(),
+            sc_invoke::EnvSourceName::new("fixture-source").unwrap(),
+        )
+        .unwrap();
+    sources
+        .set_default(
+            sc_invoke::JobKind::new("process").unwrap(),
+            sc_invoke::EnvSourceName::new("map").unwrap(),
+        )
+        .unwrap();
+    let ai = Ai::new(
+        db,
+        BTreeMap::from([("local".into(), configured)]),
+        AdapterRegistry::new().with(
+            BackendName::new("consumer-backend"),
+            Arc::new(fixture.clone()),
+        ),
+        sources,
+        Arc::new(Host::default()),
+    )
+    .await
+    .unwrap();
+    let session = create(&ai).await;
+    ai.send(send(session.session_id, "one", "hello"))
+        .await
+        .unwrap();
+    wait(&ai, session.session_id, |snapshot| {
+        snapshot.runs[0].state == RunState::Completed
+    })
+    .await;
+    let bindings = fixture.bindings();
+    assert_eq!(bindings.len(), 1);
+    assert_eq!(
+        bindings[0]
+            .env
+            .expose()
+            .get("SOURCE_SECRET")
+            .map(String::as_str),
+        Some("source-private-value")
+    );
+}
+
+#[tokio::test]
 async fn profiles_validate_sources_and_pass_redacted_launch_settings_to_adapter() {
     let _guard = hexide_testing::HangGuard::new();
     assert!(serde_json::from_str::<Profile>("{}").is_err());

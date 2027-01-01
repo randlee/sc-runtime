@@ -381,7 +381,7 @@ impl<S: AiStore> Ai<S> {
         Ok(response)
     }
     async fn profile_env(&self, profile: &Profile) -> Result<sc_invoke::Env, Error> {
-        let kind = sc_invoke::JobKind::new("process")?;
+        let kind = sc_invoke::JobKind::new(crate::AI_JOB_KIND)?;
         let caller = sc_invoke::Env::new();
         let launch = &profile.launch;
         Ok(self
