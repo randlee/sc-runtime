@@ -17,6 +17,11 @@
 **MUST statements:**
 
 - The generated daemon composition MUST register a doctor check that reports an error when the configuration for the daemon's cwd does not resolve.
+- The check named `daemon.config` MUST report an ok finding `daemon configuration resolves` when that configuration resolves, and otherwise an error finding `daemon configuration does not resolve: <code>` that names only the resolution error's code.
+
+**MUST NOT statements:**
+
+- A `daemon.config` finding MUST NOT contain a configuration value.
 
 ### Rationale
 
