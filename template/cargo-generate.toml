@@ -60,6 +60,8 @@ ignore = [
     "crates/daemon/src/ai.rs",
     "crates/daemon/src/ai_origin.rs",
     "crates/daemon/tests/ai_acceptance.rs",
+    "crates/daemon/tests/ai_response_schema.rs",
+    "crates/daemon/tests/support/ai.rs",
     "crates/daemon/tests/ai_sqlite.rs",
     "crates/daemon/src/ai_store/sqlite.rs",
     "crates/daemon/src/ai_store/postgres.rs",

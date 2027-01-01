@@ -172,8 +172,9 @@ session ID, approval ID, decision token and an `approve` or `decline` decision.
 The browser consumes server-sent events at `/ai/sessions/{session_id}/events`.
 On generated HTTP daemons, AI operation and event-stream requests are accepted
 only for a Host in `daemon.allowed_hosts`. A rejected Host receives HTTP 400
-with `RUNTIME.HOST_REJECTED`; when a browser sends `Origin`, it must match the
-allowed Host, and a rejected Origin receives HTTP 400 with `INPUT.INVALID`.
+with `RUNTIME.HOST_REJECTED` (REQ-RT-0011, ADR-RT-0006); when a browser
+sends `Origin`, it must match the allowed Host, and a rejected Origin receives
+HTTP 400 with `INPUT.INVALID` (REQ-RT-0011, ADR-RT-0008).
 Native CLI requests may omit `Origin`. For event-stream reconnects,
 `Last-Event-ID` takes precedence over `?cursor`; without either, replay starts
 after sequence 0.

@@ -1,58 +1,19 @@
 #[path = "support/project.rs"]
 mod project;
+#[path = "support/ai.rs"]
+#[cfg(feature = "ai")]
+mod ai_fixture;
 
+#[cfg(feature = "ai")]
 use futures_util::StreamExt;
+#[cfg(feature = "ai")]
 use sc_ai::{ApprovalKind, BackendEvent, FixtureAdapter, RunOutcome};
+#[cfg(feature = "ai")]
 use serde_json::{Value, json};
+#[cfg(feature = "ai")]
 use tokio_util::sync::CancellationToken;
 
-struct FixtureHost {
-    clock: std::sync::atomic::AtomicI64,
-    tokens: std::sync::atomic::AtomicU64,
-}
-impl sc_ai::AiHost for FixtureHost {
-    fn now_ms(&self) -> i64 {
-        self.clock.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-    }
-    fn new_token(&self) -> sc_ai::DecisionToken {
-        sc_ai::DecisionToken::new(format!(
-            "fixture-token-{}",
-            self.tokens.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-        ))
-    }
-}
-
-async fn install_fixture_ai(
-    project: &mut project::Project,
-    adapter: FixtureAdapter,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let backend = sc_ai::BackendName::new("fixture");
-    let profiles = std::collections::BTreeMap::from([(
-        "local".into(),
-        sc_ai::Profile {
-            backend: backend.clone(),
-            model: None,
-            launch: sc_invoke::LaunchSpec::default(),
-            workspace: None,
-        },
-    )]);
-    project.ai = sc_ai::Ai::new(
-        project.stores.ai_store(),
-        profiles,
-        sc_ai::AdapterRegistry::new().with(backend, std::sync::Arc::new(adapter)),
-        sc_invoke::EnvSources::new(),
-        std::sync::Arc::new(FixtureHost {
-            clock: std::sync::atomic::AtomicI64::new(1),
-            tokens: std::sync::atomic::AtomicU64::new(1),
-        }),
-    )
-    .await?;
-    project.doctors = sc_command::Doctors::new(Vec::new())
-        .register(project.ai.clone())
-        .clone();
-    Ok(())
-}
-
+#[cfg(feature = "ai")]
 #[tokio::test]
 async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box<dyn std::error::Error>> {
     let _guard = hexide_testing::HangGuard::new();
@@ -64,7 +25,7 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
     let mut project = project::Project::open()
         .await?
         .expect("AI HTTP acceptance requires the generated app database");
-    install_fixture_ai(&mut project, adapter.clone()).await?;
+    let ai = ai_fixture::install_fixture_ai(&mut project, adapter.clone()).await?;
     let fixture = project.serve().await?;
     let endpoint = fixture.endpoint_str();
     let base = format!("http://{}", endpoint.strip_prefix("tcp:").expect("TCP fixture"));
@@ -85,7 +46,7 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
 
     // Read committed events directly through the service stream to synchronize on the
     // fixture's controlled approval, without sleeps or scheduler assumptions.
-    let committed = project.ai.event_stream(
+    let committed = ai.event_stream(
         sc_ai::SessionId::from(session_id),
         accepted_seq,
         CancellationToken::new(),
@@ -118,7 +79,7 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
         .post("/ops/ai.stop", &json!({"session_id":session_id}))
         .await?;
     assert_eq!(stopped["ok"], true, "{stopped}");
-    let terminal = project.ai.event_stream(
+    let terminal = ai.event_stream(
         sc_ai::SessionId::from(session_id),
         accepted_seq,
         CancellationToken::new(),
@@ -144,7 +105,7 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
 
     // Last-Event-ID takes precedence over the later query cursor. The committed replay
     // sends each event once, then the already-requested drain closes the tail.
-    let drain = project.ai_drain.clone();
+    let drain = project.drain.clone();
     let sse_client = sc_transport::Client::new(fixture.endpoint().clone())?
         .with_header("last-event-id", &accepted_seq.to_string())?;
     let path = format!("/ai/sessions/{session_id}/events?cursor={}", expected.last().expect("last event"));
@@ -177,10 +138,12 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
         .json(&Value::Null)
         .send()
         .await?;
+    // ADR-RT-0008 normalizes a rejected project route to HTTP 400 INPUT.INVALID.
     let mismatch_status = mismatched_origin.status();
     let mismatch_body = mismatched_origin.text().await?;
     assert_eq!(mismatch_status, reqwest::StatusCode::BAD_REQUEST, "{mismatch_body}");
     assert_eq!(serde_json::from_str::<Value>(&mismatch_body)?["error"]["code"], "INPUT.INVALID");
+    // REQ-RT-0011 and ADR-RT-0006 define the runtime Host rejection contract.
     let disallowed_host = http
         .post(format!("{base}/ops/ai.profiles"))
         .header("host", "evil.example")
@@ -191,6 +154,7 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
     assert_eq!(disallowed_host.status(), reqwest::StatusCode::BAD_REQUEST);
     let disallowed_host_body: Value = disallowed_host.json().await?;
     assert_eq!(disallowed_host_body["error"]["code"], "RUNTIME.HOST_REJECTED");
+    // The SSE project route uses the same ADR-RT-0008 normalization contract.
     let bad_sse_origin = http
         .get(format!("{base}/ai/sessions/{session_id}/events"))
         .header("origin", "http://elsewhere.example")
@@ -204,6 +168,40 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
     Ok(())
 }
 
+#[cfg(feature = "ai")]
+#[tokio::test]
+async fn empty_allowed_hosts_accepts_native_calls_and_rejects_browser_origin() -> Result<(), Box<dyn std::error::Error>> {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut project = project::Project::open()
+        .await?
+        .expect("AI HTTP acceptance requires the generated app database");
+    project.allowed_hosts.clear();
+    let _ai = ai_fixture::install_fixture_ai(&mut project, FixtureAdapter::new(Vec::new())).await?;
+    let fixture = project.serve().await?;
+    let host = fixture.endpoint_str().strip_prefix("tcp:").expect("TCP fixture");
+    let base = format!("http://{host}");
+    let http = reqwest::Client::new();
+    let native = http
+        .post(format!("{base}/ops/ai.profiles"))
+        .json(&Value::Null)
+        .send()
+        .await?;
+    assert_eq!(native.status(), reqwest::StatusCode::OK);
+    let browser = http
+        .post(format!("{base}/ops/ai.profiles"))
+        .header("origin", format!("http://{host}"))
+        .json(&Value::Null)
+        .send()
+        .await?;
+    let status = browser.status();
+    let body = browser.text().await?;
+    assert_eq!(status, reqwest::StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body)?["error"]["code"], "INPUT.INVALID");
+    fixture.shutdown().await?;
+    Ok(())
+}
+
+#[cfg(feature = "ai")]
 #[tokio::test]
 async fn ai_http_child_failure_is_a_committed_outcome_unknown_event() -> Result<(), Box<dyn std::error::Error>> {
     let _guard = hexide_testing::HangGuard::new();
@@ -211,7 +209,7 @@ async fn ai_http_child_failure_is_a_committed_outcome_unknown_event() -> Result<
     let mut project = project::Project::open()
         .await?
         .expect("AI HTTP acceptance requires the generated app database");
-    install_fixture_ai(&mut project, adapter).await?;
+    let ai = ai_fixture::install_fixture_ai(&mut project, adapter).await?;
     let fixture = project.serve().await?;
     let created: Value = fixture.client()
         .post("/ops/ai.create", &json!({"request_id":"failure-create","profile":"local","title":null}))
@@ -223,7 +221,7 @@ async fn ai_http_child_failure_is_a_committed_outcome_unknown_event() -> Result<
         .await?;
     assert_eq!(sent["ok"], true, "{sent}");
     let accepted_seq = sent["data"]["accepted_seq"].as_u64().expect("accepted sequence");
-    let events = project.ai.event_stream(
+    let events = ai.event_stream(
         sc_ai::SessionId::from(session_id),
         accepted_seq,
         CancellationToken::new(),
@@ -242,7 +240,7 @@ async fn ai_http_child_failure_is_a_committed_outcome_unknown_event() -> Result<
     assert!(page["data"]["events"].as_array().is_some_and(|items| {
         items.iter().any(|event| event["kind"] == "outcome_unknown")
     }));
-    project.ai_drain.cancel();
+    project.drain.cancel();
     fixture.shutdown().await?;
     Ok(())
 }
