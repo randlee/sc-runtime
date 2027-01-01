@@ -384,15 +384,11 @@ impl<S: AiStore> Ai<S> {
         let kind = sc_invoke::JobKind::new("process")?;
         let caller = sc_invoke::Env::new();
         let launch = &profile.launch;
-        let cwd = launch
-            .cwd
-            .as_deref()
-            .or_else(|| profile.workspace.as_deref().map(std::path::Path::new));
         Ok(self
             .sources
             .resolve(
                 &kind,
-                cwd,
+                profile.effective_cwd(),
                 launch.env_source.as_ref(),
                 &launch.env_passthrough,
                 &launch.env,

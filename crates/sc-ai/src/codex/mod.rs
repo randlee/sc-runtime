@@ -17,9 +17,7 @@ fn unavailable() -> Error {
 
 fn launch(profile: &Profile) -> Result<sc_invoke::LaunchSpec, Error> {
     let mut launch = profile.launch.clone();
-    if launch.cwd.is_none() {
-        launch.cwd = profile.workspace.as_ref().map(Into::into);
-    }
+    launch.cwd = profile.effective_cwd().map(std::path::Path::to_path_buf);
     if !launch
         .cwd
         .as_deref()
