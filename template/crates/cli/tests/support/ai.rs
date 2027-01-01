@@ -51,8 +51,21 @@ fn ai_commands_dispatch_to_their_operation_names() {
             &["ai", "events-after", "--session-id", "1"],
             api_types::ai::AI_EVENTS_AFTER,
         ),
-        (&["doctor"], api_types::ai::SYSTEM_DOCTOR),
     ];
+
+    let command = command();
+    let actual: std::collections::BTreeSet<_> = command
+        .find_subcommand("ai")
+        .expect("AI group")
+        .get_subcommands()
+        .map(|leaf| format!("ai.{}", leaf.get_name()))
+        .collect();
+    let expected: std::collections::BTreeSet<_> = cases
+        .iter()
+        .filter(|(args, _)| args[0] == "ai")
+        .map(|(args, _)| format!("ai.{}", args[1]))
+        .collect();
+    assert_eq!(actual, expected);
 
     for (args, expected_name) in cases {
         let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();

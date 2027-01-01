@@ -122,6 +122,8 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CliCommand {
+    /// Run the generated daemon's registered diagnostic checks.
+    Doctor(api_types::doctor::DoctorRequest),
     #[cfg(feature = "scripts")]
     Script {
         #[command(subcommand)]
@@ -283,6 +285,10 @@ pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
         sc_error::Error::from(ParseError::UnknownCommand {}).with_message(error.to_string())
     })?;
     let (op, body) = match parsed.command {
+        CliCommand::Doctor(request) => (
+            api_types::doctor::SYSTEM_DOCTOR,
+            serde_json::to_value(request),
+        ),
         #[cfg(feature = "scripts")]
         CliCommand::Script { action } => action.request(),
         CliCommand::Daemon {
@@ -847,15 +853,6 @@ mod tests {
 #[cfg(test)]
 mod operation_tests {
     use super::*;
-
-    #[test]
-    fn ai_help_describes_each_action() {
-        let help = CliArgs::try_parse_from(["app", "ai", "--help"])
-            .expect_err("help")
-            .to_string();
-        assert!(help.contains("Create a session"));
-        assert!(help.contains("Read session events after a cursor"));
-    }
 
     #[test]
     fn every_name_constant_has_a_command() {

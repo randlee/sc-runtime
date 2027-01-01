@@ -9,23 +9,11 @@ use utoipa_axum::router::OpenApiRouter;
 /// Adds the store readiness probe to the registered operation routes.
 ///
 /// The runtime mounts the process health probe and OpenAPI endpoints.
-pub fn router(stores: Stores, built_http: OpenApiRouter{% if ai %}, #[cfg(feature = "ai")] ai: crate::ai::Service, #[cfg(feature = "ai")] drain: tokio_util::sync::CancellationToken{% endif %}) -> OpenApiRouter {
+pub fn router(stores: Stores, built_http: OpenApiRouter) -> OpenApiRouter {
     let readiness = OpenApiRouter::with_openapi(ready_openapi())
         .route("/ready", get(ready_route))
         .with_state(stores);
-    {% if ai %}
-    #[cfg(feature = "ai")]
-    {
-        let router = built_http.merge(readiness);
-        router.merge(crate::ai::routes(ai, drain))
-    }
-    #[cfg(not(feature = "ai"))]
-    {
-        built_http.merge(readiness)
-    }
-    {% else %}
     built_http.merge(readiness)
-    {% endif %}
 }
 
 pub(crate) fn ready_openapi() -> utoipa::openapi::OpenApi {

@@ -24,10 +24,10 @@
     "enableConsoleSink": true,
     "enableFileSink": true
   },
+  "doctor": {"skip_checks": []},
   {% if ai %}
   "ai": {
-    "profiles": {},
-    "skip_checks": []
+    "profiles": {}
   },
   {% endif %}
   "cron": {

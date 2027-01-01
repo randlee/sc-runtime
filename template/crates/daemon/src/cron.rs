@@ -627,14 +627,14 @@ mod tests {
         use axum::{body::{Body, to_bytes}, http::Request};
         use tower::ServiceExt;
         let (cron, allow) = open_with_config(serde_json::json!({}));
+        let doctors = sc_command::Doctors::default();
         let built = crate::ops::registrations(
             crate::ops::Binding::Describe,
             #[cfg(feature = "scripts")]
             crate::ops::Binding::Describe,
             Some((crate::ops::Binding::Live(cron), allow)),
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            None,
-        ).expect("operation registration");
+            &doctors,
+        ).expect("operation registration").build().expect("built operations");
         let (router, _) = built.http.split_for_parts();
         let response = router.with_state(()).oneshot(
             Request::post("/ops/system.doctor").header("content-type", "application/json")

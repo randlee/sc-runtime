@@ -7,7 +7,7 @@ use sc_error::Error;
 use serde_json::{Value, json};
 use service::Stores;
 
-const fn surfaces() -> Surfaces {
+pub(crate) const fn surfaces() -> Surfaces {
     if crate::MCP_ENABLED {
         Surfaces::ALL
     } else {
@@ -15,24 +15,30 @@ const fn surfaces() -> Surfaces {
     }
 }
 
-pub fn build_with_scripts(
+/// Builds live operations and the routes supplied by consumer extensions.
+///
+/// # Errors
+/// Returns an operation or extension startup error.
+pub async fn build_with_scripts(
     stores: Stores,
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: crate::ai::Service,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} doctors: sc_command::Doctors,
-) -> Result<Built<crate::Server>, Error> {
-    registrations(
-        Binding::Live(stores),
+    config_dir: &std::path::Path,
+    matches: &clap::ArgMatches,
+    drain: tokio_util::sync::CancellationToken,
+    doctor: crate::DoctorConfig,
+) -> Result<(Built<crate::Server>, utoipa_axum::router::OpenApiRouter), Error> {
+    let doctors = sc_command::Doctors::new(doctor.skip_checks);
+    let mut ops = registrations(
+        Binding::Live(stores.clone()),
         #[cfg(feature = "scripts")]
         Binding::Live(scripts),
         #[cfg(feature = "cron")]
-        cron.map(|(scheduler, allow_process)| {
-            (Binding::Live(scheduler), allow_process)
-        }),
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        Some((Binding::Live(ai), doctors)),
-    )
+        cron.map(|(scheduler, allow_process)| (Binding::Live(scheduler), allow_process)),
+        &doctors,
+    )?;
+    let routes = crate::extensions::extend(&mut ops, &doctors, &stores, config_dir, matches, drain).await?;
+    Ok((finish(ops)?, routes))
 }
 
 /// Describes the enabled HTTP routes and MCP tools without opening stores.
@@ -40,17 +46,21 @@ pub fn build_with_scripts(
 /// # Errors
 /// Returns an operation error if the registration names conflict.
 pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
-    let built = registrations(
+    let doctors = sc_command::Doctors::default();
+    let mut ops = registrations(
         Binding::Describe,
         #[cfg(feature = "scripts")]
         Binding::Describe,
         #[cfg(feature = "cron")]
         Some((Binding::Describe, Vec::new())),
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        Some((Binding::Describe, sc_command::Doctors::default())),
+        &doctors,
     )?;
+    let mut extra = Vec::new();
+    for extension in crate::extensions() { extra.push((extension.describe)(&mut ops)?); }
+    let built = finish(ops)?;
     let mut openapi = built.http.get_openapi().clone();
     openapi.merge(crate::routes::ready_openapi());
+    for document in extra { openapi.merge(document); }
     let mut tools = built.tools.list_all();
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     let tools = tools
@@ -93,20 +103,10 @@ pub(crate) fn registrations(
     stores: Binding<Stores>,
     #[cfg(feature = "scripts")] scripts: Binding<std::sync::Arc<service::scripts::Scripts>>,
     #[cfg(feature = "cron")] cron: Option<(Binding<crate::cron::Scheduler>, Vec<String>)>,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: Option<(Binding<crate::ai::Service>, sc_command::Doctors)>,
-) -> Result<Built<crate::Server>, Error> {
-    {% if ai %}#[cfg(any(feature = "ai", feature = "cron"))]{% else %}#[cfg(feature = "cron")]{% endif %}
-    let doctors = {
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        let doctors = ai.as_ref().map(|(_, doctors)| doctors.clone()).unwrap_or_default();
-        {% if ai %}#[cfg(not(feature = "ai"))]{% else %}#[cfg(feature = "cron")]{% endif %}
-        let doctors = sc_command::Doctors::default();
-        #[cfg(feature = "cron")]
-        if let Some((Binding::Live(scheduler), _)) = &cron {
-            doctors.register(scheduler.clone());
-        }
-        doctors
-    };
+    doctors: &sc_command::Doctors,
+) -> Result<Ops<crate::Server>, Error> {
+    #[cfg(feature = "cron")]
+    if let Some((Binding::Live(scheduler), _)) = &cron { doctors.register(scheduler.clone()); }
     let mut ops = Ops::new();
     ops.add(
         api_types::WIDGET_CREATE,
@@ -152,15 +152,11 @@ pub(crate) fn registrations(
             Binding::Describe => None,
         },
     );
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    if let Some((ai, _)) = ai {
-        match ai {
-            Binding::Live(ai) => sc_ai::register(&mut ops, surfaces(), ai)?,
-            Binding::Describe => register_ai_descriptions(&mut ops, Binding::Describe),
-        }
-    }
-    {% if ai %}#[cfg(any(feature = "ai", feature = "cron"))]{% else %}#[cfg(feature = "cron")]{% endif %}
     doctors.add_to(&mut ops)?;
+    Ok(ops)
+}
+
+fn finish(ops: Ops<crate::Server>) -> Result<Built<crate::Server>, Error> {
     let built = ops.build()?;
     #[cfg(feature = "mcp-app")]
     let built = {
@@ -175,18 +171,6 @@ pub(crate) fn registrations(
         built
     };
     Ok(built)
-}
-
-{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-fn register_ai_descriptions(ops: &mut Ops<crate::Server>, ai: Binding<crate::ai::Service>) {
-    use api_types::ai::{AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP};
-    use sc_command::AccessMode::{ReadOnly, ReadWrite};
-    ops.add_with_access(AI_CREATE, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::CreateRequest| state.create(request).await));
-    ops.add_with_access(AI_SEND, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::SendRequest| state.send(request).await));
-    ops.add_with_access(AI_STOP, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::StopRequest| state.stop(request).await));
-    ops.add_with_access(AI_DECIDE, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::DecideRequest| state.decide(request).await));
-    ops.add_with_access(AI_EVENTS_AFTER, surfaces(), ReadOnly, bind!(ai, async |state: crate::ai::Service, request: sc_ai::EventsAfterRequest| state.events_after(request).await));
-    ops.add_with_access(AI_PROFILES, surfaces(), ReadOnly, bind!(ai, async |state: crate::ai::Service, _request: ()| state.profiles(()).await));
 }
 
 #[cfg(feature = "cron")]
@@ -239,10 +223,7 @@ mod tests {
     fn ai_operations_follow_the_selected_feature() {
         let (openapi, _) = super::describe().expect("operation registration");
         let path = sc_command::op_path("ai.create").expect("valid operation name");
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        assert!(openapi.paths.paths.contains_key(&path));
-        {% if ai %}#[cfg(not(feature = "ai"))]{% endif %}
-        assert!(!openapi.paths.paths.contains_key(&path));
+        assert_eq!(openapi.paths.paths.contains_key(&path), !crate::extensions().is_empty());
     }
 }
 
