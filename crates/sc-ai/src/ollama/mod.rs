@@ -7,12 +7,19 @@ use crate::{
 };
 use async_trait::async_trait;
 use sc_error::Error;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Ollama backend. Several profiles may select different models on this endpoint.
 #[derive(Clone)]
@@ -25,18 +32,22 @@ impl OllamaAdapter {
     /// Construct an adapter; `None` selects `http://127.0.0.1:11434`.
     pub fn new(endpoint: Option<&str>) -> Result<Self, Error> {
         let endpoint = reqwest::Url::parse(endpoint.unwrap_or("http://127.0.0.1:11434"))
-            .map_err(|_| unavailable())?;
+            .map_err(|error| unavailable().with_source(error))?;
         if !matches!(endpoint.scheme(), "http" | "https") || endpoint.host_str().is_none() {
             return Err(unavailable());
         }
         let client = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
             .build()
-            .map_err(|_| unavailable())?;
+            .map_err(|error| unavailable().with_source(error))?;
         Ok(Self { client, endpoint })
     }
 
     fn url(&self, path: &str) -> Result<reqwest::Url, Error> {
-        self.endpoint.join(path).map_err(|_| unavailable())
+        self.endpoint
+            .join(path)
+            .map_err(|error| unavailable().with_source(error))
     }
 }
 
@@ -70,15 +81,18 @@ impl AiAdapter for OllamaAdapter {
         let response = self
             .client
             .post(self.url("/api/show")?)
+            .timeout(CHECK_TIMEOUT)
             .json(&serde_json::json!({"model": model}))
             .send()
             .await
-            .map_err(|_| unavailable())?;
-        match response.status() {
-            reqwest::StatusCode::NOT_FOUND => Err(crate::error::model_missing(model)),
-            status if status.is_success() => Ok(()),
-            _ => Err(unavailable()),
-        }
+            .map_err(|error| unavailable().with_source(error))?;
+        response.error_for_status().map(|_| ()).map_err(|error| {
+            if error.status() == Some(reqwest::StatusCode::NOT_FOUND) {
+                crate::error::model_missing(model).with_source(error)
+            } else {
+                unavailable().with_source(error)
+            }
+        })
     }
 
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
@@ -118,7 +132,10 @@ impl AiSessionHandle for Handle {
             return Err(crate::error::command_conflict());
         }
         if let Some(previous) = self.active.take() {
-            previous.task.await.map_err(|_| unavailable())?;
+            previous
+                .task
+                .await
+                .map_err(|error| unavailable().with_source(error))?;
         }
         let id = start.run_id;
         let request = wire::ChatRequest::new(self.model.clone(), start);
@@ -166,7 +183,9 @@ impl AiSessionHandle for Handle {
     async fn close(&mut self) -> Result<(), Error> {
         if let Some(run) = self.active.take() {
             run.cancel.cancel();
-            run.task.await.map_err(|_| unavailable())?;
+            run.task
+                .await
+                .map_err(|error| unavailable().with_source(error))?;
         }
         Ok(())
     }
