@@ -124,7 +124,7 @@ async fn follow_reports_malformed_data_early_eof_and_output_failure_with_sources
     ] {
         let lines = futures_util::stream::iter(input.split('\n').map(|line| Ok(line.into())));
         let error = follow_events(lines, 0, &mut Vec::new()).await.unwrap_err();
-        assert_eq!(error.code(), codes::FOLLOW_FAILED);
+        assert_eq!(error.code(), FOLLOW_FAILED);
         assert_eq!(error.class().name(), "UNAVAILABLE");
         assert!(std::error::Error::source(&error).is_some());
     }
@@ -133,7 +133,7 @@ async fn follow_reports_malformed_data_early_eof_and_output_failure_with_sources
     let error = follow_events(lines, 0, &mut BrokenOutput)
         .await
         .unwrap_err();
-    assert_eq!(error.code(), codes::FOLLOW_FAILED);
+    assert_eq!(error.code(), FOLLOW_FAILED);
     assert_eq!(error.class().name(), "UNAVAILABLE");
     assert!(
         std::error::Error::source(&error)

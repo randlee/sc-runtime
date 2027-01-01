@@ -967,31 +967,8 @@ impl<S: AiStore> Doctor for Ai<S> {
     }
 }
 
-pub fn register<X: Send + Sync + 'static, S: AiStore>(
-    ops: &mut sc_command::Ops<X>,
-    surfaces: sc_command::Surfaces,
-    ai: Ai<S>,
-) -> Result<(), Error> {
-    use sc_command::AccessMode::{ReadOnly, ReadWrite};
-    macro_rules! bind {
-        ($name:expr, $mode:expr, $req:ty, $method:ident) => {{
-            let ai = ai.clone();
-            let name = sc_command::OpName::new($name)
-                .ok_or_else(|| sc_command::codes::input_invalid("invalid AI operation name"))?;
-            ops.add_with_access(name, surfaces, $mode, move |request: $req| {
-                let ai = ai.clone();
-                async move { ai.$method(request).await }
-            });
-        }};
-    }
-    bind!(AI_CREATE, ReadWrite, CreateRequest, create);
-    bind!(AI_SEND, ReadWrite, SendRequest, send);
-    bind!(AI_STOP, ReadWrite, StopRequest, stop);
-    bind!(AI_DECIDE, ReadWrite, DecideRequest, decide);
-    bind!(AI_EVENTS_AFTER, ReadOnly, EventsAfterRequest, events_after);
-    bind!(AI_PROFILES, ReadOnly, (), profiles);
-    Ok(())
-}
+mod register;
+pub use register::{describe, register};
 
 #[cfg(test)]
 #[path = "../tests/core/mod.rs"]

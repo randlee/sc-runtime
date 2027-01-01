@@ -1,5 +1,5 @@
 //! Real CLI stdout is released by server frames, never by a timer or EOF.
-{% if ai %}#![cfg(feature = "ai")]{% else %}#![cfg(any())]{% endif %}
+#![cfg(feature = "ai")]
 
 use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};

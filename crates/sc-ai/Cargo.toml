@@ -33,6 +33,8 @@ utoipa = { version = "=6.0.0", default-features = false, features = ["macros"] }
 reqwest = { version = "0.13", optional = true, default-features = false, features = ["stream", "json", "rustls"] }
 
 [dev-dependencies]
+axum = "0.8.9"
+tower = { version = "0.5", features = ["util"] }
 tokio = { version = "1", features = ["test-util"] }
 sc-runtime-db-sqlite = { path = "../sc-runtime-db-sqlite", version = "0.9.0", features = ["test-util"] }
 tempfile = "3"

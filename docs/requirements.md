@@ -1208,7 +1208,7 @@ item.
 ## REQ-RUN-0304: Fewer than ten Liquid conditional lines in template Rust
 
 **Status:** Active  
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Last Updated:** 2026-12-31
 
 ### Requirement Statement
@@ -1220,7 +1220,7 @@ language. Liquid control tags are written `{% ... %}` (for example
 conditional lines and are not limited by this requirement. The counting rule
 for conditional lines is decided in this document.
 
-The permitted Liquid locations are exactly these seven:
+The permitted Liquid locations are exactly these eight:
 
 - around fields of the project's `Stores` struct in the `service` crate
   (they depend on option `db`);
@@ -1238,7 +1238,11 @@ The permitted Liquid locations are exactly these seven:
   Added 2026-12-31 in phase-n (D50);
 - around the CLI's `mod ai;` line in `crates/cli/src/lib.rs` and its single
   dispatch line (they depend on option `ai`).
-  Added 2026-12-31 in phase-n (D50).
+  Added 2026-12-31 in phase-n (D50);
+- around the `pub mod ai;` line of `crates/api-types/src/lib.rs` (it depends
+  on option `ai`, because `ai.rs` there is dropped by the conditional
+  `ignore` list when `ai` is `false`).
+  Added 2026-12-31 in phase-n (D50.2).
 
 Every other piece of AI code lives in whole files that `cargo-generate`'s
 conditional `ignore` list drops when `ai` is `false`.
