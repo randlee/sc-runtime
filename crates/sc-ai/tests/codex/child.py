@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Scripted app-server peer: assertions are wire-contract checks, never inference."""
 
 import json

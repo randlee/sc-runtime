@@ -125,6 +125,29 @@ async fn check_probes_authentication_and_launch_defaults_require_an_explicit_wor
     assert!(CodexAdapter.validate_profile(&p).is_err());
 }
 
+#[test]
+fn effective_cwd_prefers_launch_and_falls_back_to_workspace() {
+    let explicit = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let mut configured = profile("normal", None);
+    configured.workspace = Some(workspace.path().to_string_lossy().into_owned());
+    configured.launch.cwd = Some(explicit.path().to_owned());
+    assert_eq!(configured.effective_cwd(), Some(explicit.path()));
+    assert_eq!(
+        launch(&configured).unwrap().cwd.as_deref(),
+        Some(explicit.path())
+    );
+    configured.launch.cwd = None;
+    assert_eq!(configured.effective_cwd(), Some(workspace.path()));
+    assert_eq!(
+        launch(&configured).unwrap().cwd.as_deref(),
+        Some(workspace.path())
+    );
+    configured.workspace = None;
+    assert!(configured.effective_cwd().is_none());
+    assert!(launch(&configured).is_err());
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn approvals_are_one_time_native_replies_acknowledged_only_on_item_completed() {
@@ -329,18 +352,9 @@ async fn withdrawn_native_request_is_never_answered() {
 #[tokio::test]
 async fn a_profile_without_env_settings_or_arguments_launches_and_is_reaped() {
     let _guard = hexide_testing::HangGuard::new();
-    use std::os::unix::fs::PermissionsExt;
-    let dir = tempfile::tempdir().unwrap();
-    let script = dir.path().join("codex-peer");
-    std::fs::write(
-        &script,
-        format!("#!/usr/bin/python3\n{}", include_str!("child.py")),
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut configured = profile("normal", None);
     configured.launch = sc_invoke::LaunchSpec {
-        program: Some(script.to_string_lossy().into_owned()),
+        program: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/codex/child.py").into()),
         ..Default::default()
     };
     let mut session = CodexAdapter
