@@ -45,12 +45,12 @@ def completed(status="completed"):
     notice("turn/completed", turn={"id": turn, "status": status})
 
 
-def item(method, output="safe output"):
+def item(method, output="safe output", identifier="native-tool"):
     notice(
         method,
         turnId=turn,
         item={
-            "id": "native-tool",
+            "id": identifier,
             "type": "commandExecution",
             "command": "echo safe",
             "status": "completed",
@@ -189,4 +189,7 @@ while True:
     notice("item/agentMessage/delta", turnId=turn, itemId="text", delta=text)
     item("item/started")
     item("item/completed", "é" * 2000 if mode == "bounded" else "safe output")
+    if mode == "bounded":
+        item("item/started", identifier="second-tool")
+        item("item/completed", "second output", "second-tool")
     completed()

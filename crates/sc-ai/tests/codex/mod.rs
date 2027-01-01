@@ -86,7 +86,10 @@ async fn native_thread_is_reused_and_resumed_with_allocated_request_ids_and_boun
         assert!(*ok);
         assert!(output.len() <= crate::MAX_TEXT_BYTES);
         assert_eq!(output, &"é".repeat(2000));
-        assert_eq!(events.len(), 3);
+        assert_eq!(events.len(), 5);
+        assert!(
+            matches!(&events[4], BackendEvent::ToolFinished { tool_id, ok: true, output } if tool_id == "second-tool" && output == "second output")
+        );
     }
     session.handle.close().await.unwrap();
     let mut resumed = opened("normal", None, session.native_ref).await;
@@ -354,5 +357,93 @@ async fn a_profile_without_env_settings_or_arguments_launches_and_is_reaped() {
             .1,
         RunOutcome::Completed
     );
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn live_codex_two_turns_share_native_thread_and_persist_history() {
+    if std::env::var("REQUIRE_CODEX").as_deref() != Ok("1") {
+        eprintln!("live Codex not requested; set REQUIRE_CODEX=1");
+        return;
+    }
+    let _guard = hexide_testing::HangGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let configured = Profile {
+        backend: BackendName::new("codex"),
+        model: None,
+        launch: sc_invoke::LaunchSpec::default(),
+        workspace: Some(dir.path().to_string_lossy().into_owned()),
+    };
+    let env = hexide_testing::declared_env(&[
+        "HOME",
+        "PATH",
+        "CODEX_HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "SYSTEMROOT",
+        "HTTPS_PROXY",
+        "HTTP_PROXY",
+        "NO_PROXY",
+        "SSL_CERT_FILE",
+    ]);
+    let mut session = CodexAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile: configured.clone(),
+            native_ref: None,
+            env: sc_invoke::JobEnv::new(env.clone()),
+        })
+        .await
+        .expect("REQUIRE_CODEX=1 requires a reachable authenticated Codex installation");
+    let thread = session.native_ref.as_ref().unwrap().clone();
+    for id in 1..=2 {
+        let mut stream = start(
+            &mut *session.handle,
+            id,
+            "Reply with a brief greeting. Do not use tools or read files.",
+        )
+        .await;
+        loop {
+            match stream.recv().await.expect("live event stream") {
+                BackendEvent::Finished(outcome) => {
+                    assert_eq!(outcome, RunOutcome::Completed);
+                    break;
+                }
+                BackendEvent::ApprovalRequested { .. } => {
+                    panic!("live greeting unexpectedly requested approval")
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(session.native_ref.as_ref(), Some(&thread));
+    }
+    // Read the real persisted history through a second supervised app-server.
+    let mut inspector =
+        wire::Wire::spawn(&launch(&configured).unwrap(), env, CancellationToken::new())
+            .await
+            .unwrap();
+    inspector.initialize().await.unwrap();
+    let history = inspector
+        .call(
+            "thread/read",
+            serde_json::json!({"threadId":thread,"includeTurns":true}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        history
+            .pointer("/thread/id")
+            .and_then(serde_json::Value::as_str),
+        Some(thread.as_str())
+    );
+    let turns = history
+        .pointer("/thread/turns")
+        .and_then(serde_json::Value::as_array)
+        .expect("native turn history");
+    assert_eq!(turns.len(), 2);
+    assert_ne!(turns[0]["id"], turns[1]["id"]);
+    assert!(turns.iter().all(|turn| turn["status"] == "completed"));
+    eprintln!("live Codex thread={thread} turns={}", turns.len());
+    inspector.close().await.unwrap();
     session.handle.close().await.unwrap();
 }

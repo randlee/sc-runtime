@@ -111,6 +111,13 @@ async fn create_and_doctor_receive_resolved_named_source_map_and_passthrough() {
 }
 
 async fn native_service(db: SharedDb, mode: &str) -> Ai<SharedDb> {
+    native_service_with_argument(db, mode, None).await
+}
+async fn native_service_with_argument(
+    db: SharedDb,
+    mode: &str,
+    argument: Option<String>,
+) -> Ai<SharedDb> {
     let cwd = std::env::current_dir()
         .unwrap()
         .to_string_lossy()
@@ -126,7 +133,7 @@ async fn native_service(db: SharedDb, mode: &str) -> Ai<SharedDb> {
                 "-c".into(),
                 include_str!("../codex/child.py").into(),
                 mode.into(),
-                cwd,
+                argument.unwrap_or(cwd),
             ],
             env_source: Some(sc_invoke::EnvSourceName::new("fixture-source").unwrap()),
             env_passthrough: vec!["PATH".into()],
@@ -300,4 +307,61 @@ async fn codex_child_loss_after_submitted_decision_never_acknowledges_it() {
         .await
         .unwrap();
     assert_eq!(approvals[0].state, ApprovalState::Unknown);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn codex_refresh_and_two_tabs_forward_one_matching_native_decision() {
+    let _guard = hexide_testing::HangGuard::new();
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (dir, db) = database();
+    let socket = dir.path().join("control");
+    let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+    let ai =
+        native_service_with_argument(db, "approval", Some(socket.to_string_lossy().into_owned()))
+            .await;
+    let session = create(&ai).await;
+    ai.send(send(session.session_id, "first", "approval"))
+        .await
+        .unwrap();
+    let pending = wait(&ai, session.session_id, |s| !s.pending_approvals.is_empty()).await;
+    let refreshed = ai.snapshot(session.session_id).await.unwrap();
+    assert_eq!(
+        refreshed.pending_approvals[0].id,
+        pending.pending_approvals[0].id
+    );
+    let request = DecideRequest {
+        session_id: session.session_id,
+        approval_id: pending.pending_approvals[0].id,
+        decision_token: refreshed.decision_token,
+        decision: Decision::Approve,
+    };
+    let first = ai.clone();
+    let second = ai.clone();
+    let left = request.clone();
+    let right = request.clone();
+    let tabs = tokio::spawn(async move { tokio::join!(first.decide(left), second.decide(right)) });
+    let (mut control, _) = listener.accept().await.unwrap();
+    let mut evidence = [0; 8];
+    control.read_exact(&mut evidence).await.unwrap();
+    assert_eq!(&evidence, b"resolved");
+    control.write_all(b"!").await.unwrap();
+    let (a, b) = tabs.await.unwrap();
+    assert_eq!(usize::from(a.is_ok()) + usize::from(b.is_ok()), 1);
+    wait(&ai, session.session_id, |s| {
+        s.runs
+            .last()
+            .is_some_and(|r| r.state == RunState::Completed)
+    })
+    .await;
+    assert!(ai.decide(request).await.is_err());
+    // The peer expects a turn/start next. An extra decision would fail its wire assertion.
+    ai.send(send(session.session_id, "second", "reject"))
+        .await
+        .unwrap();
+    wait(&ai, session.session_id, |s| {
+        s.runs.last().is_some_and(|r| r.state == RunState::Failed)
+    })
+    .await;
+    assert_eq!(ai.snapshot(session.session_id).await.unwrap().runs.len(), 2);
 }
