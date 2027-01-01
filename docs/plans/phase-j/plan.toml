@@ -152,7 +152,8 @@ frozen = true
 [[reduce]]
 crate = "sc-runtime-desktop"
 baseline = 0
-target = 180
+# pyr ruling D48 (2026-12-31): 217 measured by runt; growth came from phase-m shared-errors migration (run-phase-m.8/.17/.19/.44, 2026-12-27), planned work that never updated the target; no phase-n change touches the crate
+target = 217
 frozen = true
 
 [[reduce]]
