@@ -1,0 +1,22 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-o",
+ "ref": "waves",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-o",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-waves.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-o/.atm-bd/hexide-waves-o.formula.toml",
+ "formula_name": "hexide-waves",
+ "compose_variables": {
+  "phase": "o",
+  "waves": [
+   "1",
+   "2",
+   "3"
+  ],
+  "phase_lead": "run-lead"
+ },
+ "bead_variables": {},
+ "pour_authorization": "CreatePersistentBeads",
+ "relations": []
+}
