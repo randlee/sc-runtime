@@ -6,11 +6,11 @@ pub(crate) enum StopReason {
     TimedOut,
     Cancelled,
 }
-#[cfg(windows)]
-use process_wrap::tokio::JobObject;
 #[cfg(unix)]
 use process_wrap::tokio::ProcessGroup;
 use process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop};
+#[cfg(windows)]
+use process_wrap::tokio::{CreationFlags, JobObject};
 use std::{
     ffi::OsString,
     future::Future,
@@ -44,6 +44,24 @@ impl Tree {
         self.session = true;
         self
     }
+    /// Graceful stop for a session: SIGTERM to the process group on Unix.
+    /// A group that no longer exists is not an error.
+    #[cfg(unix)]
+    pub(crate) fn terminate_group(&self) -> io::Result<()> {
+        match self.child.signal(libc::SIGTERM) {
+            Err(error) if missing_group(&error) => Ok(()),
+            other => other,
+        }
+    }
+    /// Graceful stop for a session: CTRL_BREAK_EVENT to the child's process group on Windows.
+    #[cfg(windows)]
+    pub(crate) fn terminate_group(&self) -> io::Result<()> {
+        let pid = self
+            .child
+            .id()
+            .ok_or_else(|| io::Error::other("child already reaped"))?;
+        ctrl_break(pid)
+    }
     pub(crate) fn finish(&mut self) {
         let _ = self.child.start_kill();
         self.reaped = true;
@@ -66,6 +84,17 @@ impl Drop for Tree {
             }
         }
     }
+}
+/// The one FFI call in this crate; everything else stays safe Rust.
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "GenerateConsoleCtrlEvent is an unsafe FFI binding with integer arguments only"
+)]
+fn ctrl_break(process_group: u32) -> io::Result<()> {
+    use windows::Win32::System::Console::{CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent};
+    // SAFETY: both arguments are plain integers; no pointer or handle is passed.
+    unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, process_group) }.map_err(io::Error::from)
 }
 pub(crate) async fn supervise(
     spec: &ChildSpec<'_>,
@@ -135,7 +164,14 @@ pub(crate) fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
     #[cfg(unix)]
     command.wrap(ProcessGroup::leader());
     #[cfg(windows)]
-    command.wrap(JobObject);
+    {
+        // The child leads a new process group so CTRL_BREAK_EVENT can address it
+        // alone; the job object still contains and kills the whole tree.
+        command.wrap(CreationFlags(
+            windows::Win32::System::Threading::CREATE_NEW_PROCESS_GROUP,
+        ));
+        command.wrap(JobObject);
+    }
     Ok(Tree {
         child: command.spawn()?,
         reaped: false,
