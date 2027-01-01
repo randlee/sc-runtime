@@ -56,7 +56,8 @@ baseline = 0
 # D38.6: +641 3.1 Codex adapter at 4a822e1 (610 lines codex/ after directed trim + 95331c4 groundwork); planned in D11, scratch design d8c8e21 was 1347 lines; class a, hex-arch-1 approved
 # D52.1: 2885 = 2857 at .50.3 base a2b1017 (after .51 trim) + 28 sc_ai::describe (one shared six-row op list; typed describe-only binder, name validation, API docs), deletes template duplication (.39); class a, hex-arch-1 approved
 # D52.2: +3 .50.3 split of ops.rs into ops/register.rs under the 1000-line file limit (mod, re-export, import lines; same crate), class a, runt measured
-target = 2888
+# D52.3: +4 .50 private AiProfiles payload in the shared bind list (works around Envelope<Vec<T>> component collision, run-40ra), class a, runt measured
+target = 2892
 
 [[reduce]]
 crate = "sc-config"
