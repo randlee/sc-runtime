@@ -57,7 +57,8 @@ baseline = 0
 # D52.1: 2885 = 2857 at .50.3 base a2b1017 (after .51 trim) + 28 sc_ai::describe (one shared six-row op list; typed describe-only binder, name validation, API docs), deletes template duplication (.39); class a, hex-arch-1 approved
 # D52.2: +3 .50.3 split of ops.rs into ops/register.rs under the 1000-line file limit (mod, re-export, import lines; same crate), class a, runt measured
 # D52.3: +4 .50 private AiProfiles payload in the shared bind list (works around Envelope<Vec<T>> component collision, run-40ra), class a, runt measured
-target = 2892
+# D52.4: +69 = .60 rustfmt output in register.rs (+28, fixes just lint CI) + .59 required schema descriptions (+41, api_snapshots no_empty_descriptions: 12 nodes + events route); formatter and docs only, class a
+target = 2961
 
 [[reduce]]
 crate = "sc-config"

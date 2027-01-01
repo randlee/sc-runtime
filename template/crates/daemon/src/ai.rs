@@ -74,6 +74,7 @@ struct Cursor { cursor: Option<u64> }
 #[utoipa::path(
     get,
     path = "/ai/sessions/{session_id}/events",
+    description = "Streams committed events for the AI session after the supplied cursor. A valid Last-Event-ID header takes precedence over the cursor query parameter.",
     params(("session_id" = i64, Path, description = "AI session id"), ("cursor" = Option<u64>, Query, description = "First sequence cursor")),
     responses((status = 200, description = "Committed AI event stream"))
 )]

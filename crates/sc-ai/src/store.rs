@@ -92,15 +92,52 @@ row!(Run, "sc_ai_runs", ["id", "session_id", "request_id", "state"], ["id"], tru
     row => [V::Integer(row.id.0), V::Integer(row.session_id.0), V::Text(row.request_id.0.clone()), text(&row.state)?],
     row, values => { let Some(V::Integer(id)) = values.first() else { return Err(invalid()); }; row.id = RunId(*id); });
 
+// Serde creates the adjacent tag, so there is no Rust field to document.
+struct PayloadSchema;
+
+impl utoipa::PartialSchema for PayloadSchema {
+    fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::Schema> {
+        use utoipa::openapi::{RefOr::T, Schema};
+        let mut payload = EventPayload::schema();
+        if let T(Schema::OneOf(variants)) = &mut payload {
+            for variant in &mut variants.items {
+                if let T(Schema::Object(event)) = variant
+                    && let Some(T(Schema::Object(kind))) = event.properties.get_mut("kind")
+                {
+                    kind.description =
+                        Some("Identifies the event and the shape of its data.".into());
+                }
+            }
+        }
+        payload
+    }
+}
+
+impl utoipa::ToSchema for PayloadSchema {
+    fn name() -> std::borrow::Cow<'static, str> {
+        EventPayload::name()
+    }
+
+    fn schemas(schemas: &mut Vec<(String, utoipa::openapi::RefOr<utoipa::openapi::Schema>)>) {
+        EventPayload::schemas(schemas);
+    }
+}
+
+/// A committed event in the ordered history of an AI session.
 #[derive(
     Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema,
 )]
 pub struct Event {
+    /// Session whose history contains this event.
     pub session_id: SessionId,
+    /// Sequence number within the session.
     pub seq: u64,
+    /// Associated run, if any.
     pub run_id: Option<RunId>,
+    /// Event timestamp in milliseconds since the Unix epoch.
     pub at_ms: i64,
     #[serde(flatten)]
+    #[schema(value_type = PayloadSchema)]
     pub payload: EventPayload,
 }
 row!(Event, "sc_ai_events", ["session_id", "seq"], ["session_id", "seq"], false,

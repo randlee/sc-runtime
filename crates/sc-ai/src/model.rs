@@ -117,7 +117,9 @@ impl BackendName {
     utoipa::ToSchema,
 )]
 pub struct Capabilities {
+    /// Whether the backend can stop an active run.
     pub stop: bool,
+    /// Whether the backend supports approval requests.
     pub approvals: bool,
 }
 
@@ -381,45 +383,72 @@ pub struct EventsAfterRequest {
 )]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum EventPayload {
+    /// A message submitted by the user.
     UserMessage {
+        /// Message text submitted to the session.
         text: String,
     },
+    /// The backend started processing the turn.
     RunStarted,
+    /// A fragment of the assistant response.
     TextDelta {
+        /// Text to append to the response.
         text: String,
     },
+    /// A tool invocation started.
     ToolStarted {
+        /// Identifier used to match the tool result.
         tool_id: u64,
+        /// Name of the invoked tool.
         name: String,
+        /// Input supplied to the tool.
         input: String,
     },
+    /// A tool invocation returned a result.
     ToolFinished {
+        /// Identifier from the corresponding tool start.
         tool_id: u64,
+        /// Whether the invocation succeeded.
         ok: bool,
+        /// Bounded output from the tool.
         #[serde(default)]
         output: String,
     },
+    /// An action requires a decision from the user.
     ApprovalRequested {
+        /// Identifier to include in the decision.
         approval_id: ApprovalId,
+        /// Category of action awaiting approval.
         kind: ApprovalKind,
+        /// Description of the proposed action.
         summary: String,
     },
+    /// A pending approval received a decision.
     ApprovalResolved {
+        /// Identifier of the resolved approval.
         approval_id: ApprovalId,
+        /// Decision recorded for the action.
         decision: Decision,
     },
+    /// The run reached a terminal state.
     RunFinished {
+        /// Final state of the run.
         state: RunState,
+        /// Error code when the run ended with an error.
         code: Option<String>,
     },
+    /// The backend outcome could not be confirmed.
     OutcomeUnknown,
 }
 
 /// One configured profile and its static adapter capabilities.
 #[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema)]
 pub struct ProfileView {
+    /// Profile identifier to select when creating a session.
     pub id: String,
+    /// Backend that handles the session.
     pub backend: BackendName,
+    /// Operations supported by this profile.
     pub capabilities: Capabilities,
 }
 
@@ -428,6 +457,7 @@ pub struct ProfileView {
 pub struct EventsPage {
     /// Events in sequence order.
     pub events: Vec<crate::store::Event>,
+    /// Wire format version of the events in this page.
     pub version: u32,
     /// Cursor for the next call.
     pub next_cursor: u64,

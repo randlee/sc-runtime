@@ -181,7 +181,22 @@ fn template_membership_agrees_with_the_shared_widget_layout() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../schema/membership.toml");
     let text = std::fs::read_to_string(path).expect("membership.toml");
     let membership = schema_membership::membership_from_toml(&text).expect("membership");
-    assert_eq!(membership.shared(), &["widgets".to_owned()]);
+    let mut expected = vec!["widgets".to_owned()];
+    if Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../store-sqlite/migrations/0002_ai.sql")
+        .is_file()
+    {
+        expected.extend(
+            [
+                "sc_ai_sessions",
+                "sc_ai_runs",
+                "sc_ai_events",
+                "sc_ai_approvals",
+            ]
+            .map(str::to_owned),
+        );
+    }
+    assert_eq!(membership.shared(), expected);
     assert!(membership.only_in().is_empty());
 }
 
