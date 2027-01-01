@@ -1,4 +1,4 @@
-use std::{collections::HashMap, future::Future};
+use std::future::Future;
 
 use axum::{Json, routing::post};
 use rmcp::{
@@ -14,12 +14,11 @@ use serde::{Serialize, de::DeserializeOwned};
 use utoipa::{
     PartialSchema, ToSchema,
     openapi::{
-        Content, HttpMethod, Ref, RefOr, Required,
+        Content, HttpMethod, Ref, Required,
         extensions::Extensions,
         path::{OperationBuilder, PathItem, PathsBuilder},
         request_body::RequestBodyBuilder,
         response::ResponseBuilder,
-        schema::Schema,
     },
 };
 use utoipa_axum::router::OpenApiRouter;
@@ -69,8 +68,6 @@ pub struct Ops<S> {
     built: Built<S>,
     names: Vec<OpName>,
     duplicate: Option<OpName>,
-    schemas: HashMap<String, RefOr<Schema>>,
-    schema_collision: Option<String>,
 }
 
 impl<S: Send + Sync + 'static> Default for Ops<S> {
@@ -89,8 +86,6 @@ impl<S: Send + Sync + 'static> Ops<S> {
             },
             names: Vec::new(),
             duplicate: None,
-            schemas: HashMap::new(),
-            schema_collision: None,
         }
     }
 
@@ -186,7 +181,6 @@ impl<S: Send + Sync + 'static> Ops<S> {
             ];
             Req::schemas(&mut schemas);
             Envelope::<Resp>::schemas(&mut schemas);
-            self.track_schemas(&schemas);
             let schema = |name| Content::new(Some(Ref::from_schema_name(name)));
             let request = RequestBodyBuilder::new()
                 .required(Some(Required::True))
@@ -230,29 +224,10 @@ impl<S: Send + Sync + 'static> Ops<S> {
     ///
     /// Returns `OPS.DUPLICATE_NAME` when names repeat, a name is a dotted prefix of
     /// another name, or names collide after translation to MCP tool names.
-    /// Returns `OPS.SCHEMA_COMPONENT_COLLISION` when different schemas claim the
-    /// same OpenAPI component name.
     pub fn build(self) -> Result<Built<S>, Error> {
         match self.duplicate {
             Some(name) => Err(crate::codes::ops_duplicate_name(name.as_str())),
-            None => match self.schema_collision {
-                Some(name) => Err(crate::codes::ops_schema_component_collision(&name)),
-                None => Ok(self.built),
-            },
-        }
-    }
-
-    fn track_schemas(&mut self, schemas: &[(String, RefOr<Schema>)]) {
-        for (name, schema) in schemas {
-            match self.schemas.get(name) {
-                Some(existing) if existing != schema => {
-                    self.schema_collision.get_or_insert_with(|| name.clone());
-                }
-                Some(_) => {}
-                None => {
-                    self.schemas.insert(name.clone(), schema.clone());
-                }
-            }
+            None => Ok(self.built),
         }
     }
 }

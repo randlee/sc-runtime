@@ -376,6 +376,18 @@ class TemplateAiGenerationTests(unittest.TestCase):
             (daemon / "ai.rs").read_text(),
         )
         self.check_generated_project(app, ai=True)
+        self.command(
+            "cargo",
+            "test",
+            "--locked",
+            "-p",
+            "widget-app-daemon",
+            "--test",
+            "api_snapshots",
+            "no_empty_descriptions",
+            "--",
+            "--exact",
+        )
         openapi = json.loads((app / "api/openapi.json").read_text())
         components = openapi["components"]["schemas"]
         response_components = []
@@ -384,9 +396,9 @@ class TemplateAiGenerationTests(unittest.TestCase):
             ("/ops/system.doctor", "Finding"),
             ("/ops/cron.list", "CronSchedule"),
         ]:
-            envelope = openapi["paths"][path]["post"]["responses"]["200"][
-                "content"
-            ]["application/json"]["schema"]["$ref"].rsplit("/", 1)[-1]
+            envelope = openapi["paths"][path]["post"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]["$ref"].rsplit("/", 1)[-1]
             self.assertIn(item_name, envelope)
             self.assertTrue(envelope.startswith("Envelope_Vec_"), envelope)
             success = envelope.replace("Envelope_", "EnvelopeSuccess_", 1)

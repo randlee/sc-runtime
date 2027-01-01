@@ -39,6 +39,7 @@ allowed_dependencies = [
   "tower-http",
   "utoipa",
   "utoipa-axum",
+  "schemars",
   "serde",
   "tempfile",
   "rmcp",

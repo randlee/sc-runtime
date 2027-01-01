@@ -4179,6 +4179,7 @@ dependencies = [
  "sc-error",
  "sc-observability-types",
  "sc-transport",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "tempfile",

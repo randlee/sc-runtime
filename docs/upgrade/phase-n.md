@@ -8,6 +8,9 @@ If you are coming from 0.8, apply the [0.9.0 migration](0.9.0.md) first.
 It covers the `sc-error/1` document returned by CLI, HTTP and MCP operations
 and the corresponding client changes.
 
+Types used in `Envelope<T>` must derive `schemars::JsonSchema` as well as
+`utoipa::ToSchema`.
+
 ## Choose what a job receives
 
 Route one-shot jobs through `sc_invoke::Invokers::invoke`. Put these optional
