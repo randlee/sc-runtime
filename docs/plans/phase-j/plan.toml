@@ -145,7 +145,7 @@ kind = "npm"
 path = "packages/sc-runtime-ui/src"
 baseline = 0
 # pyr ruling D45 (2026-12-31): phase-n 2.2 AI panel (ANC-022, Nuxt UI) was planned but never budgeted (planning gap, class a, hex-arch-1); 1045 measured by runl after fix 3.6 with sc-lint counts, src/generated excluded
-# pyr ruling D45.1 (2026-12-31): +14 4.8 QA fix (REQ-UI-0009 acknowledged state, wave-2 finding .18), class a, hex-arch-1 approved
+# pyr ruling D45.1 (2026-12-31): +14 4.8 REQ-UI-0009 live approval expiry, class a, hex-arch-1 approved
 target = 1059
 frozen = true
 
