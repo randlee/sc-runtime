@@ -1,0 +1,89 @@
+{
+  "reviewer": "quality-mgr run-qa",
+  "mode": "quality",
+  "scope": [
+    "phase-n",
+    "wave-2"
+  ],
+  "frozen_head": "3220109e29bf3d09066368cdf4f831516b031b0f",
+  "crates": [
+    {
+      "crate": "sc-runtime-ui",
+      "lines": 1019,
+      "limit": 150
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-n.18",
+      "severity": "blocking",
+      "location": "packages/sc-runtime-ui/src/ai/panel.ts:256",
+      "summary": "REQ-UI-0009: approval card never shows 'acknowledged'; no five-state tests",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.19",
+      "severity": "blocking",
+      "location": "packages/sc-runtime-ui/src/ai/panel.ts:637",
+      "summary": "REQ-UI-0010: streamed transcript is an aria-live region",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.20",
+      "severity": "blocking",
+      "location": "packages/sc-runtime-ui/src/ai/panel.ts:141",
+      "summary": "REQ-UI-0008: error hints not rendered; no hint or narrow-desktop test",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.24",
+      "severity": "blocking",
+      "location": "crates/monty-invoke/src/tests.rs:770",
+      "summary": "just test step 3 red: env_source test needs absolute cwd after 2.10 F9",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.25",
+      "severity": "blocking",
+      "location": "crates/sc-runtime/tests/fixtures/utoipa5-router/Cargo.lock",
+      "summary": "just test step 14 red: fixture lock stale under --locked",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "run-phase-n.21",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/router.rs:643",
+      "summary": "REQ-RT-0046: dropped MCP session stays counted (fixed by 3.9, rechecked by source)",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "run-phase-n.22",
+      "severity": "important",
+      "location": "packages/sc-runtime-ui/test/ai/panel.spec.ts:313",
+      "summary": "20s widened wait hides order-dependent cold start (flaky)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.23",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/ops.rs:930",
+      "summary": "doctor finding names no profile",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "net_line_delta": 0,
+  "summary": "FAIL at 3220109 (6a448de..3220109, beads 2.1-2.15): just lint 0; budgets 0 with 2 OVER triggers; just test 5 (step 3 workspace, step 14 generation). Reviewers: req-qa, arch-qa (PASS), ruthless-boundary-qa, flaky-test-qa. Wave-1 fixes .13/.15/.16 verified closed. Declined: RBQA-W2-F001 (axum dev-dep pre-existing at 6a448de, lint green), F002 (reqwest is the 2.1 Ollama adapter, in allowed_dependencies), F003 (nit), REQ-QA-006 (= .17). Fixes not independently re-run."
+}
