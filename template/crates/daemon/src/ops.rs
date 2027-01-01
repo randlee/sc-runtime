@@ -23,13 +23,9 @@ pub async fn build_with_scripts(
     stores: Stores,
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
-    config_dir: &std::path::Path,
-    matches: &clap::ArgMatches,
-    drain: tokio_util::sync::CancellationToken,
-    doctor: crate::DoctorConfig,
-    extensions: &[crate::extensions::Extension],
+    context: &crate::extensions::Context<'_>,
 ) -> Result<(Built<crate::Server>, utoipa_axum::router::OpenApiRouter), Error> {
-    let doctors = sc_command::Doctors::new(doctor.skip_checks);
+    let doctors = sc_command::Doctors::new(context.doctor.skip_checks.clone());
     let mut ops = registrations(
         Binding::Live(stores.clone()),
         #[cfg(feature = "scripts")]
@@ -38,7 +34,7 @@ pub async fn build_with_scripts(
         cron.map(|(scheduler, allow_process)| (Binding::Live(scheduler), allow_process)),
         &doctors,
     )?;
-    let routes = crate::extensions::extend(&mut ops, &doctors, &stores, config_dir, matches, drain, extensions).await?;
+    let routes = crate::extensions::extend(&mut ops, &doctors, &stores, context.config_dir, context.matches, context.drain.clone(), context.extensions).await?;
     Ok((finish(ops)?, routes))
 }
 

@@ -121,12 +121,10 @@ async fn run_inner(
                     scripts,
                     #[cfg(feature = "cron")]
                     Some((cron.clone(), cron_allow_process)),
-                    &config_dir,
-                    &matches,
-                    drain,
-                    doctor,
-                    crate::extensions(),
-                    allowed_hosts,
+                    crate::extensions::Context {
+                        config_dir: &config_dir, matches: &matches, drain, doctor,
+                        extensions: &crate::extensions(), allowed_hosts: &allowed_hosts,
+                    },
                 ).await?;
                 #[cfg(feature = "cron")]
                 {
@@ -453,12 +451,7 @@ impl RuntimeStores {
         stores: service::Stores,
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
-        config_dir: &Path,
-        matches: &clap::ArgMatches,
-        drain: CancellationToken,
-        doctor: crate::DoctorConfig,
-        extensions: Vec<crate::extensions::Extension>,
-        allowed_hosts: Vec<String>,
+        context: crate::extensions::Context<'_>,
     ) -> Result<Self, sc_error::Error> {
         let (built, extra_routes) = crate::ops::build_with_scripts(
             stores.clone(),
@@ -466,15 +459,11 @@ impl RuntimeStores {
             scripts,
             #[cfg(feature = "cron")]
             cron,
-            config_dir,
-            matches,
-            drain,
-            doctor,
-            &extensions,
+            &context,
         ).await?;
         Ok(Self {
             stores,
-            http: crate::extensions::wrap(built.http.merge(extra_routes), &allowed_hosts, &extensions),
+            http: crate::extensions::wrap(built.http.merge(extra_routes), context.allowed_hosts, context.extensions),
             #[cfg(feature = "mcp")]
             tools: built.tools,
         })
