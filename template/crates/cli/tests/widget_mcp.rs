@@ -18,6 +18,26 @@ async fn exercise() {
         daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
             || async {
                 let stores = open_temp().await?;
+                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                let (ai, doctors, ai_drain) = {
+                    let config: Value =
+                        serde_json::from_str(include_str!("../../../config/default.json"))
+                            .map_err(|error| sc_error::standard::err_internal(error.to_string()))?;
+                    let ai_config = config["ai"].clone();
+                    let ai = daemon::ai::open(
+                        &stores,
+                        &ai_config,
+                        daemon::ai::ProfileOverrides::default(),
+                    )
+                    .await?;
+                    let profiles = daemon::ai::profiles(&ai_config)?;
+                    let doctors = sc_command::Doctors::new(daemon::ai::doctor_skip(&ai_config)?)
+                        .register(ai.clone())
+                        .register(daemon::ai::ConfigDoctor::new("config"))
+                        .register(daemon::ai::ProfileCheck::new(profiles.len()))
+                        .clone();
+                    (ai, doctors, tokio_util::sync::CancellationToken::new())
+                };
                 #[cfg(feature = "scripts")]
                 let scripts = {
                     let config: Value =
@@ -48,6 +68,12 @@ async fn exercise() {
                     scripts,
                     #[cfg(feature = "cron")]
                     Some(cron),
+                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                    ai,
+                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                    doctors,
+                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                    ai_drain,
                 )
             },
         )),

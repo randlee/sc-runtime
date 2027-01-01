@@ -24,6 +24,13 @@
     "enableConsoleSink": true,
     "enableFileSink": true
   },
+  {% if ai %}
+  "ai": {
+    "profiles": {},
+    "skip_checks": []
+  },
+  "env": {},
+  {% endif %}
   "cron": {
     "max_schedule_rows": 10,
     "log_level": "all",

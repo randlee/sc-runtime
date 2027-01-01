@@ -19,6 +19,8 @@ pub fn build_with_scripts(
     stores: Stores,
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: crate::ai::Service,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} doctors: sc_command::Doctors,
 ) -> Result<Built<crate::Server>, Error> {
     registrations(
         Binding::Live(stores),
@@ -28,6 +30,8 @@ pub fn build_with_scripts(
         cron.map(|(scheduler, allow_process)| {
             (Binding::Live(scheduler), allow_process)
         }),
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        Some((Binding::Live(ai), doctors)),
     )
 }
 
@@ -42,6 +46,8 @@ pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
         Binding::Describe,
         #[cfg(feature = "cron")]
         Some((Binding::Describe, Vec::new())),
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        Some((Binding::Describe, sc_command::Doctors::default())),
     )?;
     let mut openapi = built.http.get_openapi().clone();
     openapi.merge(crate::routes::ready_openapi());
@@ -87,6 +93,7 @@ fn registrations(
     stores: Binding<Stores>,
     #[cfg(feature = "scripts")] scripts: Binding<std::sync::Arc<service::scripts::Scripts>>,
     #[cfg(feature = "cron")] cron: Option<(Binding<crate::cron::Scheduler>, Vec<String>)>,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: Option<(Binding<crate::ai::Service>, sc_command::Doctors)>,
 ) -> Result<Built<crate::Server>, Error> {
     let mut ops = Ops::new();
     ops.add(
@@ -133,6 +140,14 @@ fn registrations(
             Binding::Describe => None,
         },
     );
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    if let Some((ai, doctors)) = ai {
+        match ai {
+            Binding::Live(ai) => sc_ai::register(&mut ops, surfaces(), ai)?,
+            Binding::Describe => register_ai_descriptions(&mut ops, Binding::Describe),
+        }
+        doctors.add_to(&mut ops)?;
+    }
     let built = ops.build()?;
     #[cfg(feature = "mcp-app")]
     let built = {
@@ -147,6 +162,18 @@ fn registrations(
         built
     };
     Ok(built)
+}
+
+{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+fn register_ai_descriptions(ops: &mut Ops<crate::Server>, ai: Binding<crate::ai::Service>) {
+    use api_types::ai::{AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP};
+    use sc_command::AccessMode::{ReadOnly, ReadWrite};
+    ops.add_with_access(AI_CREATE, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::CreateRequest| state.create(request).await));
+    ops.add_with_access(AI_SEND, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::SendRequest| state.send(request).await));
+    ops.add_with_access(AI_STOP, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::StopRequest| state.stop(request).await));
+    ops.add_with_access(AI_DECIDE, surfaces(), ReadWrite, bind!(ai, async |state: crate::ai::Service, request: sc_ai::DecideRequest| state.decide(request).await));
+    ops.add_with_access(AI_EVENTS_AFTER, surfaces(), ReadOnly, bind!(ai, async |state: crate::ai::Service, request: sc_ai::EventsAfterRequest| state.events_after(request).await));
+    ops.add_with_access(AI_PROFILES, surfaces(), ReadOnly, bind!(ai, async |state: crate::ai::Service, _request: ()| state.profiles(()).await));
 }
 
 #[cfg(feature = "cron")]
@@ -185,6 +212,16 @@ mod tests {
     #[test]
     fn ops_build_succeeds() {
         super::describe().expect("all enabled operations register together");
+    }
+
+    #[test]
+    fn ai_operations_follow_the_selected_feature() {
+        let (openapi, _) = super::describe().expect("operation registration");
+        let path = sc_command::op_path("ai.create").expect("valid operation name");
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        assert!(openapi.paths.paths.contains_key(&path));
+        {% if ai %}#[cfg(not(feature = "ai"))]{% endif %}
+        assert!(!openapi.paths.paths.contains_key(&path));
     }
 }
 

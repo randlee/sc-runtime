@@ -57,6 +57,26 @@ pub async fn run(
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
+    run_inner(
+        config,
+        transport_name,
+        observability,
+        shutdown,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        crate::ai::ProfileOverrides::default(),
+        on_bound,
+    )
+    .await
+}
+
+async fn run_inner(
+    config: &crate::AppConfig,
+    transport_name: &sc_transport::AppName,
+    observability: &crate::observability::Observability,
+    shutdown: CancellationToken,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_overrides: crate::ai::ProfileOverrides,
+    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
+) -> Result<(), sc_error::Error> {
     let targets =
         crate::store_targets(config, transport_name).map_err(|error| transport_error(&error))?;
     #[cfg(feature = "scripts")]
@@ -72,6 +92,10 @@ pub async fn run(
     let cron_logger = observability.logger();
     #[cfg(feature = "cron")]
     let cron_cancel = shutdown.child_token();
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    let ai_config = config.ai.clone();
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    let ai_drain = shutdown.child_token();
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
@@ -93,6 +117,19 @@ pub async fn run(
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
                         .and_then(crate::scripts::build)
                         .map(std::sync::Arc::new)?;
+                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                let ai = crate::ai::open(&stores, &ai_config, ai_overrides).await?;
+                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                let ai_profiles = crate::ai::profiles(&ai_config)?.len();
+                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                let doctors = {
+                    let skip = crate::ai::doctor_skip(&ai_config)?;
+                    sc_command::Doctors::new(skip)
+                        .register(ai.clone())
+                        .register(crate::ai::ConfigDoctor::new("config"))
+                        .register(crate::ai::ProfileCheck::new(ai_profiles))
+                        .clone()
+                };
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
                 let state = RuntimeStores::new(
@@ -101,6 +138,12 @@ pub async fn run(
                     scripts,
                     #[cfg(feature = "cron")]
                     Some((cron.clone(), cron_allow_process)),
+                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                    ai,
+                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                    doctors,
+                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+                    ai_drain.clone(),
                 )?;
                 #[cfg(feature = "cron")]
                 {
@@ -192,6 +235,7 @@ fn finish_cron(
 /// Returns an agent-formatted startup error.
 pub async fn start(
     endpoint_flag: Option<String>,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_overrides: crate::ai::ProfileOverrides,
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
@@ -213,7 +257,16 @@ pub async fn start(
                     "fix logging configuration or sink paths and retry",
                 )
             })?;
-    let result = run(&config, &transport_name, &observability, shutdown, on_bound).await;
+    let result = run_inner(
+        &config,
+        &transport_name,
+        &observability,
+        shutdown,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        ai_overrides,
+        on_bound,
+    )
+    .await;
     finish_startup(result, observability.shutdown())
 }
 
@@ -247,7 +300,7 @@ pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint,
     )
 }
 
-fn load_config(
+pub(crate) fn load_config(
     config_dir: &Path,
     environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 ) -> Result<crate::AppConfig, sc_error::Error> {
@@ -403,6 +456,10 @@ where
 pub struct RuntimeStores {
     stores: service::Stores,
     http: OpenApiRouter,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    ai: crate::ai::Service,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    ai_drain: CancellationToken,
     #[cfg(feature = "mcp")]
     pub(crate) tools: rmcp::handler::server::router::tool::ToolRouter<crate::Server>,
 }
@@ -416,6 +473,9 @@ impl RuntimeStores {
         stores: service::Stores,
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: crate::ai::Service,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} doctors: sc_command::Doctors,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_drain: CancellationToken,
     ) -> Result<Self, sc_error::Error> {
         let built = crate::ops::build_with_scripts(
             stores.clone(),
@@ -423,17 +483,32 @@ impl RuntimeStores {
             scripts,
             #[cfg(feature = "cron")]
             cron,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            ai.clone(),
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            doctors,
         )?;
         Ok(Self {
             stores,
             http: built.http,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            ai,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            ai_drain,
             #[cfg(feature = "mcp")]
             tools: built.tools,
         })
     }
 
     fn routes(self) -> OpenApiRouter {
-        crate::routes::router(self.stores, self.http)
+        crate::routes::router(
+            self.stores,
+            self.http,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            self.ai,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            self.ai_drain,
+        )
     }
 }
 

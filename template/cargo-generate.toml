@@ -50,6 +50,23 @@ type = "bool"
 prompt = "Include cron scheduler support?"
 default = false
 
+[placeholders.ai]
+type = "bool"
+prompt = "Include AI sessions and panel?"
+default = false
+
+[conditional.'ai == false']
+ignore = [
+    "crates/api-types/src/ai.rs",
+    "crates/daemon/src/ai.rs",
+    "crates/cli/src/ai.rs",
+    "crates/store-sqlite/migrations/0002_ai.sql",
+    "crates/store-postgres/migrations/0002_ai.sql",
+    "crates/store-mysql/migrations/0002_ai.sql",
+    "ui/src/AiPanel.vue",
+    "ui/test/ai.spec.ts",
+]
+
 [placeholders.script_endpoints]
 type = "bool"
 prompt = "Include script endpoint examples?"

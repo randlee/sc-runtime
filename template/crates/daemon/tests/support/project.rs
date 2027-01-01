@@ -10,6 +10,12 @@ pub(super) struct Project {
     pub cron: {{project-name | replace: "-", "_"}}_daemon::cron::Scheduler,
     #[cfg(feature = "cron")]
     pub cron_allow_process: Vec<String>,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    pub ai: {{project-name | replace: "-", "_"}}_daemon::ai::Service,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    pub doctors: sc_command::Doctors,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    pub ai_drain: tokio_util::sync::CancellationToken,
     _instance: tempfile::TempDir,
 }
 
@@ -23,6 +29,12 @@ impl Project {
             self.scripts.clone(),
             #[cfg(feature = "cron")]
             Some((self.cron.clone(), self.cron_allow_process.clone())),
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            self.ai.clone(),
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            self.doctors.clone(),
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            self.ai_drain.clone(),
         )?;
         let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME)?;
         let mut config = sc_runtime::DaemonConfig::default();
@@ -100,6 +112,24 @@ impl Project {
                 ),
             ),
         )?;
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        let ai = {{project-name | replace: "-", "_"}}_daemon::ai::open(
+            &stores,
+            &config.ai,
+            {{project-name | replace: "-", "_"}}_daemon::ai::ProfileOverrides::default(),
+        )
+        .await?;
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        let doctors = {
+            let profiles = {{project-name | replace: "-", "_"}}_daemon::ai::profiles(&config.ai)?;
+            sc_command::Doctors::new({{project-name | replace: "-", "_"}}_daemon::ai::doctor_skip(&config.ai)?)
+                .register(ai.clone())
+                .register({{project-name | replace: "-", "_"}}_daemon::ai::ConfigDoctor::new("config"))
+                .register({{project-name | replace: "-", "_"}}_daemon::ai::ProfileCheck::new(profiles.len()))
+                .clone()
+        };
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        let ai_drain = tokio_util::sync::CancellationToken::new();
         Ok(Some(Self {
             stores,
             #[cfg(feature = "scripts")]
@@ -108,6 +138,12 @@ impl Project {
             cron,
             #[cfg(feature = "cron")]
             cron_allow_process,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            ai,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            doctors,
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            ai_drain,
             _instance: instance,
         }))
     }

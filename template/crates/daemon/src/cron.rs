@@ -50,8 +50,35 @@ impl Default for EnvironmentConfig {
     }
 }
 
-struct App;
-impl CronApp for App {}
+struct App(sc_command::observability::SharedCanonicalLog);
+
+#[async_trait::async_trait]
+impl CronApp for App {
+    async fn on_result(&self, schedule: &sc_cron::Schedule, result: &Result<sc_invoke::Output, Error>) {
+        if let Err(error) = result {
+            notify_failure(&self.0, &schedule.name, error);
+        }
+    }
+}
+
+fn notify_failure(
+    logger: &sc_command::observability::SharedCanonicalLog,
+    schedule_name: &str,
+    error: &Error,
+) {
+    let message = format!("cron schedule `{schedule_name}` failed: {error}");
+    if let Some(mut event) = sc_command::observability::event(
+        logger.service_name().clone(),
+        "cron",
+        "schedule_failure",
+        sc_observability_types::Level::Error,
+        Some("failure"),
+        Some(("CRON.SCHEDULE_FAILED", &message, "inspect the schedule and its invocation configuration")),
+    ) {
+        event.message = Some(message);
+        let _ = logger.emit(event);
+    }
+}
 
 fn parse_config(value: &Value) -> Result<Config, Error> {
     if value.is_null() {
@@ -87,7 +114,8 @@ pub fn open(
         invokers.register(invoker).map_err(startup_failure)?;
     }
     let mut cron =
-        Cron::new(database, Arc::new(invokers), Arc::new(App)).with_log(logger, config.log_level);
+        Cron::new(database, Arc::new(invokers), Arc::new(App(Arc::clone(&logger))))
+            .with_log(logger, config.log_level);
     if let Some(limit) = config.max_schedule_rows.and_then(std::num::NonZeroU64::new) {
         cron = cron.with_max_schedules(limit);
     }
@@ -214,7 +242,7 @@ fn schedule(value: ScheduleView) -> CronSchedule {
 
 #[cfg(test)]
 mod tests {
-    use super::{InvokeError, add as add_with_allowlist, codes, list, open, trigger};
+    use super::{InvokeError, add as add_with_allowlist, codes, list, notify_failure, open, trigger};
     use api_types::{CronAdd, CronId, CronList};
     use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
     use sc_error::Error as StorageError;
@@ -406,7 +434,12 @@ mod tests {
                 invokers
                     .register(Box::new(FailingInvoker(kind.clone())))
                     .expect("controlled invoker");
-                let cron = sc_cron::Cron::new(database, Arc::new(invokers), Arc::new(super::App));
+                let logger: SharedCanonicalLog = Arc::new(EventLog::new());
+                let cron = sc_cron::Cron::new(
+                    database,
+                    Arc::new(invokers),
+                    Arc::new(super::App(logger)),
+                );
                 let mut ops = sc_command::Ops::new();
                 crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron), Vec::new());
                 let (router, _) = ops
@@ -567,6 +600,17 @@ mod tests {
                 .push(event);
             Ok(())
         }
+    }
+
+    #[test]
+    fn application_notifies_the_canonical_log_when_a_schedule_fails() {
+        let log = Arc::new(EventLog::new());
+        let logger: SharedCanonicalLog = Arc::clone(&log) as SharedCanonicalLog;
+        notify_failure(&logger, "nightly", &codes::invalid_spec("controlled failure"));
+        let events = log.events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].level, sc_observability_types::Level::Error);
+        assert_eq!(events[0].message.as_deref(), Some("cron schedule `nightly` failed: invalid job spec: controlled failure"));
     }
 
     struct NullSqliteLog;

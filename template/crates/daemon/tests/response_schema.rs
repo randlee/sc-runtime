@@ -22,6 +22,10 @@ async fn every_route_response_matches_declared_schema() {
         project.scripts.clone(),
         #[cfg(feature = "cron")]
         Some((project.cron.clone(), project.cron_allow_process.clone())),
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        project.ai.clone(),
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        project.doctors.clone(),
     )
     .expect("operations");
     let get_id = seed(&project.stores, "get").await;
@@ -31,7 +35,14 @@ async fn every_route_response_matches_declared_schema() {
     let row_id = seed(&project.stores, "delete row").await;
     #[cfg(feature = "cron")]
     let schedule = seed_cron(&project).await;
-    let router = {{project-name | replace: "-", "_"}}_daemon::routes::router(project.stores.clone(), built.http);
+    let router = {{project-name | replace: "-", "_"}}_daemon::routes::router(
+        project.stores.clone(),
+        built.http,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        project.ai.clone(),
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        project.ai_drain.clone(),
+    );
     let (http, document) = router.clone().split_for_parts();
     let spec = serde_json::to_value(document).expect("OpenAPI JSON");
     let (described, _) = {{project-name | replace: "-", "_"}}_daemon::ops::describe().expect("API description");
@@ -45,6 +56,11 @@ async fn every_route_response_matches_declared_schema() {
             continue;
         };
         let name = operation["operationId"].as_str().expect("operation name");
+        // AI commands launch and supervise external backends. Their live HTTP
+        // flow is covered by the AI fixture acceptance, not this CRUD schema loop.
+        if name.starts_with("ai.") {
+            continue;
+        }
         let body = match name {
             #[cfg(feature = "scripts")]
             name if name == api_types::scripts::SCRIPT_MONTY_EXAMPLE.as_str()
@@ -54,6 +70,7 @@ async fn every_route_response_matches_declared_schema() {
             }
             name if name == api_types::WIDGET_CREATE.as_str() => json!({"name": "new"}),
             name if name == api_types::WIDGET_GET.as_str() => json!({"id": get_id}),
+            name if name == "system.doctor" => json!({"skip": []}),
             #[cfg(feature = "general-db")]
             name if name == api_types::WIDGET_DELETE.as_str() => json!({"id": delete_id}),
             #[cfg(feature = "general-db")]

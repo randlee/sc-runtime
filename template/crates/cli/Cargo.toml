@@ -13,12 +13,15 @@ rust-version.workspace = true
 {% if db == "none" %}
 default = [{% if script_endpoints %}"scripts", {% endif %}]
 {% else %}
-default = [{% if script_endpoints %}"scripts", {% endif %}"general-db"{% if cron %}, "cron"{% endif %}]
+default = [{% if script_endpoints %}"scripts", {% endif %}"general-db"{% if cron %}, "cron"{% endif %}{% if ai %}, "ai"{% endif %}]
 {% endif %}
 scripts = ["api-types/scripts", "daemon/scripts"]
 python = [{% if script_endpoints %}"scripts", "daemon/python"{% endif %}]
 general-db = ["daemon/general-db"]
 cron = [{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}"daemon/cron"{% endif %}]
+{% if ai %}
+ai = ["daemon/ai"]
+{% endif %}
 
 [dependencies]
 sc-error.workspace = true
@@ -30,7 +33,7 @@ sc-config.workspace = true
 sc-transport.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
 hexide-testing.workspace = true
@@ -46,6 +49,9 @@ service = { path = "../service", version = "0.1.1" }
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "net", "io-util", "test-util"] }
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
+{% if ai %}
+tokio-util.workspace = true
+{% endif %}
 
 [[bin]]
 name = "{{project-name}}"
