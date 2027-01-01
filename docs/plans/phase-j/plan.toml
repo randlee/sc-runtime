@@ -52,7 +52,8 @@ baseline = 0
 # D38.2: +6 explicit re-exports required by boundary-facades lint (no glob pub use)
 # D38.3: +283 2.1 Ollama adapter (planning gap; hex-arch-1 found no over-build) +83 2.3 event_stream (after trim)
 # D38.4: +7 2.14 Postgres append-race fix (P1, hex-arch-1 approved)
-target = 2180
+# D38.5: +32 3.7 ollama feature gating (D43) incl. F9 gates, measured at 421455b (class a, hex-arch-1 approved); +7 QA .23 Ollama doctor message names its profile (folded into 3.7, class a)
+target = 2219
 
 [[reduce]]
 crate = "sc-config"
@@ -104,7 +105,8 @@ crate = "sc-runtime"
 # independent = 1103; independent includes constants and test-scope closings; sc-lint misses dereferences and code after cfg(test) parameter
 baseline = 1065
 # pyr ruling (2026-12-31): phase-n 2.6 doctor checks (MCP logical-session count per D5a(c), serving guard, DaemonBuilder::doctors seam, D34) = +174 over 1257 (incl. +4 lint-length helper); hex-arch-1 reviewed twice (over-build trimmed from +209), remainder needed
-target = 1431
+# pyr ruling D47.1 (2026-12-31): +52 3.9 mcp_sessions doctor fix (ed4b75e; rmcp 3.13 hides the session manager), class (a), hex-arch-1 approved
+target = 1483
 frozen = true
 
 [[reduce]]
