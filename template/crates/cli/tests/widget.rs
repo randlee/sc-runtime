@@ -214,6 +214,8 @@ async fn start() -> DaemonFixture {
                         .get_matches_from(["fixture"]),
                     Default::default(),
                     Default::default(),
+                    daemon::extensions(),
+                    Vec::new(),
                 )
                 .await
             },

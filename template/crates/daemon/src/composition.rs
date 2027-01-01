@@ -90,6 +90,7 @@ async fn run_inner(
     let config_dir = config_dir.to_path_buf();
     let matches = matches.clone();
     let doctor = config.doctor.clone();
+    let allowed_hosts = config.daemon.allowed_hosts.clone();
     let drain = shutdown.child_token();
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
@@ -124,6 +125,8 @@ async fn run_inner(
                     &matches,
                     drain,
                     doctor,
+                    crate::extensions(),
+                    allowed_hosts,
                 ).await?;
                 #[cfg(feature = "cron")]
                 {
@@ -454,6 +457,8 @@ impl RuntimeStores {
         matches: &clap::ArgMatches,
         drain: CancellationToken,
         doctor: crate::DoctorConfig,
+        extensions: Vec<crate::extensions::Extension>,
+        allowed_hosts: Vec<String>,
     ) -> Result<Self, sc_error::Error> {
         let (built, extra_routes) = crate::ops::build_with_scripts(
             stores.clone(),
@@ -465,10 +470,11 @@ impl RuntimeStores {
             matches,
             drain,
             doctor,
+            &extensions,
         ).await?;
         Ok(Self {
             stores,
-            http: built.http.merge(extra_routes),
+            http: crate::extensions::wrap(built.http.merge(extra_routes), &allowed_hosts, &extensions),
             #[cfg(feature = "mcp")]
             tools: built.tools,
         })

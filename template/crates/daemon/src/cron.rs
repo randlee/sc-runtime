@@ -185,8 +185,12 @@ pub(crate) async fn add(
     Ok(CronScheduleId { id: id.get() })
 }
 
-pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, Error> {
-    Ok(cron.list().await?.into_iter().map(schedule).collect())
+#[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
+#[serde(transparent)]
+pub(crate) struct CronSchedules(Vec<CronSchedule>);
+
+pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<CronSchedules, Error> {
+    Ok(CronSchedules(cron.list().await?.into_iter().map(schedule).collect()))
 }
 
 pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), Error> {

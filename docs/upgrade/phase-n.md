@@ -170,6 +170,17 @@ widget-app --json ai events-after --session-id "$SESSION_ID" --cursor 0 --follow
 Use `ai stop` to interrupt a run. For an approval, `ai decide` needs the
 session ID, approval ID, decision token and an `approve` or `decline` decision.
 The browser consumes server-sent events at `/ai/sessions/{session_id}/events`.
+On generated HTTP daemons, AI operation and event-stream requests are accepted
+only for a Host in `daemon.allowed_hosts`. A rejected Host receives HTTP 400
+with `RUNTIME.HOST_REJECTED`; when a browser sends `Origin`, it must match the
+allowed Host, and a rejected Origin receives HTTP 400 with `INPUT.INVALID`.
+Native CLI requests may omit `Origin`. For event-stream reconnects,
+`Last-Event-ID` takes precedence over `?cursor`; without either, replay starts
+after sequence 0.
+
+The current generated UI pins Vue 3.5.48, Vite 6.4.6, Playwright 1.66.1 and
+Nuxt UI 4.13.3. Keep these versions aligned when upgrading the generated AI
+panel and its browser tests.
 
 The generated CLI exposes `system.doctor` as `doctor`, including with AI
 disabled. Inspect findings for profile and configuration problems. The CLI's

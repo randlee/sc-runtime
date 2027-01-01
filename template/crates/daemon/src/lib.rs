@@ -26,7 +26,9 @@ mod env_sources;
 pub mod extensions;
 pub use extensions::extension_args;
 
-fn extensions() -> Vec<extensions::Extension> {
+/// Build the application's registered consumer extensions.
+#[must_use]
+pub fn extensions() -> Vec<extensions::Extension> {
     let extensions = Vec::new();
     {% if ai %}#[cfg(feature = "ai")] let extensions = ai::extend(extensions);{% endif %}
     extensions

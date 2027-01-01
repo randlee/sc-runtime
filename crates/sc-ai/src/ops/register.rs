@@ -1,19 +1,24 @@
 use super::*;
 
+#[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
+#[serde(transparent)]
+struct AiProfiles(Vec<ProfileView>);
+
 macro_rules! ai_operations {
     ($bind:ident) => {
-        $bind!(AI_CREATE, ReadWrite, CreateRequest, SessionSnapshot, create);
-        $bind!(AI_SEND, ReadWrite, SendRequest, SendResponse, send);
-        $bind!(AI_STOP, ReadWrite, StopRequest, StopResponse, stop);
-        $bind!(AI_DECIDE, ReadWrite, DecideRequest, DecideResponse, decide);
+        $bind!(AI_CREATE, ReadWrite, CreateRequest, SessionSnapshot, create, std::convert::identity);
+        $bind!(AI_SEND, ReadWrite, SendRequest, SendResponse, send, std::convert::identity);
+        $bind!(AI_STOP, ReadWrite, StopRequest, StopResponse, stop, std::convert::identity);
+        $bind!(AI_DECIDE, ReadWrite, DecideRequest, DecideResponse, decide, std::convert::identity);
         $bind!(
             AI_EVENTS_AFTER,
             ReadOnly,
             EventsAfterRequest,
             EventsPage,
-            events_after
+            events_after,
+            std::convert::identity
         );
-        $bind!(AI_PROFILES, ReadOnly, (), Vec<ProfileView>, profiles);
+        $bind!(AI_PROFILES, ReadOnly, (), AiProfiles, profiles, AiProfiles);
     };
 }
 
@@ -24,13 +29,13 @@ pub fn register<X: Send + Sync + 'static, S: AiStore>(
 ) -> Result<(), Error> {
     use sc_command::AccessMode::{ReadOnly, ReadWrite};
     macro_rules! bind {
-        ($name:expr, $mode:expr, $req:ty, $response:ty, $method:ident) => {{
+        ($name:expr, $mode:expr, $req:ty, $response:ty, $method:ident, $map:path) => {{
             let ai = ai.clone();
             let name = sc_command::OpName::new($name)
                 .ok_or_else(|| sc_command::codes::input_invalid("invalid AI operation name"))?;
             ops.add_with_access(name, surfaces, $mode, move |request: $req| {
                 let ai = ai.clone();
-                async move { ai.$method(request).await }
+                async move { ai.$method(request).await.map($map) }
             });
         }};
     }
@@ -49,7 +54,7 @@ pub fn describe<X: Send + Sync + 'static>(
 ) -> Result<(), Error> {
     use sc_command::AccessMode::{ReadOnly, ReadWrite};
     macro_rules! bind {
-        ($name:expr, $mode:expr, $req:ty, $response:ty, $method:ident) => {{
+        ($name:expr, $mode:expr, $req:ty, $response:ty, $method:ident, $map:path) => {{
             let name = sc_command::OpName::new($name)
                 .ok_or_else(|| sc_command::codes::input_invalid("invalid AI operation name"))?;
             ops.add_with_access(name, surfaces, $mode, |_: $req| async {

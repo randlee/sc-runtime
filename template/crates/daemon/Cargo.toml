@@ -26,7 +26,7 @@ ai = ["dep:sc-ai", "dep:sc-invoke", "dep:uuid", "dep:futures-util"]
 {% if mcp %}
 mcp = ["dep:rmcp"]
 {% endif %}
-cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait"]
+cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:schemars"]
 
 {% unless mcp %}
 [lints.rust]
@@ -65,6 +65,7 @@ sc-invoke = { workspace = true, optional = true }
 monty-invoke = { workspace = true, optional = true }
 monty-types = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 tokio-util.workspace = true
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}

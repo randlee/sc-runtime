@@ -1,5 +1,3 @@
-use {{project-name | replace: "-", "_"}}_daemon as daemon;
-
 #[tokio::test]
 async fn extension_registers_profile_count_and_actual_config_directory() {
     let root = tempfile::tempdir().expect("project directory");
@@ -15,7 +13,7 @@ async fn extension_registers_profile_count_and_actual_config_directory() {
     let mut ops = sc_command::Ops::<daemon::Server>::new();
     let matches = daemon::extension_args(clap::Command::new("test"))
         .try_get_matches_from(["test"]).expect("extension arguments");
-    daemon::extensions::extend(&mut ops, &doctors, &stores, &directory, &matches, tokio_util::sync::CancellationToken::new())
+    daemon::extensions::extend(&mut ops, &doctors, &stores, &directory, &matches, tokio_util::sync::CancellationToken::new(), &daemon::extensions())
         .await.expect("AI composition");
     let findings = doctors.run(sc_command::DoctorRequest { skip: vec!["ai".into()] }).await;
     assert!(findings.iter().any(|finding| finding.message == "1 AI profiles configured"));
