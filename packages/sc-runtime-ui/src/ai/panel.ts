@@ -308,7 +308,7 @@ export const AiPanel = defineComponent({
               run.state = String(
                 data.state ?? "completed",
               ) as AiSessionSnapshot["runs"][number]["state"];
-            if (data.state !== undefined && data.state !== "completed") {
+            if ((data.state ?? "completed") !== "completed") {
               for (const approval of approvals.value) {
                 if (
                   approval.run_id === event.run_id &&
