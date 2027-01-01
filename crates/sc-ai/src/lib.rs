@@ -36,7 +36,7 @@ pub use model::{
 pub use ollama::OllamaAdapter;
 pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,
-    AiHost, DEFAULT_PAGE, MAX_PAGE, register,
+    AiHost, DEFAULT_PAGE, MAX_PAGE, describe, register,
 };
 pub use profile::Profile;
 pub use store::{AiStore, Approval, Event, Run, Session};

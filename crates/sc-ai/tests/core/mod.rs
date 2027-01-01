@@ -817,6 +817,67 @@ async fn concurrent_create_keeps_one_session_and_registry_lists_six_operations()
 }
 
 #[tokio::test]
+async fn describe_matches_live_operations_and_refuses_invocation() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use tower::ServiceExt;
+    let (_dir, db) = database();
+    let ai = service(db, FixtureAdapter::default()).await;
+    let mut live = sc_command::Ops::<()>::new();
+    register(&mut live, sc_command::Surfaces::ALL, ai).unwrap();
+    let live = live.build().unwrap();
+    let mut described = sc_command::Ops::<()>::new();
+    crate::describe(&mut described, sc_command::Surfaces::ALL).unwrap();
+    let described = described.build().unwrap();
+    assert_eq!(
+        serde_json::to_value(live.http.get_openapi()).unwrap(),
+        serde_json::to_value(described.http.get_openapi()).unwrap()
+    );
+    let mut live_tools: Vec<_> = live
+        .tools
+        .list_all()
+        .into_iter()
+        .map(|tool| {
+            (
+                tool.name.to_string(),
+                tool.annotations.and_then(|a| a.read_only_hint),
+            )
+        })
+        .collect();
+    let mut described_tools: Vec<_> = described
+        .tools
+        .list_all()
+        .into_iter()
+        .map(|tool| {
+            (
+                tool.name.to_string(),
+                tool.annotations.and_then(|a| a.read_only_hint),
+            )
+        })
+        .collect();
+    live_tools.sort();
+    described_tools.sort();
+    assert_eq!(live_tools, described_tools);
+    let (router, _) = described.http.split_for_parts();
+    let response = router
+        .with_state(())
+        .oneshot(
+            Request::post("/ops/ai.profiles")
+                .header("content-type", "application/json")
+                .body(Body::from("null"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let envelope: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(envelope["ok"], false);
+    assert_eq!(envelope["error"]["code"], "AI.BACKEND_UNAVAILABLE");
+}
+
+#[tokio::test]
 async fn stop_during_backend_open_prevents_later_dispatch() {
     let _guard = hexide_testing::HangGuard::new();
     let (_dir, db) = database();
