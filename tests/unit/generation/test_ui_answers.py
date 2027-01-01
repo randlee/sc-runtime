@@ -2,6 +2,7 @@
 
 import fnmatch
 import json
+import re
 import subprocess
 import tempfile
 import tomllib
@@ -100,10 +101,10 @@ class UiAnswersTests(unittest.TestCase):
             raw_patterns,
         )
         base = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())
-        for mcp_app in (False, True):
-            answers = base | {"mcp_app": mcp_app}
+        for mcp_app, ai in ((False, False), (False, True), (True, False), (True, True)):
+            answers = base | {"mcp_app": mcp_app, "ai": ai}
             with (
-                self.subTest(mcp_app=mcp_app),
+                self.subTest(mcp_app=mcp_app, ai=ai),
                 tempfile.TemporaryDirectory(prefix="ui-copy-") as temporary,
             ):
                 project = Path(temporary) / "app"
@@ -134,6 +135,14 @@ class UiAnswersTests(unittest.TestCase):
                             expected = source.read_bytes().replace(
                                 b"{{project-name}}", answers["project_name"].encode()
                             )
+                            if relative == Path("src/App.vue"):
+                                # 4.1/D17 renders the optional AI panel in App.vue.
+                                expected = re.sub(
+                                    rb"\{% if ai %\}(.*?)\{% endif %\}",
+                                    rb"\1" if ai else b"",
+                                    expected,
+                                    flags=re.DOTALL,
+                                )
                             if relative == Path("playwright.config.ts"):
                                 expected = expected.replace(
                                     b"{% if mcp_app %}, 'view.spec.ts'{% endif %}",
@@ -143,6 +152,9 @@ class UiAnswersTests(unittest.TestCase):
                             for delimiter in (b"{{", b"{%", b"{#"):
                                 self.assertNotIn(delimiter, generated.read_bytes())
                 config = (project / "ui/playwright.config.ts").read_text()
+                app = (project / "ui/src/App.vue").read_text()
+                self.assertEqual("import { AiPanel }" in app, ai)
+                self.assertEqual("<AiPanel" in app, ai)
                 selected = (
                     "['smoke.spec.ts', 'view.spec.ts']"
                     if mcp_app
