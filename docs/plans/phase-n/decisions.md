@@ -270,3 +270,20 @@ Copied verbatim from the sprint bead notes (bead in parentheses), which remain t
 - **D43** (F9, clarifies D17 (2.3)): "No HTTP dep in sc-ai" means the HTTP server stack (axum, routes). The Ollama adapter's reqwest client is allowed behind an optional sc-ai feature, `ollama`, which the template enables for the AI option (fix 3.7).
 - **D44** (F10, meets D1): D1's confinement is met by build-time selector scoping under `.sc-ai-panel`, with portals rendered inside the panel, instead of Shadow DOM. The proof is the full computed-style comparison on a non-panel page before and after the panel opens. Ruling by hex-arch-1 on 2.2.
 - **D45** (F1, budget): the sc-runtime-ui npm budget (phase-j target 150) never counted the 2.2 panel, which was planned. That is a planning gap (role step 7a), so the budget is raised. The new target will be set from hex-arch-1's measured figure after fix 3.6.
+
+## D46–D53: wave-3/4 and phase-end rulings (pyr, 2026-12-31 to 2027-01-01)
+
+Budget targets below are in `docs/plans/phase-j/plan.toml`, each with its ruling comment.
+
+- **D36.1, D36.2** (sc-invoke 1036, then 1049): the .26 kill-after-exit fix; .68 Session owns stdin (`send_line`), so no tokio ChildStdin leaks into sc-ai. REQ-INV-0012 and the REQ-INV-0015 definitions follow (#646).
+- **D38.5, D38.6, D52.1–D52.5** (sc-ai 2219 → 2962): 3.7 `ollama` feature gating and QA .23; the 3.1 Codex adapter (+641, planned in D11); `sc_ai::describe` sharing register's one op list (.50.3, closes .39); the ops/register.rs split; the AiProfiles payload (workaround for run-40ra; remove it when run-40ra is fixed); .59/.60 rustfmt output and schema descriptions; .67 AI_JOB_KIND.
+- **D45, D45.1** (sc-runtime-ui 1045, then 1059): the 2.2 panel was planned but never budgeted; 4.8 live approval expiry.
+- **D46** (sc-cron 769): 3.3 F5 ScheduleView, which closes a secret leak.
+- **D47, D47.1** (3.9): `DaemonBuilder::mcp_sessions(Arc<M: SessionManager>)`; NFR-RT-0001 amended to ten builder methods (#616); sc-runtime 1483.
+- **D48** (sc-runtime-desktop 217): the overage came from phase-m's shared-errors work, not phase n.
+- **D49, D53.1** (sc-transport): .43 `Client::get_lines` and futures 0.3 were recorded (REQ-TRN-0020) and then removed with their only consumer under D53 before release: REQ-TRN-0020 deprecated, futures out of NFR-TRN-0001/0003, target back to 1024 (#642).
+- **D50, D50.1, D50.2** (REQ-RUN-0304 1.3.0): template Rust Liquid went from 2 to 117 tags during the phase. The `ai` option now uses a Cargo feature plus whole-file ignore, with eight permitted locations (the daemon, CLI and api-types `mod ai` lines). REQ-RUN-0716: ai=false sources name no `sc_ai`, and Cargo.toml declares no sc-ai dependency.
+- **D51**: the generated daemon's `extend` step (REQ-RUN-0727) and the Stores shared-handle accessor (REQ-RUN-0356 1.1.0), both ai=false changes covered in the upgrade guide.
+- **D52**: `describe()` needs no record change, because no record specifies `sc_ai::register`.
+- **D53** (.66): ANC-021 is locked ("CLI --follow polls the operation"), so the generated CLI `--follow` pages `events_after` on a tokio interval (not a banned sleep) instead of using the SSE tail. **Owner option, not blocking:** re-lock ANC-021 to an SSE follow if you prefer it.
+- Records added or amended in these waves: ADR-AI-0001 (ollama feature), REQ-AI-0012 (ToolFinished.output bound), REQ-RUN-0719/0720/0722/0725 (generated codes), REQ-RUN-0726 (CLI.FOLLOW_FAILED), REQ-RUN-0727, REQ-TRN-0020 (deprecated).
