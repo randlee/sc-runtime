@@ -1,14 +1,22 @@
 """Generated template boundaries for the optional AI feature."""
 
+import http.client
 import importlib.util
 import json
 import os
+import queue
+import re
 import subprocess
 import tempfile
+import threading
 import tomllib
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.generate_owned import cargo_generate, run_generation
+from tests.integration.generation.owned_process import HANG_GUARD, tool_environment
+
+AI_OPS = {"create", "send", "stop", "decide", "events_after", "profiles"}
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -22,81 +30,216 @@ def driver():
 
 
 class TemplateAiGenerationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="sc-runtime-ai-template-")
+        self.addCleanup(temporary.cleanup)
+        self.app = Path(temporary.name) / "app"
+        target = Path(
+            os.environ.get("SC_RUNTIME_GENERATED_TARGET_DIR")
+            or ROOT / "target/generated"
+        )
+        target.mkdir(parents=True, exist_ok=True)
+        private = tempfile.TemporaryDirectory(prefix="template-ai-", dir=target)
+        self.addCleanup(private.cleanup)
+        self.target = Path(private.name).resolve()
+        self.env = tool_environment() | {
+            "SC_RUNTIME_GENERATED_TARGET_DIR": str(self.target),
+            "CARGO_BUILD_JOBS": "4",
+            "CARGO_PROFILE_DEV_DEBUG": "0",
+        }
+
+    def command(self, *args):
+        try:
+            result = run_generation(
+                list(args),
+                cwd=self.app,
+                env=self.env,
+                timeout=HANG_GUARD,
+                stdin=subprocess.DEVNULL,
+            )
+        except subprocess.TimeoutExpired as error:
+            self.fail(f"HANG running {args}: {error.stdout} {error.stderr}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def render(self, answers):
+        values = driver().write_values(answers)
+        self.addCleanup(values.unlink, missing_ok=True)
+        try:
+            cargo_generate(
+                ROOT,
+                self.app,
+                answers["project_name"],
+                values,
+                env=self.env,
+                timeout=HANG_GUARD,
+            )
+        except subprocess.TimeoutExpired as error:
+            self.fail(f"HANG generating {answers}: {error.stderr}")
+
+    def test_hook_rejects_ai_without_db_when_schema_is_bypassed(self):
+        # Invoke cargo-generate directly so schema rejection cannot satisfy REQ-RUN-0718.
+        answers = json.loads((ROOT / "wizard/fixtures/sqlite-ai.json").read_text())
+        with self.assertRaises(subprocess.CalledProcessError) as raised:
+            self.render(answers | {"db": "none"})
+        message = raised.exception.stdout + raised.exception.stderr
+        self.assertIn("ai=true requires a database; db=none is unsupported", message)
+
     def generate(self, fixture_name):
         generator = driver()
         answers = generator.validate(
             generator.load_schema(ROOT),
             generator.load_json(ROOT / "wizard" / "fixtures" / fixture_name),
         )
-        temp = tempfile.TemporaryDirectory(prefix="sc-runtime-ai-template-")
-        self.addCleanup(temp.cleanup)
-        destination = Path(temp.name) / "app"
-        values = generator.write_values(answers)
-        self.addCleanup(values.unlink, missing_ok=True)
-        generator.cargo_generate(ROOT, destination, answers["project_name"], values)
-        if answers.get("ai"):
-            manifest = destination / "Cargo.toml"
-            manifest.write_text(
-                manifest.read_text()
-                + f'\n[patch.crates-io]\nsc-ai = {{ path = "{ROOT / "crates/sc-ai"}" }}\n',
-                encoding="utf-8",
-            )
-        package = f"{answers['project_name']}-daemon"
-        result = subprocess.run(
-            ["cargo", "tree", "-p", package, "--depth", "0"],
-            cwd=destination,
-            env={
-                **os.environ,
-                "SC_RUNTIME_GENERATED_TARGET_DIR": str(ROOT / "target" / "generated"),
-                "CARGO_TARGET_DIR": str(
-                    ROOT / "target" / "generated" / "compile-cache"
-                ),
-                "CARGO_BUILD_JOBS": "4",
-            },
-            check=False,
-            stdin=subprocess.DEVNULL,
+        self.render(answers)
+        # A newly rendered workspace has no lockfile. Resolve once before
+        # adding checkout overrides, which also list unused SDK crates.
+        if answers["ai"]:
+            with (self.app / "Cargo.toml").open("a", encoding="utf-8") as manifest:
+                manifest.write(
+                    f"\n[patch.crates-io]\nsc-ai = {{ path = {json.dumps(str(ROOT / 'crates/sc-ai'))} }}\n"
+                )
+        self.command("cargo", "generate-lockfile")
+        self.command(
+            "cargo", "tree", "--locked", "-p", "widget-app-daemon", "--depth", "0"
         )
-        self.assertEqual(result.returncode, 0)
-        return destination
+        return self.app
 
     def check_generated_project(self, app, ai):
-        generator = driver()
-        generator.apply_checkout_patch(app, ROOT)
-        target_root = Path(
-            os.environ.get(
-                "SC_RUNTIME_GENERATED_TARGET_DIR", ROOT / "target" / "generated"
+        driver().apply_checkout_patch(app, ROOT)
+        self.command("cargo", "generate-lockfile")
+        self.command(
+            "cargo",
+            "check",
+            "--locked",
+            "-p",
+            "widget-app-daemon",
+            "-p",
+            "widget-app-cli",
+            "--all-targets",
+        )
+        self.command(
+            "cargo",
+            "run",
+            "--locked",
+            "-p",
+            "widget-app-daemon",
+            "--example",
+            "api_bless",
+            "--",
+            "--if-missing",
+        )
+        paths = json.loads((app / "api/openapi.json").read_text())["paths"]
+        self.assertIn("/ops/widget.create", paths)
+        tools = {
+            tool["name"]
+            for tool in json.loads((app / "api/mcp-tools.json").read_text())
+        }
+        self.assertIn("widget_create", tools)
+        self.assertEqual(
+            {name for name in tools if name.startswith("ai_")},
+            {f"ai_{op}" for op in AI_OPS} if ai else set(),
+        )
+        if ai:
+            for op in AI_OPS:
+                self.assertIn("post", paths[f"/ops/ai.{op}"])
+        else:
+            self.assertFalse(
+                [path for path in paths if path.startswith(("/ai/", "/ops/ai."))]
             )
-        )
-        result = subprocess.run(
-            [
-                "cargo",
-                "check",
-                "-p",
-                "widget-app-daemon",
-                "-p",
-                "widget-app-cli",
-                "--all-targets",
+        self.command("npm", "--prefix", "ui", "install", "--no-audit", "--no-fund")
+        packages = json.loads((app / "ui/package-lock.json").read_text())["packages"]
+        self.assertIn("node_modules/vue", packages)
+        if not ai:
+            self.assertFalse(
+                [
+                    name
+                    for name in packages
+                    if name.endswith("node_modules/@nuxt/ui") or "chat-ui" in name
+                ]
+            )
+            return
+        version = packages["node_modules/@nuxt/ui"]["version"]
+        self.assertEqual(
+            version,
+            json.loads((app / "ui/package.json").read_text())["dependencies"][
+                "@nuxt/ui"
             ],
-            cwd=app,
-            env={
-                **os.environ,
-                "SC_RUNTIME_GENERATED_TARGET_DIR": str(target_root),
-                "CARGO_TARGET_DIR": str(
-                    target_root
-                    / (
-                        "compile-cache-template-ai"
-                        if ai
-                        else "compile-cache-template-noai"
-                    )
-                ),
-                "CARGO_BUILD_JOBS": "4",
-            },
-            check=False,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
         )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.command("npm", "--prefix", "ui", "run", "generate:types")
+        self.command("npm", "--prefix", "ui", "run", "build")
+        self.command(
+            "cargo",
+            "build",
+            "--locked",
+            "-p",
+            "widget-app-daemon",
+            "--bin",
+            "widget-app-daemon",
+        )
+        self.check_live_panel()
+        print(f"sqlite-ai generated panel tested with @nuxt/ui {version}", flush=True)
+
+    def check_live_panel(self):
+        app = self.app
+        binary = (
+            self.target
+            / "debug"
+            / ("widget-app-daemon.exe" if os.name == "nt" else "widget-app-daemon")
+        )
+        (app / "config/local.json").write_text(json.dumps({"instance_root": str(app)}))
+        ready = queue.Queue()
+        with subprocess.Popen(
+            [str(binary), "--endpoint", "tcp:127.0.0.1:0"],
+            cwd=app,
+            env=tool_environment(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as child:
+
+            def read_bound():
+                for line in child.stdout:
+                    if line.startswith("listening on http://127.0.0.1:"):
+                        ready.put(line.strip().rsplit(":", 1)[1])
+                    else:
+                        print(line, end="")
+                ready.put(None)
+
+            reader = threading.Thread(target=read_bound)
+            reader.start()
+            try:
+                try:
+                    port = ready.get(timeout=HANG_GUARD)
+                except queue.Empty:
+                    self.fail("HANG waiting for generated daemon bound endpoint")
+                self.assertIsNotNone(port, "generated daemon exited before binding")
+
+                def get(path):
+                    client = http.client.HTTPConnection(
+                        "127.0.0.1", int(port), timeout=HANG_GUARD
+                    )
+                    try:
+                        client.request("GET", path)
+                        response = client.getresponse()
+                        self.assertEqual(response.status, 200, path)
+                        return response.read()
+                    finally:
+                        client.close()
+
+                paths = json.loads(get("/openapi.json"))["paths"]
+                for op in AI_OPS:
+                    self.assertIn("post", paths[f"/ops/ai.{op}"])
+                index = get("/").decode()
+                script = re.search(r'src="(/assets/[^"]+\.js)"', index)
+                self.assertIsNotNone(script, index)
+                self.assertIn(b"sc-ai-panel", get(script.group(1)))
+            finally:
+                child.kill()
+                child.wait(timeout=HANG_GUARD)
+                reader.join(timeout=HANG_GUARD)
+                self.assertFalse(reader.is_alive(), "HANG draining daemon output")
 
     def test_ai_disabled_ignore_entries_name_existing_template_files(self):
         config = tomllib.loads((ROOT / "template/cargo-generate.toml").read_text())
@@ -104,6 +247,25 @@ class TemplateAiGenerationTests(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path):
                 self.assertTrue((ROOT / "template" / path).is_file())
+
+    def test_without_ai_has_no_sc_ai_references_in_rust(self):
+        generator = driver()
+        self.render(
+            generator.validate(
+                generator.load_schema(ROOT),
+                generator.load_json(ROOT / "wizard/fixtures/sqlite-ui-web.json"),
+            )
+        )
+        sources = list((self.app / "crates").rglob("*.rs"))
+        self.assertTrue(sources)
+        self.assertEqual(
+            [
+                str(path.relative_to(self.app))
+                for path in sources
+                if "sc_ai" in path.read_text()
+            ],
+            [],
+        )
 
     def test_without_ai_excludes_the_dependency_routes_config_and_ui(self):
         app = self.generate("sqlite-ui-web.json")
@@ -137,13 +299,14 @@ class TemplateAiGenerationTests(unittest.TestCase):
         self.assertIn("@synaptic-canvas/runtime-ui/ai", app_source)
         self.assertIn("ai", config)
         self.assertTrue((app / "crates/store-sqlite/migrations/0002_ai.sql").is_file())
-        ops = (app / "crates/daemon/src/ops.rs").read_text()
-        self.assertIn("ai.create", ops)
-        self.assertIn("AI_EVENTS_AFTER", ops)
-        self.assertIn("doctors.add_to", ops)
+        names = (app / "crates/api-types/src/ai.rs").read_text()
+        self.assertIn("ai.create", names)
+        self.assertIn("AI_EVENTS_AFTER", names)
+        daemon = app / "crates/daemon/src"
+        self.assertIn("doctors.add_to", (daemon / "ops.rs").read_text())
         self.assertIn(
             "/ai/sessions/{session_id}/events",
-            (app / "crates/daemon/src/ai.rs").read_text(),
+            (daemon / "ai.rs").read_text(),
         )
         self.check_generated_project(app, ai=True)
 
