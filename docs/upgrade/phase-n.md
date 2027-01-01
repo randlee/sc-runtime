@@ -26,15 +26,17 @@ This fragment passes one process variable and sets a job-specific value.
 | --- | --- |
 | Omit `env_source` | Use the default for the job kind, if configured. Otherwise use no named source. |
 | `"map"` | Bypass the kind default. Explicit values and requested process names still apply. |
-| `"dotenv"` | The generated AI adapter reads `<cwd>/.env`. A missing file contributes nothing. Malformed or unreadable files fail resolution. |
-| `"config"` | The generated AI adapter starts with dotenv values and overlays the top-level `env` string map from `<cwd>/config/default.json`. |
+| `"dotenv"` | The generated daemon reads `<cwd>/.env`. A missing file contributes nothing. Malformed or unreadable files fail resolution. |
+| `"config"` | The daemon overlays dotenv values with the top-level `env` string map in `<cwd>/.<app>/<app>.json`, then `<cwd>/.<app>/<app>.local.json`. |
 
 Use omission or `"map"` for no source. The string `"none"` is not the
 built-in selector. A named source needs an absolute `cwd` and registration
 in the registry used by that job. Register your `EnvSource` implementations
 through `Invokers::env_sources_mut()` and use `EnvSources::set_default` for
-a per-kind default. The generated AI adapters live in
-`crates/daemon/src/ai.rs`. Their registration is local to AI.
+a per-kind default. The generated daemon registers both sources for cron and
+for AI when enabled. The adapters in `crates/daemon/src/env_sources.rs` use
+`sc_config::DirectoryCache`. Replace `<app>` with the generated project name.
+Move any source values from `config/default.json` to the project or local file.
 
 Later values win in this order, with case-insensitive key matching.
 
@@ -75,8 +77,7 @@ from `job.spec` and checks passthrough names against
 `cron.environment.allow_process` in `config/default.json` (initially `PATH`
 and `HOME`). That list grants permission. Each job still selects its names.
 
-Cron uses `map` when the source is omitted. To use a named source, register
-it in the scheduler's own invoker registry before constructing `Cron`. Supply
+Cron uses `map` when the source is omitted. To use `dotenv` or `config`, supply
 an absolute `job.spec.cwd` inside a Git worktree. Cron checks the canonical
 directory when adding and running the job. There is no caller-supplied
 `scope` field. Update list consumers to read `ScheduleView.env_names`,

@@ -104,6 +104,7 @@ pub fn open(
         .map_err(startup_failure)?;
 
     let mut invokers = Invokers::new();
+    crate::env_sources::register(invokers.env_sources_mut())?;
     for invoker in [
         Box::new(sc_invoke::ProcessInvoker) as Box<dyn Invoker>,
         Box::new(sc_invoke::PythonInvoker),
@@ -713,6 +714,27 @@ mod tests {
             .await
             .expect("process sees allowlisted PATH");
         assert!(result.0.is_empty(), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn cron_environment_source_reads_project_files() {
+        let root = crate::env_sources::project();
+        assert!(std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(root.path())
+            .status().unwrap().success());
+        for (source, config, shared) in [("dotenv", None, "dotenv"), ("config", Some("config"), "local")] {
+            let (cron, _) = open_with_config(default_cron_config());
+            let output = run_job(&cron, "process", json!({
+                "cwd": root.path(),
+                "argv": [python_command(), "-I", "-c",
+                    "import json,os; print(json.dumps({k: os.environ.get(k) for k in ('from_dotenv','from_config','shared','unrelated')}))"],
+                "env_source": source
+            })).await;
+            assert_eq!(output, json!([{
+                "from_dotenv": "dotenv", "from_config": config, "shared": shared, "unrelated": null
+            }]));
+        }
     }
 
     fn python_command() -> &'static str {

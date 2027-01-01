@@ -29,7 +29,6 @@
     "profiles": {},
     "skip_checks": []
   },
-  "env": {},
   {% endif %}
   "cron": {
     "max_schedule_rows": 10,
