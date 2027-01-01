@@ -4,19 +4,13 @@ use crate::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use std::{ffi::OsString, path::PathBuf, time::Duration};
+use std::{borrow::Cow, ffi::OsString, path::PathBuf, time::Duration};
 use tokio_util::sync::CancellationToken;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ProcessSpec {
     pub argv: Vec<String>,
     pub cwd: Option<String>,
-    #[serde(default, rename = "env_source")]
-    _env_source: Option<crate::EnvSourceName>,
-    #[serde(default, rename = "env")]
-    _env: crate::JobEnv,
-    #[serde(default, rename = "env_passthrough")]
-    _env_passthrough: Vec<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,12 +20,20 @@ struct PythonSpec {
     args: Vec<String>,
     cwd: Option<String>,
     interpreter: Option<String>,
-    #[serde(default, rename = "env_source")]
-    env_source: Option<crate::EnvSourceName>,
-    #[serde(default)]
-    env: crate::JobEnv,
-    #[serde(default)]
-    env_passthrough: Vec<String>,
+}
+pub(crate) fn kind_spec(spec: &Value) -> Cow<'_, Value> {
+    const FRAMEWORK_KEYS: [&str; 3] = ["env_source", "env", "env_passthrough"];
+    let Some(object) = spec.as_object() else {
+        return Cow::Borrowed(spec);
+    };
+    if !FRAMEWORK_KEYS.iter().any(|key| object.contains_key(*key)) {
+        return Cow::Borrowed(spec);
+    }
+    let mut object = object.clone();
+    for key in FRAMEWORK_KEYS {
+        object.remove(key);
+    }
+    Cow::Owned(Value::Object(object))
 }
 pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec::deserialize(spec).map_err(|e| codes::invalid_spec(e.to_string()))?)
@@ -73,9 +75,6 @@ pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec {
         argv,
         cwd: spec.cwd,
-        _env_source: spec.env_source,
-        _env: spec.env,
-        _env_passthrough: spec.env_passthrough,
     })
 }
 trait Supervisor {

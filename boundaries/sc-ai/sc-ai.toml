@@ -20,7 +20,7 @@ roots = []
 allowed_dependents = []
 allowed_dev_dependents = []
 allowed_dependencies = ["sc-error", "sc-storage", "sc-command", "sc-invoke", "async-trait", "serde", "serde_json", "tokio", "schemars", "utoipa", "reqwest", "futures", "tokio-util"]
-allowed_dev_dependencies = ["sc-runtime-db-sqlite", "tempfile", "futures", "hexide-testing", "sc-runtime-db-sqlx", "sqlx"]
+allowed_dev_dependencies = ["sc-runtime-db-sqlite", "tempfile", "hexide-testing", "sc-runtime-db-sqlx", "sqlx"]
 forbidden_edges = ["sc-ai -> rusqlite", "sc-ai -> sqlx"]
 
 [references]

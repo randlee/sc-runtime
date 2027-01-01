@@ -135,21 +135,14 @@ impl EnvSources {
                 .get(name)
                 .cloned()
                 .ok_or_else(|| codes::unknown_env_source(name.as_str()))?;
-            let cwd = match cwd {
-                Some(path) if path.is_absolute() => path.to_owned(),
-                relative => {
-                    let base =
-                        std::env::current_dir().map_err(|e| codes::invalid_spec(e.to_string()))?;
-                    match relative {
-                        Some(path) => base.join(path),
-                        None => base,
-                    }
-                }
-            };
+            let cwd = cwd
+                .filter(|path| path.is_absolute())
+                .ok_or_else(|| codes::invalid_spec("environment source cwd must be absolute"))?
+                .to_owned();
             let values = tokio::task::spawn_blocking(move || source.source(&cwd))
                 .await
                 .map_err(|_| codes::env_source_failed(name.as_str()))?
-                .map_err(|_| codes::env_source_failed(name.as_str()))?;
+                .map_err(|error| codes::env_source_failed(name.as_str()).with_source(error))?;
             overlay(&mut merged, &values);
         }
         let mut inherited = Env::new();
@@ -233,10 +226,11 @@ mod tests {
         let kind = JobKind::new("process").unwrap();
         let job = JobEnv::new(Env::from([("key".into(), "job".into())]));
         let caller = Env::from([("KeY".into(), "caller".into())]);
+        let dir = tempfile::tempdir().unwrap();
         let result = sources
             .resolve(
                 &kind,
-                None,
+                Some(dir.path()),
                 Some(&name("base")),
                 &["PATH".into(), "SC_INVOKE_MISSING_8D7A2".into()],
                 &job,
@@ -330,9 +324,10 @@ mod tests {
             .unwrap();
         let caller = Env::new();
         let empty = JobEnv::default();
+        let dir = tempfile::tempdir().unwrap();
         assert_eq!(
             sources
-                .resolve(&other_kind, None, None, &[], &empty, &caller)
+                .resolve(&other_kind, Some(dir.path()), None, &[], &empty, &caller)
                 .await
                 .unwrap()
                 .get("name")
@@ -341,7 +336,14 @@ mod tests {
         );
         assert_eq!(
             sources
-                .resolve(&kind, None, Some(&name("three")), &[], &empty, &caller)
+                .resolve(
+                    &kind,
+                    Some(dir.path()),
+                    Some(&name("three")),
+                    &[],
+                    &empty,
+                    &caller
+                )
                 .await
                 .unwrap()
                 .get("name")
@@ -355,7 +357,7 @@ mod tests {
         assert!(matches!(result, Cow::Borrowed(_)));
         assert_eq!(
             sources
-                .resolve(&kind, None, None, &[], &empty, &caller)
+                .resolve(&kind, Some(dir.path()), None, &[], &empty, &caller)
                 .await
                 .unwrap()
                 .get("x")
@@ -375,36 +377,56 @@ mod tests {
         }
     }
     #[tokio::test]
-    async fn source_receives_absolute_path_for_relative_cwd() {
-        struct CwdSource;
-        impl EnvSource for CwdSource {
+    async fn named_source_requires_absolute_cwd() {
+        let mut sources = EnvSources::new();
+        sources.register(source("cwd", &[])).unwrap();
+        let kind = JobKind::new("process").unwrap();
+        for cwd in [None, Some(Path::new("."))] {
+            let error = sources
+                .resolve(
+                    &kind,
+                    cwd,
+                    Some(&name("cwd")),
+                    &[],
+                    &JobEnv::default(),
+                    &Env::new(),
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(error.code(), codes::INVALID_SPEC);
+        }
+    }
+    #[tokio::test]
+    async fn source_failure_preserves_typed_cause() {
+        struct Failing;
+        impl EnvSource for Failing {
             fn name(&self) -> &str {
-                "cwd"
+                "failing"
             }
-            fn source(&self, cwd: &Path) -> Result<Env, sc_error::Error> {
-                assert!(cwd.is_absolute());
-                Ok(Env::from([(
-                    "cwd".into(),
-                    cwd.to_string_lossy().into_owned(),
-                )]))
+            fn source(&self, _: &Path) -> Result<Env, sc_error::Error> {
+                Err(codes::invalid_spec("source detail"))
             }
         }
         let mut sources = EnvSources::new();
-        sources.register(Box::new(CwdSource)).unwrap();
-        let expected = std::env::current_dir().unwrap().join(".");
-        let caller = Env::new();
-        let result = sources
+        sources.register(Box::new(Failing)).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let error = sources
             .resolve(
                 &JobKind::new("process").unwrap(),
-                Some(Path::new(".")),
-                Some(&name("cwd")),
+                Some(dir.path()),
+                Some(&name("failing")),
                 &[],
                 &JobEnv::default(),
-                &caller,
+                &Env::new(),
             )
             .await
+            .unwrap_err();
+        assert_eq!(error.code(), codes::ENV_SOURCE_FAILED);
+        let cause = std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<sc_error::Error>()
             .unwrap();
-        assert_eq!(result.get("cwd").unwrap(), &expected.to_string_lossy());
+        assert_eq!(cause.code(), codes::INVALID_SPEC);
     }
     #[tokio::test]
     async fn panic_is_typed_and_does_not_break_later_resolution() {
@@ -420,15 +442,30 @@ mod tests {
         let kind = JobKind::new("process").unwrap();
         let empty = JobEnv::default();
         let caller = Env::new();
+        let dir = tempfile::tempdir().unwrap();
         let error = sources
-            .resolve(&kind, None, Some(&name("panic")), &[], &empty, &caller)
+            .resolve(
+                &kind,
+                Some(dir.path()),
+                Some(&name("panic")),
+                &[],
+                &empty,
+                &caller,
+            )
             .await
             .unwrap_err();
         assert_eq!(error.code(), codes::ENV_SOURCE_FAILED);
         assert!(!error.to_json().contains("private source panic"));
         assert_eq!(
             sources
-                .resolve(&kind, None, Some(&name("ok")), &[], &empty, &caller)
+                .resolve(
+                    &kind,
+                    Some(dir.path()),
+                    Some(&name("ok")),
+                    &[],
+                    &empty,
+                    &caller
+                )
                 .await
                 .unwrap()
                 .get("ok")

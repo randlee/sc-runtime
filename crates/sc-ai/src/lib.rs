@@ -12,6 +12,7 @@ mod model;
 mod ollama;
 mod ops;
 mod profile;
+mod sse;
 mod store;
 
 pub use adapter::{
