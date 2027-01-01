@@ -248,6 +248,33 @@ class TemplateAiGenerationTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / "template" / path).is_file())
 
+    def test_membership_matches_selected_ai_migrations(self):
+        generator = driver()
+        base = generator.load_json(ROOT / "wizard/fixtures/sqlite-ai.json")
+        expected_ai = [
+            "sc_ai_sessions",
+            "sc_ai_runs",
+            "sc_ai_events",
+            "sc_ai_approvals",
+        ]
+        for enabled in (False, True):
+            with self.subTest(ai=enabled), tempfile.TemporaryDirectory() as directory:
+                self.app = Path(directory) / "app"
+                answers = generator.validate(
+                    generator.load_schema(ROOT), base | {"ai": enabled}
+                )
+                self.render(answers)
+                membership = tomllib.loads(
+                    (self.app / "crates/schema/membership.toml").read_text()
+                )
+                self.assertCountEqual(
+                    membership["shared"], ["widgets", *(expected_ai if enabled else [])]
+                )
+                self.assertEqual(
+                    (self.app / "crates/store-sqlite/migrations/0002_ai.sql").is_file(),
+                    enabled,
+                )
+
     def test_without_ai_has_no_sc_ai_references_in_rust(self):
         generator = driver()
         self.render(

@@ -1,2 +1,10 @@
 # Tables present after the generated migrations on every engine.
-shared = ["widgets"]
+shared = [
+    "widgets",
+    # {% if ai %}
+    "sc_ai_sessions",
+    "sc_ai_runs",
+    "sc_ai_events",
+    "sc_ai_approvals",
+    # {% endif %}
+]
