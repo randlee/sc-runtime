@@ -1,16 +1,16 @@
 # Requirement: The generated daemon has one extend step
 
-**Status:** Draft  
-**Version:** 0.1.0  
-**Created:** 2026-12-31  
-**Last Updated:** 2026-12-31  
-**Owner:** pyr  
+**Status:** Draft
+**Version:** 0.1.0
+**Created:** 2026-12-31
+**Last Updated:** 2026-12-31
+**Owner:** pyr
 
 ---
 
 ## REQ-RUN-0727: The generated daemon has one extend step
 
-**Status:** Draft  
+**Status:** Draft
 
 ### Requirement Statement
 

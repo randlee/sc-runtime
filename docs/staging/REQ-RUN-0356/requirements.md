@@ -1,16 +1,16 @@
 # Requirement: The rendered `service` crate defines `Stores`
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-31  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-31
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0356: The rendered `service` crate defines `Stores`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
