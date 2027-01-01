@@ -9,6 +9,9 @@ Profiles require a registered backend name. Optional launch settings live in
 `sc_invoke::LaunchSpec`; its environment values and arguments are redacted in
 Debug. Register named environment sources before constructing `Ai`.
 
+Enable the optional `ollama` Cargo feature to use `OllamaAdapter`. The default
+build omits the adapter and its HTTP client.
+
 Ollama profiles select a `model`. Register `OllamaAdapter::new(None)?` for the
 local endpoint (`http://127.0.0.1:11434`), or pass `Some(endpoint)` for another
 server. One adapter serves multiple model profiles. Missing models fail with
