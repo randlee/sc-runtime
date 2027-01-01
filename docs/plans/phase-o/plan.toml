@@ -132,7 +132,7 @@ depends = ["ai-session-core: PermissionMode and session id helper"]
 id = "ai-facade"
 wave = 3
 module = "sc-ai"
-paths = ["crates/sc-ai/src/lib.rs", "docs/api/sc-ai.txt", "boundaries/sc-ai/**", "crates/sc-ai/README.md"]
+paths = ["crates/sc-ai/src/lib.rs", "docs/api/sc-ai.txt", "boundaries/sc-ai/**", "crates/sc-ai/README.md", ".github/workflows/public-api.yml (add sc-ai to the crate loop, D33)"]
 items = ["re-export ClaudeAdapter, PiAdapter, PermissionMode and the session id helper; boundaries manifest facade and public-API snapshot updated (REQ-RUN-0381); README paragraph per backend"]
 records = ["REQ-RUN-0381"]
 depends = ["ai-claude: ClaudeAdapter", "ai-pi: PiAdapter", "ai-session-core: PermissionMode"]
@@ -141,7 +141,7 @@ depends = ["ai-claude: ClaudeAdapter", "ai-pi: PiAdapter", "ai-session-core: Per
 id = "template-ai-backends"
 wave = 3
 module = "template"
-paths = ["template/crates/daemon/src/ai.rs", "template/config/**", "template/README.md", "template/workspace.template.toml (no change expected: claude and pi have no Cargo features, D31)"]
+paths = ["template/crates/daemon/src/ai.rs", "template/config/**", "template/README.md", "template/workspace.template.toml (no change expected: claude and pi have no Cargo features, D31)", "tests/unit/generation/test_template_ai.py", "template/crates/daemon/tests/ai_sqlite.rs", "packages/sc-runtime-ui/src/ai/types.ts", "packages/sc-runtime-ui/src/ai/panel.ts (approval kind tool label, D33)"]
 items = ["register ClaudeAdapter and PiAdapter beside CodexAdapter and OllamaAdapter (template/crates/daemon/src/ai.rs:12), inside the existing ai guard", "profile examples for backend claude and pi and the permission field in the ai-gated profiles section (template/config/default.json); host CLI override of permission replaces the configured mode, tested (REQ-RUN-0724)", "generation tests: ai=false has no new key or type (REQ-RUN-0716, REQ-RUN-0717)"]
 records = ["REQ-RUN-0716", "REQ-RUN-0717", "REQ-RUN-0719", "REQ-RUN-0720", "REQ-RUN-0724", "REQ-RUN-0727", "REQ-AI-0036", "ANC-001", "ANC-004", "ANC-007"]
 depends = ["ai-facade: public exports"]
