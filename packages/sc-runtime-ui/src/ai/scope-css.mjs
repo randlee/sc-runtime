@@ -6,7 +6,29 @@ export function scopePanelCss() {
   return {
     postcssPlugin: "sc-runtime-ui-ai-panel-scope",
     Once(root) {
-      root.walkAtRules("property", (rule) => rule.remove());
+      const initialValues = new Map();
+      root.walkAtRules("property", (rule) => {
+        const name = rule.params.trim();
+        let initialValue;
+        rule.walkDecls("initial-value", (declaration) => {
+          initialValue = declaration.value;
+        });
+        if (name.startsWith("--tw-") && initialValue !== undefined) {
+          initialValues.set(name, initialValue);
+        }
+        rule.remove();
+      });
+      if (initialValues.size > 0) {
+        root.prepend({
+          type: "rule",
+          selector: ":root",
+          nodes: [],
+        });
+        const defaults = root.nodes[0];
+        for (const [name, value] of initialValues) {
+          defaults.append({ type: "decl", prop: name, value });
+        }
+      }
       root.walkRules((rule) => {
         if (isKeyframe(rule)) return;
         rule.selector = selectorParser((selectors) => {
