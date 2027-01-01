@@ -536,6 +536,7 @@ pub fn sc_ai::StopResponse::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoip
 pub const sc_ai::AI_CREATE: &str
 pub const sc_ai::AI_DECIDE: &str
 pub const sc_ai::AI_EVENTS_AFTER: &str
+pub const sc_ai::AI_JOB_KIND: &str
 pub const sc_ai::AI_PROFILES: &str
 pub const sc_ai::AI_SEND: &str
 pub const sc_ai::AI_STOP: &str
