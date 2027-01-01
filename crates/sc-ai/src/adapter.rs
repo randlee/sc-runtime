@@ -27,7 +27,6 @@ pub struct SessionBinding {
 
 /// Result of `open`.
 pub struct Opened {
-    /// What the bound session supports.
     /// Backend thread reference to save on the session row, when it changed.
     pub native_ref: Option<String>,
     /// The live handle.

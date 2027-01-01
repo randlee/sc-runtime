@@ -31,7 +31,7 @@ async fn compose<S: AiStore>(
 ) -> Result<(), sc_error::Error> {
     let ai = Ai::new(store, profiles, adapters, sources, host).await?;
     let doctors = Doctors::default();
-    ai.register_doctor(&doctors);
+    doctors.register(ai.clone());
     let mut ops = Ops::<()>::new();
     sc_ai::register(&mut ops, Surfaces::ALL, ai)?;
     doctors.add_to(&mut ops)?;

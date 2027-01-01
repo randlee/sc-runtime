@@ -10,7 +10,7 @@ use crate::{
         session_in,
     },
 };
-use sc_command::{Doctor, DoctorLevel, Doctors, Finding};
+use sc_command::{Doctor, DoctorLevel, Finding};
 use sc_error::Error;
 use sc_storage::{Dir, Filter, Query, Reader, StorageValue as V, Tx};
 use std::{
@@ -131,9 +131,6 @@ impl<S: AiStore> Ai<S> {
         };
         ai.recover().await?;
         Ok(ai)
-    }
-    pub fn register_doctor(&self, doctors: &Doctors) {
-        doctors.register(self.clone());
     }
     fn slot(&self, id: SessionId) -> Arc<AsyncMutex<Live>> {
         self.live
@@ -917,30 +914,27 @@ impl<S: AiStore> Doctor for Ai<S> {
         Box::pin(async move {
             let mut findings = Vec::new();
             for (id, profile) in self.profiles.iter() {
-                let reachable = match self.adapters.get(&profile.backend) {
-                    Some(adapter) => adapter.check(profile).await.is_ok(),
-                    None => false,
+                let result = match self.adapters.get(&profile.backend) {
+                    Some(adapter) => adapter.check(profile).await,
+                    None => Err(backend_unavailable(profile.backend.as_str())),
                 };
-                findings.push(Finding {
-                    level: if reachable {
-                        DoctorLevel::Ok
-                    } else {
-                        DoctorLevel::Error
+                findings.push(match result {
+                    Ok(()) => Finding {
+                        level: DoctorLevel::Ok,
+                        message: format!(
+                            "Profile {id}: backend {} reachable",
+                            profile.backend.as_str()
+                        ),
+                        hint: String::new(),
                     },
-                    message: format!(
-                        "Profile {id}: backend {} {}",
-                        profile.backend.as_str(),
-                        if reachable {
-                            "reachable"
-                        } else {
-                            "not reachable"
+                    Err(error) => {
+                        let fields = error.fields();
+                        Finding {
+                            level: DoctorLevel::Error,
+                            message: fields.message.into_owned(),
+                            hint: fields.hints.join("\n"),
                         }
-                    ),
-                    hint: if reachable {
-                        String::new()
-                    } else {
-                        "Check backend configuration and availability.".into()
-                    },
+                    }
                 });
             }
             findings
@@ -958,7 +952,7 @@ pub fn register<X: Send + Sync + 'static, S: AiStore>(
         ($name:expr, $mode:expr, $req:ty, $method:ident) => {{
             let ai = ai.clone();
             let name = sc_command::OpName::new($name)
-                .expect("fixed AI operation name has two valid segments");
+                .ok_or_else(|| sc_command::codes::input_invalid("invalid AI operation name"))?;
             ops.add_with_access(name, surfaces, $mode, move |request: $req| {
                 let ai = ai.clone();
                 async move { ai.$method(request).await }

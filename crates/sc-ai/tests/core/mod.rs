@@ -1,5 +1,6 @@
 use super::*;
 use crate::{FixtureAdapter, SQLITE_SCHEMA};
+use sc_command::Doctors;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
@@ -714,9 +715,17 @@ async fn doctor_and_profile_list_use_registered_backend_capabilities() {
     .await
     .unwrap();
     let doctors = Doctors::default();
-    ai.register_doctor(&doctors);
+    doctors.register(ai.clone());
     let findings = doctors.run(sc_command::DoctorRequest::default()).await;
     assert_eq!(findings.len(), 2);
+    let failed = findings
+        .iter()
+        .find(|finding| finding.level == DoctorLevel::Error)
+        .unwrap();
+    let expected_error = crate::error::backend_unavailable("fixture");
+    let expected = expected_error.fields();
+    assert_eq!(failed.message, expected.message);
+    assert_eq!(failed.hint, expected.hints.join("\n"));
     assert_eq!(
         findings
             .iter()

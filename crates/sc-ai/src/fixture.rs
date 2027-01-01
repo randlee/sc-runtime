@@ -46,19 +46,19 @@ impl FixtureAdapter {
         let id = trace
             .bindings
             .last()
-            .ok_or_else(crate::error::backend_unavailable_for_fixture)?
+            .ok_or_else(|| crate::error::backend_unavailable("fixture event receiver"))?
             .session_id;
         trace
             .sinks
             .get(&id)
-            .ok_or_else(crate::error::backend_unavailable_for_fixture)?
+            .ok_or_else(|| crate::error::backend_unavailable("fixture event receiver"))?
             .send(event)
     }
     pub fn emit_for(&self, id: SessionId, event: BackendEvent) -> Result<(), Error> {
         locked(&self.trace)
             .sinks
             .get(&id)
-            .ok_or_else(crate::error::backend_unavailable_for_fixture)?
+            .ok_or_else(|| crate::error::backend_unavailable("fixture event receiver"))?
             .send(event)
     }
     pub fn bindings(&self) -> Vec<SessionBinding> {
@@ -129,7 +129,7 @@ impl AiSessionHandle for FixtureHandle {
         locked(&self.trace).interrupts.push(run_id);
         self.sink
             .as_ref()
-            .ok_or_else(crate::error::backend_unavailable_for_fixture)?
+            .ok_or_else(|| crate::error::backend_unavailable("fixture event receiver"))?
             .send(BackendEvent::Finished(RunOutcome::Interrupted))
     }
     async fn decide(&mut self, resolution: ApprovalResolution) -> Result<(), Error> {

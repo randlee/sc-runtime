@@ -204,7 +204,6 @@ pub async fn sc_ai::Ai<S>::create(&self, sc_ai::CreateRequest) -> core::result::
 pub async fn sc_ai::Ai<S>::events_after(&self, sc_ai::EventsAfterRequest) -> core::result::Result<sc_ai::EventsPage, sc_error::error::Error>
 pub async fn sc_ai::Ai<S>::new(S, alloc::collections::btree::map::BTreeMap<alloc::string::String, sc_ai::Profile>, sc_ai::AdapterRegistry, sc_invoke::env::EnvSources, alloc::rcs::arc::Arc<dyn sc_ai::AiHost>) -> core::result::Result<Self, sc_error::error::Error>
 pub async fn sc_ai::Ai<S>::profiles(&self, ()) -> core::result::Result<alloc::vec::Vec<sc_ai::ProfileView>, sc_error::error::Error>
-pub fn sc_ai::Ai<S>::register_doctor(&self, &sc_command::doctor::Doctors)
 pub async fn sc_ai::Ai<S>::send(&self, sc_ai::SendRequest) -> core::result::Result<sc_ai::SendResponse, sc_error::error::Error>
 pub async fn sc_ai::Ai<S>::snapshot(&self, sc_ai::SessionId) -> core::result::Result<sc_ai::SessionSnapshot, sc_error::error::Error>
 impl<S: sc_ai::AiStore> sc_ai::Ai<S>

@@ -48,8 +48,3 @@ sc_error::error_codes! {
     TEXT_TOO_LONG wire "AI.TEXT_TOO_LONG"
         => INVALID_INPUT, Error, "the message exceeds the text limit", "Shorten the message before retrying.";
 }
-
-#[cfg(any(test, feature = "test-util"))]
-pub(crate) fn backend_unavailable_for_fixture() -> sc_error::Error {
-    backend_unavailable("fixture event receiver")
-}
