@@ -3,9 +3,6 @@ include!("../store_map.rs");
 
 use schema::WidgetRow;
 
-{% if ai %}
-pub type AiStore = sc_runtime_db_sqlx::{{ db | replace: "postgres", "Postgres" | replace: "mysql", "MySql" }}Store;
-{% endif %}
 
 /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}-only stores. There is no adaptor and no SQLite crate.
 #[derive(Debug, Clone)]
@@ -14,12 +11,8 @@ pub struct Stores {
 }
 
 impl Stores {
-    {% if ai %}
-    /// Shares the application's selected database with sc-ai.
-    pub fn ai_store(&self) -> AiStore {
-        self.{{ db }}.storage().clone()
-    }
-    {% endif %}
+    /// Returns the selected store for application extensions.
+    pub fn selected_database(&self) -> store_{{ db | remove: "sqlite-" }}::Store { self.{{ db }}.clone() }
     /// Opens the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} database at `url`.
     ///
     /// Constructs `OpenConfig { url }` for this store. `url` is a `{{ db | remove: "sqlite-" }}://`

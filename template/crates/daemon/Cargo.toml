@@ -21,7 +21,7 @@ general-db = []
 ui-desktop = []
 mcp-app = []
 {% if ai %}
-ai = ["dep:sc-ai", "dep:sc-invoke", "dep:uuid", "dep:futures-util", "service/ai"]
+ai = ["dep:sc-ai", "dep:sc-invoke", "dep:uuid", "dep:futures-util"]
 {% endif %}
 {% if mcp %}
 mcp = ["dep:rmcp"]
@@ -51,6 +51,11 @@ sc-observability.workspace = true
 sc-runtime.workspace = true
 sc-transport.workspace = true
 {% if ai %}
+{% if db == "postgres" or db == "sqlite-postgres" %}
+sc-runtime-db-sqlx = { workspace = true, features = ["postgres"] }
+{% elsif db == "mysql" or db == "sqlite-mysql" %}
+sc-runtime-db-sqlx = { workspace = true, features = ["mysql"] }
+{% endif %}
 sc-ai = { workspace = true, optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 futures-util = { version = "0.3", optional = true }

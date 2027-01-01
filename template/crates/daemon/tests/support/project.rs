@@ -10,12 +10,10 @@ pub(super) struct Project {
     pub cron: {{project-name | replace: "-", "_"}}_daemon::cron::Scheduler,
     #[cfg(feature = "cron")]
     pub cron_allow_process: Vec<String>,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    pub ai: {{project-name | replace: "-", "_"}}_daemon::ai::Service,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    pub doctors: sc_command::Doctors,
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    pub ai_drain: tokio_util::sync::CancellationToken,
+    pub config_dir: std::path::PathBuf,
+    pub matches: clap::ArgMatches,
+    pub doctor: {{project-name | replace: "-", "_"}}_daemon::DoctorConfig,
+    pub drain: tokio_util::sync::CancellationToken,
     _instance: tempfile::TempDir,
 }
 
@@ -29,13 +27,11 @@ impl Project {
             self.scripts.clone(),
             #[cfg(feature = "cron")]
             Some((self.cron.clone(), self.cron_allow_process.clone())),
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            self.ai.clone(),
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            self.doctors.clone(),
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            self.ai_drain.clone(),
-        )?;
+            &self.config_dir,
+            &self.matches,
+            self.drain.clone(),
+            self.doctor.clone(),
+        ).await?;
         let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME)?;
         let mut config = sc_runtime::DaemonConfig::default();
         config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
@@ -112,14 +108,11 @@ impl Project {
                 ),
             ),
         )?;
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        let (ai, doctors) = {{project-name | replace: "-", "_"}}_daemon::ai::compose(
-            &stores, &config.ai,
-            {{project-name | replace: "-", "_"}}_daemon::ai::ProfileOverrides::default(),
-            std::path::Path::new("config"),
-        ).await?;
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        let ai_drain = tokio_util::sync::CancellationToken::new();
+        let config_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config");
+        let matches = {{project-name | replace: "-", "_"}}_daemon::extension_args(clap::Command::new("fixture"))
+            .get_matches_from(["fixture"]);
+        let doctor = config.doctor.clone();
+        let drain = tokio_util::sync::CancellationToken::new();
         Ok(Some(Self {
             stores,
             #[cfg(feature = "scripts")]
@@ -128,12 +121,10 @@ impl Project {
             cron,
             #[cfg(feature = "cron")]
             cron_allow_process,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            ai,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            doctors,
-            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-            ai_drain,
+            config_dir,
+            matches,
+            doctor,
+            drain,
             _instance: instance,
         }))
     }

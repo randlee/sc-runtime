@@ -16,17 +16,18 @@ async fn every_route_response_matches_declared_schema() {
         .await
         .expect("real application stores")
         .expect("response schema proof requires configured databases; set POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL when using remote stores");
-    let built = {{project-name | replace: "-", "_"}}_daemon::ops::build_with_scripts(
+    let (built, extra_routes) = {{project-name | replace: "-", "_"}}_daemon::ops::build_with_scripts(
         project.stores.clone(),
         #[cfg(feature = "scripts")]
         project.scripts.clone(),
         #[cfg(feature = "cron")]
         Some((project.cron.clone(), project.cron_allow_process.clone())),
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        project.ai.clone(),
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        project.doctors.clone(),
+        &project.config_dir,
+        &project.matches,
+        project.drain.clone(),
+        project.doctor.clone(),
     )
+    .await
     .expect("operations");
     let get_id = seed(&project.stores, "get").await;
     #[cfg(feature = "general-db")]
@@ -37,11 +38,7 @@ async fn every_route_response_matches_declared_schema() {
     let schedule = seed_cron(&project).await;
     let router = {{project-name | replace: "-", "_"}}_daemon::routes::router(
         project.stores.clone(),
-        built.http,
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        project.ai.clone(),
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        project.ai_drain.clone(),
+        built.http.merge(extra_routes),
     );
     let (http, document) = router.clone().split_for_parts();
     let spec = serde_json::to_value(document).expect("OpenAPI JSON");
