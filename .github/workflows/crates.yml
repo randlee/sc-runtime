@@ -85,6 +85,30 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: git diff --check "$BASE_SHA" "$GITHUB_SHA"
 
+  ai-features:
+    name: sc-ai (${{ matrix.feature }})
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: [default, ollama]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
+      - name: Check default dependencies
+        if: matrix.feature == 'default'
+        run: |
+          cargo tree --locked -p sc-ai --edges normal --prefix none > "$RUNNER_TEMP/sc-ai.tree"
+          if grep -E '^(reqwest|rustls) v' "$RUNNER_TEMP/sc-ai.tree"; then
+            echo "sc-ai default dependencies include the Ollama HTTP stack" >&2
+            exit 1
+          fi
+      - name: Test sc-ai
+        run: cargo test --locked -p sc-ai --features "${{ matrix.feature }}"
+
   crates:
     name: just lint and just test
     timeout-minutes: 90

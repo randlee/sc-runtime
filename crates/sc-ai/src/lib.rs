@@ -9,6 +9,7 @@ pub mod error;
 #[cfg(any(test, feature = "test-util"))]
 mod fixture;
 mod model;
+#[cfg(feature = "ollama")]
 mod ollama;
 mod ops;
 mod profile;
@@ -29,6 +30,7 @@ pub use model::{
     RunState, RunView, SendRequest, SendResponse, SessionId, SessionSnapshot, StopRequest,
     StopResponse,
 };
+#[cfg(feature = "ollama")]
 pub use ollama::OllamaAdapter;
 pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,

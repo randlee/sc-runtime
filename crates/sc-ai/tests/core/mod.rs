@@ -8,6 +8,7 @@ use sc_storage::{StorageRow, Transactional};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 mod codex;
+#[cfg(feature = "ollama")]
 mod ollama;
 
 struct Observer;

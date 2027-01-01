@@ -307,3 +307,105 @@ async fn native_errors_are_typed_and_do_not_expose_payloads() {
         crate::error::COMMAND_CONFLICT
     );
 }
+
+#[tokio::test]
+async fn check_times_out_after_server_receives_request() {
+    let _guard = hexide_testing::HangGuard::new();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let (seen, received) = oneshot::channel();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut bytes = [0; 1024];
+        assert!(socket.read(&mut bytes).await.unwrap() > 0);
+        seen.send(()).unwrap();
+        std::future::pending::<()>().await;
+    });
+    let adapter = OllamaAdapter::new(Some(&endpoint)).unwrap();
+    let check = tokio::spawn(async move { adapter.check(&profile()).await });
+    received.await.unwrap();
+    tokio::time::pause();
+    tokio::time::advance(CHECK_TIMEOUT).await;
+    let error = check.await.unwrap().unwrap_err();
+    assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+    assert!(
+        std::error::Error::source(&error)
+            .unwrap()
+            .downcast_ref::<reqwest::Error>()
+            .unwrap()
+            .is_timeout()
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn stalled_chat_times_out_after_last_chunk() {
+    let _guard = hexide_testing::HangGuard::new();
+    let (disconnected, observed) = oneshot::channel();
+    let stub = Stub::new(
+        vec![Plan {
+            chunks: vec![record("partial", false)],
+            disconnected: Some(disconnected),
+        }],
+        200,
+    )
+    .await;
+    use futures::StreamExt;
+    use std::future::Future;
+    use std::task::Poll;
+    let adapter = stub.adapter();
+    let response = adapter
+        .client
+        .post(adapter.url("/api/chat").unwrap())
+        .json(&serde_json::json!({"model":"fixture-model"}))
+        .send()
+        .await
+        .unwrap();
+    let mut stream = response.bytes_stream();
+    assert!(stream.next().await.unwrap().unwrap().starts_with(b"{"));
+    tokio::time::pause();
+    let (pending, ready) = oneshot::channel();
+    let read = tokio::spawn(async move {
+        let next = stream.next();
+        tokio::pin!(next);
+        let mut pending = Some(pending);
+        std::future::poll_fn(|cx| match next.as_mut().poll(cx) {
+            Poll::Pending => {
+                if let Some(pending) = pending.take() {
+                    pending.send(()).unwrap();
+                }
+                Poll::Pending
+            }
+            Poll::Ready(result) => Poll::Ready(result),
+        })
+        .await
+    });
+    ready.await.unwrap();
+    tokio::time::advance(READ_TIMEOUT).await;
+    assert!(read.await.unwrap().unwrap().unwrap_err().is_timeout());
+    observed.await.unwrap();
+}
+
+#[test]
+fn decoder_keeps_server_error_detail_and_json_cause() {
+    let (sink, _) = event_channel();
+    let error = wire::Decoder::default()
+        .push(b"{\"error\":\"model rejected\"}\n", &sink)
+        .unwrap_err();
+    assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+    assert!(
+        error
+            .fields()
+            .details
+            .iter()
+            .any(|(key, value)| *key == "backend_error" && value.to_json() == "\"model rejected\"")
+    );
+    let error = wire::Decoder::default()
+        .push(b"{bad}\n", &sink)
+        .unwrap_err();
+    assert!(
+        std::error::Error::source(&error)
+            .unwrap()
+            .is::<serde_json::Error>()
+    );
+}
