@@ -1,7 +1,7 @@
 //! Application composition for optional sc-ai support.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{Path as RoutePath, Query, State};
