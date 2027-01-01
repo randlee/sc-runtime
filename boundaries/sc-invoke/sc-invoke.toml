@@ -18,7 +18,7 @@ roots = []
 [dependencies]
 allowed_dependents = ["sc-cron", "monty-invoke", "sc-ai"]
 allowed_dev_dependents = ["sc-cron-sqlite-tests"]
-allowed_dependencies = ["async-trait", "process-wrap", "sc-error", "serde", "serde_json", "tokio", "tokio-util"]
+allowed_dependencies = ["async-trait", "libc", "process-wrap", "sc-error", "serde", "serde_json", "tokio", "tokio-util"]
 allowed_dev_dependencies = ["hexide-testing", "tempfile"]
 forbidden_edges = []
 
