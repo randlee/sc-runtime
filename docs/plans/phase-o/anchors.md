@@ -7,7 +7,7 @@ Intent: `docs/plans/phase-o/intent.md`
 | ID | Status | Summary | Stated |
 | --- | --- | --- | --- |
 | ANC-001 | locked | Claude Code backend via claude -p stream-json | 2027-01-01 |
-| ANC-002 | locked | documented Claude interfaces only | 2027-01-01 |
+| ANC-002 | locked | documented Claude interfaces plus the can_use_tool approval exchange | 2027-01-01 |
 | ANC-003 | locked | ULID-derived UUID native session ids | 2027-01-01 |
 | ANC-004 | locked | per-harness permission mode in sc-config; auto-approve | 2027-01-01 |
 | ANC-005 | locked | typed sign-in error before run | 2027-01-01 |
@@ -32,13 +32,15 @@ Deterministic check to pair with the development gate: grep -rn 'stream-json' cr
 
 ## ANC-002
 
-Anchor: The Claude Code adapter MUST NOT send or parse control_request or control_response messages; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.
+Anchor: The Claude Code adapter MUST NOT send or parse any control_request or control_response message except the can_use_tool control_request and its control_response, which carry approvals in Claude's output stream; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.
 
 > 2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol)
 
-Said by Rand, phase-o intake 2027-01-01, 2027-01-01. Status: locked. Version 1.
+> v2: yes:  allows the single can_use_tool approval exchange in Claude's output stream
 
-Summary: documented Claude interfaces only
+Said by Rand, phase-o intake 2027-01-01; amended by Rand 2027-01-01 (run-phase-o.4). Status: locked. Version 2.
+
+Summary: documented Claude interfaces plus the can_use_tool approval exchange
 
 Scope: beads touching crates/sc-ai/src/claude/**
 

@@ -41,21 +41,21 @@
       "id": "ANC-002",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "The Claude Code adapter MUST NOT send or parse control_request or control_response messages; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.",
-      "quote": "2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol)",
+      "statement": "The Claude Code adapter MUST NOT send or parse any control_request or control_response message except the can_use_tool control_request and its control_response, which carry approvals in Claude's output stream; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.",
+      "quote": "2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol) | v2: yes:  allows the single can_use_tool approval exchange in Claude's output stream",
       "kind": "prohibition",
       "stated_by": "Rand",
       "stated_at": "2027-01-01",
       "context": "phase-o intake 2027-01-01",
-      "summary": "documented Claude interfaces only",
+      "summary": "documented Claude interfaces plus the can_use_tool approval exchange",
       "scope": "beads touching crates/sc-ai/src/claude/**",
-      "deterministic_check": "grep -rn 'control_request\\|control_response' crates/sc-ai/src returns nothing",
+      "deterministic_check": "grep -rn 'control_request\\|control_response' crates/sc-ai/src matches only the can_use_tool approval exchange",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -67,6 +67,11 @@
         {
           "at": "2027-01-01T22:36:28+00:00",
           "event": "created",
+          "status": "locked"
+        },
+        {
+          "at": "2027-01-01T23:30:00+00:00",
+          "event": "amended by owner (run-phase-o.4)",
           "status": "locked"
         }
       ]
