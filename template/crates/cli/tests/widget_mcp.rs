@@ -24,18 +24,10 @@ async fn exercise() {
                         serde_json::from_str(include_str!("../../../config/default.json"))
                             .map_err(|error| sc_error::standard::err_internal(error.to_string()))?;
                     let ai_config = config["ai"].clone();
-                    let ai = daemon::ai::open(
-                        &stores,
-                        &ai_config,
-                        daemon::ai::ProfileOverrides::default(),
-                    )
-                    .await?;
-                    let profiles = daemon::ai::profiles(&ai_config)?;
-                    let doctors = sc_command::Doctors::new(daemon::ai::doctor_skip(&ai_config)?)
-                        .register(ai.clone())
-                        .register(daemon::ai::ConfigDoctor::new("config"))
-                        .register(daemon::ai::ProfileCheck::new(profiles.len()))
-                        .clone();
+                    let (ai, doctors) = daemon::ai::compose(
+                        &stores, &ai_config, daemon::ai::ProfileOverrides::default(),
+                        std::path::Path::new("config"),
+                    ).await?;
                     (ai, doctors, tokio_util::sync::CancellationToken::new())
                 };
                 #[cfg(feature = "scripts")]

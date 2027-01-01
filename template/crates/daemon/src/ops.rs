@@ -89,12 +89,24 @@ macro_rules! bind {
     };
 }
 
-fn registrations(
+pub(crate) fn registrations(
     stores: Binding<Stores>,
     #[cfg(feature = "scripts")] scripts: Binding<std::sync::Arc<service::scripts::Scripts>>,
     #[cfg(feature = "cron")] cron: Option<(Binding<crate::cron::Scheduler>, Vec<String>)>,
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai: Option<(Binding<crate::ai::Service>, sc_command::Doctors)>,
 ) -> Result<Built<crate::Server>, Error> {
+    {% if ai %}#[cfg(any(feature = "ai", feature = "cron"))]{% else %}#[cfg(feature = "cron")]{% endif %}
+    let doctors = {
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        let doctors = ai.as_ref().map(|(_, doctors)| doctors.clone()).unwrap_or_default();
+        {% if ai %}#[cfg(not(feature = "ai"))]{% else %}#[cfg(feature = "cron")]{% endif %}
+        let doctors = sc_command::Doctors::default();
+        #[cfg(feature = "cron")]
+        if let Some((Binding::Live(scheduler), _)) = &cron {
+            doctors.register(scheduler.clone());
+        }
+        doctors
+    };
     let mut ops = Ops::new();
     ops.add(
         api_types::WIDGET_CREATE,
@@ -141,13 +153,14 @@ fn registrations(
         },
     );
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    if let Some((ai, doctors)) = ai {
+    if let Some((ai, _)) = ai {
         match ai {
             Binding::Live(ai) => sc_ai::register(&mut ops, surfaces(), ai)?,
             Binding::Describe => register_ai_descriptions(&mut ops, Binding::Describe),
         }
-        doctors.add_to(&mut ops)?;
     }
+    {% if ai %}#[cfg(any(feature = "ai", feature = "cron"))]{% else %}#[cfg(feature = "cron")]{% endif %}
+    doctors.add_to(&mut ops)?;
     let built = ops.build()?;
     #[cfg(feature = "mcp-app")]
     let built = {
@@ -212,6 +225,14 @@ mod tests {
     #[test]
     fn ops_build_succeeds() {
         super::describe().expect("all enabled operations register together");
+    }
+
+    #[cfg(feature = "cron")]
+    #[test]
+    fn cron_exposes_doctor_without_requiring_ai() {
+        let (openapi, _) = super::describe().expect("operation registration");
+        let path = sc_command::op_path("system.doctor").expect("valid operation");
+        assert!(openapi.paths.paths.contains_key(&path));
     }
 
     #[test]

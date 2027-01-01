@@ -3,13 +3,20 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Create an AI session.
 pub const AI_CREATE: sc_command::OpName = sc_command::OpName::new("ai.create").unwrap();
+/// Send a message to an AI session.
 pub const AI_SEND: sc_command::OpName = sc_command::OpName::new("ai.send").unwrap();
+/// Stop an AI session.
 pub const AI_STOP: sc_command::OpName = sc_command::OpName::new("ai.stop").unwrap();
+/// Submit an approval decision.
 pub const AI_DECIDE: sc_command::OpName = sc_command::OpName::new("ai.decide").unwrap();
+/// List events after a cursor.
 pub const AI_EVENTS_AFTER: sc_command::OpName =
     sc_command::OpName::new("ai.events_after").unwrap();
+/// List configured AI profiles.
 pub const AI_PROFILES: sc_command::OpName = sc_command::OpName::new("ai.profiles").unwrap();
+/// Run registered diagnostic checks.
 pub const SYSTEM_DOCTOR: sc_command::OpName = sc_command::OpName::new("system.doctor").unwrap();
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

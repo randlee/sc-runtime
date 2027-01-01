@@ -43,6 +43,7 @@ impl AiHost for Host {
     }
 }
 
+/// Builds the AI event-stream routes and their OpenAPI description.
 pub fn routes(ai: Service, drain: tokio_util::sync::CancellationToken) -> utoipa_axum::router::OpenApiRouter {
     use utoipa::OpenApi;
     #[derive(OpenApi)]
@@ -107,16 +108,18 @@ fn same_origin(headers: &HeaderMap) -> bool {
     !authority.is_empty() && !authority.contains('/') && authority.eq_ignore_ascii_case(host)
 }
 
-/// Creates AI state over the selected application database.
+/// Composes AI state and its diagnostic checks over the application database.
 ///
 /// # Errors
 /// Returns a configuration, environment-source, or recovery error.
-pub async fn open(
+pub async fn compose(
     stores: &service::Stores,
     config: &serde_json::Value,
     overrides: ProfileOverrides,
-) -> Result<Service, sc_error::Error> {
+    config_dir: &Path,
+) -> Result<(Service, sc_command::Doctors), sc_error::Error> {
     let mut profiles = profiles(config)?;
+    let profile_count = profiles.len();
     apply_profile_overrides(&mut profiles, overrides)?;
     let mut adapters = AdapterRegistry::new()
         .with(BackendName::new("codex"), std::sync::Arc::new(CodexAdapter));
@@ -126,7 +129,12 @@ pub async fn open(
     );
     // Add consumer-owned backend adapters here before constructing Ai.
     let sources = env_sources()?;
-    Ai::new(stores.ai_store(), profiles, adapters, sources, std::sync::Arc::new(Host)).await
+    let ai = Ai::new(stores.ai_store(), profiles, adapters, sources, std::sync::Arc::new(Host)).await?;
+    let doctors = sc_command::Doctors::new(doctor_skip(config)?);
+    doctors.register(ai.clone())
+        .register(ConfigDoctor::new(config_dir))
+        .register(ProfileCheck::new(profile_count));
+    Ok((ai, doctors))
 }
 
 fn env_sources() -> Result<EnvSources, sc_error::Error> {
@@ -206,6 +214,10 @@ fn apply_profile_overrides(
     Ok(())
 }
 
+/// Reads the configured names of diagnostic checks to skip.
+///
+/// # Errors
+/// Returns an error if the skip list is invalid.
 pub fn doctor_skip(config: &serde_json::Value) -> Result<Vec<String>, sc_error::Error> {
     match config.get("skip_checks") {
         None => Ok(Vec::new()),
@@ -214,9 +226,11 @@ pub fn doctor_skip(config: &serde_json::Value) -> Result<Vec<String>, sc_error::
     }
 }
 
+/// Checks that configuration can be loaded from its actual directory.
 #[derive(Clone)]
 pub struct ConfigDoctor { config_dir: PathBuf }
 impl ConfigDoctor {
+    /// Creates a configuration check for the given directory.
     pub fn new(config_dir: impl Into<PathBuf>) -> Self { Self { config_dir: config_dir.into() } }
 }
 impl sc_command::Doctor for ConfigDoctor {
@@ -234,8 +248,10 @@ impl sc_command::Doctor for ConfigDoctor {
     }
 }
 
+/// Reports whether AI profiles are configured.
 pub struct ProfileCheck { profiles: usize }
-impl ProfileCheck { pub fn new(profiles: usize) -> Self { Self { profiles } } }
+impl ProfileCheck { /// Creates a check for the configured profile count.
+    pub fn new(profiles: usize) -> Self { Self { profiles } } }
 impl sc_command::Doctor for ProfileCheck {
     fn name(&self) -> &str { "ai.profiles_configured" }
     fn check(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Vec<sc_command::Finding>> + Send + '_>> {
@@ -252,6 +268,37 @@ impl sc_command::Doctor for ProfileCheck {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    {% if db == "sqlite" %}
+    #[tokio::test]
+    async fn compose_registers_the_profile_count_and_actual_config_directory() {
+        let root = tempfile::tempdir().expect("project directory");
+        let directory = root.path().join("custom-config");
+        std::fs::create_dir_all(&directory).expect("config directory");
+        std::fs::write(directory.join("default.json"), include_str!("../../../config/default.json"))
+            .expect("config file");
+        let stores = service::Stores::open(root.path().join("app.db")).await.expect("stores");
+        let config = serde_json::json!({"profiles":{"local":{"backend":"codex","launch":{}}}});
+        let (_, doctors) = compose(&stores, &config, ProfileOverrides::default(), &directory)
+            .await.expect("AI composition");
+        let findings = doctors.run(sc_command::DoctorRequest { skip: vec!["ai".into()] }).await;
+        assert!(findings.iter().any(|finding| finding.message == "1 AI profiles configured"));
+        assert!(findings.iter().any(|finding| finding.message == "daemon configuration resolves"));
+    }
+    {% endif %}
+
+    #[tokio::test]
+    async fn config_doctor_reads_the_supplied_nondefault_directory() {
+        use sc_command::Doctor;
+        let root = tempfile::tempdir().expect("project directory");
+        let directory = root.path().join("custom-config");
+        std::fs::create_dir_all(&directory).expect("config directory");
+        std::fs::write(directory.join("default.json"), include_str!("../../../config/default.json"))
+            .expect("config file");
+        let findings = ConfigDoctor::new(&directory).check().await;
+        assert_eq!(findings[0].level, sc_command::DoctorLevel::Ok);
+        assert_eq!(findings[0].message, "daemon configuration resolves");
+    }
 
     #[tokio::test]
     async fn environment_source_inclusion_chain_is_map_then_dotenv_then_config() {

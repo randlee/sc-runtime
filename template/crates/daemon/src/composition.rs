@@ -54,14 +54,18 @@ pub async fn run(
     config: &crate::AppConfig,
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
+    config_dir: &Path,
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
+    let _ = config_dir;
     run_inner(
         config,
         transport_name,
         observability,
         shutdown,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        config_dir,
         {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
         crate::ai::ProfileOverrides::default(),
         on_bound,
@@ -74,6 +78,7 @@ async fn run_inner(
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
     shutdown: CancellationToken,
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} config_dir: &Path,
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %} ai_overrides: crate::ai::ProfileOverrides,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
@@ -94,6 +99,8 @@ async fn run_inner(
     let cron_cancel = shutdown.child_token();
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     let ai_config = config.ai.clone();
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    let config_dir = config_dir.to_path_buf();
     {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
     let ai_drain = shutdown.child_token();
     #[cfg(feature = "cron")]
@@ -118,18 +125,7 @@ async fn run_inner(
                         .and_then(crate::scripts::build)
                         .map(std::sync::Arc::new)?;
                 {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                let ai = crate::ai::open(&stores, &ai_config, ai_overrides).await?;
-                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                let ai_profiles = crate::ai::profiles(&ai_config)?.len();
-                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                let doctors = {
-                    let skip = crate::ai::doctor_skip(&ai_config)?;
-                    sc_command::Doctors::new(skip)
-                        .register(ai.clone())
-                        .register(crate::ai::ConfigDoctor::new("config"))
-                        .register(crate::ai::ProfileCheck::new(ai_profiles))
-                        .clone()
-                };
+                let (ai, doctors) = crate::ai::compose(&stores, &ai_config, ai_overrides, &config_dir).await?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
                 let state = RuntimeStores::new(
@@ -239,9 +235,10 @@ pub async fn start(
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
-    let mut config = load_config(Path::new("config"), std::env::vars_os().collect())?;
+    let config_dir = Path::new("config");
+    let mut config = load_config(config_dir, std::env::vars_os().collect())?;
     config.daemon.endpoint_flag = endpoint_flag;
-    resolve_ui_dir(&mut config, Path::new("config"))?;
+    resolve_ui_dir(&mut config, config_dir)?;
     let transport_name =
         sc_transport::AppName::new(crate::APP_NAME).map_err(|error| transport_error(&error))?;
     let log_root = config.logging.log_root.clone().map_or_else(
@@ -262,6 +259,8 @@ pub async fn start(
         &transport_name,
         &observability,
         shutdown,
+        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+        config_dir,
         {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
         ai_overrides,
         on_bound,
@@ -946,6 +945,7 @@ mod startup_tests {
             &config,
             &app,
             &observability,
+            &config_dir,
             stop.clone(),
             move |address| {
                 let _ = bound.send(address);

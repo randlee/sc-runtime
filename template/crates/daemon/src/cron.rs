@@ -621,6 +621,31 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn registered_cron_doctor_checks_stored_schedules() {
+        use axum::{body::{Body, to_bytes}, http::Request};
+        use tower::ServiceExt;
+        let (cron, allow) = open_with_config(serde_json::json!({}));
+        let built = crate::ops::registrations(
+            crate::ops::Binding::Describe,
+            #[cfg(feature = "scripts")]
+            crate::ops::Binding::Describe,
+            Some((crate::ops::Binding::Live(cron), allow)),
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            None,
+        ).expect("operation registration");
+        let (router, _) = built.http.split_for_parts();
+        let response = router.with_state(()).oneshot(
+            Request::post("/ops/system.doctor").header("content-type", "application/json")
+                .body(Body::from("{}" )).expect("request")
+        ).await.expect("response");
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let body = to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let value: serde_json::Value = serde_json::from_slice(&body).expect("JSON response");
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["data"][0]["message"], "Cron checked 0 saved schedules.");
+    }
+
     async fn run_job(cron: &sc_cron::Cron<SharedDb>, kind: &str, spec: Value) -> Value {
         let added = add(
             cron.clone(),
