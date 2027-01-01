@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+.sc-ai-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--ui-text);
+}
+
+.sc-ai-panel__header,
+.sc-ai-panel__controls,
+.sc-ai-panel__approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sc-ai-panel__header {
+  justify-content: space-between;
+}
+
+.sc-ai-panel__transcript {
+  max-height: min(60vh, 36rem);
+  min-height: 12rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.5rem;
+}
+
+.sc-ai-panel__message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sc-ai-panel__message + .sc-ai-panel__message,
+.sc-ai-panel__activity + .sc-ai-panel__activity {
+  margin-top: 0.75rem;
+}
+
+.sc-ai-panel__activity {
+  border-inline-start: 2px solid var(--ui-border-accented);
+  padding-inline-start: 0.75rem;
+}
+
+.sc-ai-panel__compose {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sc-ai-panel__error {
+  color: var(--ui-color-error-600);
+}
+
+@media (max-width: 40rem) {
+  .sc-ai-panel__header,
+  .sc-ai-panel__controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

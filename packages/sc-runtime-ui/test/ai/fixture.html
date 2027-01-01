@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI panel fixture</title>
+    <style>
+      body {
+        margin: 23px;
+        height: 100vh;
+        color: rgb(12, 34, 56);
+        font:
+          17px/1.4 Georgia,
+          serif;
+      }
+      #outside-page {
+        position: fixed;
+        inset: 12px auto auto 14px;
+        color: rgb(12, 34, 56);
+        font: inherit;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="outside-page">Non-panel page content</main>
+    <button id="open-panel" type="button">Open AI panel</button>
+    <div id="ai-root"></div>
+    <script type="module" src="/test/ai/fixture.ts"></script>
+  </body>
+</html>
