@@ -21,7 +21,7 @@ async fn every_route_response_matches_declared_schema() {
         #[cfg(feature = "scripts")]
         project.scripts.clone(),
         #[cfg(feature = "cron")]
-        Some(project.cron.clone()),
+        Some((project.cron.clone(), project.cron_allow_process.clone())),
     )
     .expect("operations");
     let get_id = seed(&project.stores, "get").await;

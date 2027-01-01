@@ -4,7 +4,7 @@ owner_crate_path = "sc_ai"
 name = "sc-ai"
 
 [public]
-facade = "error, Ai, AiHost, AdapterRegistry, AiStore, AiError, AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EventSink, EventStream, Opened, RunOutcome, RunStart, SessionBinding, event_channel, MAX_TEXT_BYTES, EVENT_CAPACITY, FixtureAdapter, Profile, Session, Run, Event, Approval, SessionId, RunId, ApprovalId, RequestId, DecisionToken, BackendName, Capabilities, RunState, ApprovalKind, ApprovalState, Decision, EVENT_VERSION, Role, Message, CreateRequest, ApprovalView, RunView, SessionSnapshot, SendRequest, SendResponse, StopRequest, StopResponse, DecideRequest, DecideResponse, EventsAfterRequest, EventPayload, ProfileView, EventsPage, register, AI_CREATE, AI_SEND, AI_STOP, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, DEFAULT_PAGE, MAX_PAGE, SQLITE_SCHEMA, POSTGRES_SCHEMA, MYSQL_SCHEMA"
+facade = "error, OllamaAdapter, Ai, AiHost, AdapterRegistry, AiStore, AiError, AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EventSink, EventStream, Opened, RunOutcome, RunStart, SessionBinding, event_channel, MAX_TEXT_BYTES, EVENT_CAPACITY, FixtureAdapter, Profile, Session, Run, Event, Approval, SessionId, RunId, ApprovalId, RequestId, DecisionToken, BackendName, Capabilities, RunState, ApprovalKind, ApprovalState, Decision, EVENT_VERSION, Role, Message, CreateRequest, ApprovalView, RunView, SessionSnapshot, SendRequest, SendResponse, StopRequest, StopResponse, DecideRequest, DecideResponse, EventsAfterRequest, EventPayload, ProfileView, EventsPage, register, AI_CREATE, AI_SEND, AI_STOP, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, DEFAULT_PAGE, MAX_PAGE, SQLITE_SCHEMA, POSTGRES_SCHEMA, MYSQL_SCHEMA"
 notes = "FixtureAdapter is compiled only for test-util. All production AI code is in this optional crate; no server feature."
 
 [implementation]
@@ -19,8 +19,8 @@ roots = []
 [dependencies]
 allowed_dependents = []
 allowed_dev_dependents = []
-allowed_dependencies = ["sc-error", "sc-storage", "sc-command", "sc-invoke", "async-trait", "serde", "serde_json", "tokio", "schemars", "utoipa"]
-allowed_dev_dependencies = ["sc-runtime-db-sqlite", "tempfile", "futures", "hexide-testing", "sc-runtime-db-sqlx", "sqlx"]
+allowed_dependencies = ["sc-error", "sc-storage", "sc-command", "sc-invoke", "async-trait", "serde", "serde_json", "tokio", "schemars", "utoipa", "reqwest", "futures", "tokio-util"]
+allowed_dev_dependencies = ["sc-runtime-db-sqlite", "tempfile", "hexide-testing", "sc-runtime-db-sqlx", "sqlx"]
 forbidden_edges = ["sc-ai -> rusqlite", "sc-ai -> sqlx"]
 
 [references]

@@ -1,13 +1,9 @@
 //! Saved schedule diagnostics. [REQ-CRON-0126, ANC-014]
-use crate::{Cron, Schedule, validate_repo_cwd};
+use crate::{Cron, Schedule, validate_cwd};
 use sc_command::{Doctor, DoctorLevel, Finding};
 use sc_invoke::{Env, EnvSourceName, EnvSources};
 use sc_storage::{Transactional, Writer};
-use std::{
-    future::Future,
-    path::{Path, PathBuf},
-    pin::Pin,
-};
+use std::{future::Future, path::Path, pin::Pin};
 
 /// Register with `doctors.register(cron.clone())` to check every stored job,
 /// including disabled jobs, without invoking it or revealing environment values.
@@ -65,7 +61,7 @@ async fn inspect(row: &Schedule, sources: &EnvSources) -> Vec<String> {
         if selected.is_none() {
             problems.push("environment source is not registered".into());
         }
-        match validate_repo_cwd(spec).await {
+        match validate_cwd(spec, true).await {
             Err(_) => problems.push("cwd is missing or outside a Git work tree".into()),
             Ok(cwd) => {
                 if let Some(source) = selected
@@ -85,15 +81,10 @@ async fn inspect(row: &Schedule, sources: &EnvSources) -> Vec<String> {
                 }
             }
         }
-    } else if let Some(cwd) = spec.get("cwd").filter(|value| !value.is_null()) {
-        let path = PathBuf::from(cwd.as_str().unwrap_or_default());
-        if !path.is_absolute()
-            || !tokio::task::spawn_blocking(move || path.is_dir())
-                .await
-                .unwrap_or(false)
-        {
-            problems.push("cwd is missing or not an absolute directory".into());
-        }
+    } else if spec.get("cwd").is_some_and(|cwd| !cwd.is_null())
+        && validate_cwd(spec, false).await.is_err()
+    {
+        problems.push("cwd is missing or not an absolute directory".into());
     }
     for key in &row.env_passthrough {
         if key.is_empty() || key.contains(['=', '\0']) {

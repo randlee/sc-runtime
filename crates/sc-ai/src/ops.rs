@@ -19,7 +19,7 @@ use std::{
     pin::Pin,
     sync::{Arc, Mutex},
 };
-use tokio::sync::{Mutex as AsyncMutex, Notify, oneshot};
+use tokio::sync::{Mutex as AsyncMutex, Notify, oneshot, watch};
 
 pub const AI_CREATE: &str = "ai.create";
 pub const AI_SEND: &str = "ai.send";
@@ -59,6 +59,7 @@ struct Live {
 
 pub struct Ai<S> {
     store: Arc<S>,
+    pub(crate) events: watch::Sender<u64>,
     profiles: Arc<BTreeMap<String, Profile>>,
     adapters: AdapterRegistry,
     sources: sc_invoke::EnvSources,
@@ -69,6 +70,7 @@ impl<S> Clone for Ai<S> {
     fn clone(&self) -> Self {
         Self {
             store: Arc::clone(&self.store),
+            events: self.events.clone(),
             profiles: Arc::clone(&self.profiles),
             adapters: self.adapters.clone(),
             sources: self.sources.clone(),
@@ -94,9 +96,13 @@ impl<S: AiStore> Ai<S> {
         data: D,
         mut produce: impl for<'t> FnMut(&'t mut S::Tx, D) -> TxResult<'t, R> + Send,
     ) -> Result<R, Error> {
-        self.store
+        let result = self
+            .store
             .transaction(move |tx| produce(tx, data.clone()))
-            .await
+            .await?;
+        self.events
+            .send_modify(|version| *version = version.wrapping_add(1));
+        Ok(result)
     }
     /// Validate profiles and recover unfinished work without redispatching it.
     pub async fn new(
@@ -116,6 +122,7 @@ impl<S: AiStore> Ai<S> {
         }
         let ai = Self {
             store: Arc::new(store),
+            events: watch::channel(0).0,
             profiles: Arc::new(profiles),
             adapters,
             sources,
@@ -158,9 +165,10 @@ impl<S: AiStore> Ai<S> {
             .profiles
             .get(&request.profile)
             .ok_or_else(|| profile_not_found(&request.profile))?;
-        if self.adapters.get(&profile.backend).is_none() {
-            return Err(backend_unavailable(profile.backend.as_str()));
-        }
+        self.adapters
+            .get(&profile.backend)
+            .ok_or_else(|| backend_unavailable(profile.backend.as_str()))?
+            .validate_profile(profile)?;
         let template = Session {
             id: SessionId(0),
             request_id: request.request_id.clone(),

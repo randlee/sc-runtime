@@ -9,6 +9,14 @@ Profiles require a registered backend name. Optional launch settings live in
 `sc_invoke::LaunchSpec`; its environment values and arguments are redacted in
 Debug. Register named environment sources before constructing `Ai`.
 
+Ollama profiles select a `model`. Register `OllamaAdapter::new(None)?` for the
+local endpoint (`http://127.0.0.1:11434`), or pass `Some(endpoint)` for another
+server. One adapter serves multiple model profiles. Missing models fail with
+`AI.MODEL_MISSING`; reachability checks use the native `/api/show` endpoint.
+Each `/api/chat` request contains completed turns and the current message.
+Stop closes the active HTTP response and retains committed partial text; it
+does not claim that the remote server stopped inference.
+
 ```no_run
 use std::{collections::BTreeMap, sync::Arc};
 use sc_ai::{AdapterRegistry, Ai, AiHost, AiStore, Profile};
@@ -46,3 +54,10 @@ redispatches stored work.
 The `test-util` feature exposes `FixtureAdapter` for controlled tests. Its
 results prove fixture behavior; real backend protocol and deployment tests
 remain the responsibility of the corresponding adapter.
+
+The application mounts `GET /ai/sessions/{session_id}/events` as a project
+route and checks that Origin and Host match its own origin. The cursor is the
+`Last-Event-ID` header, falling back to `?cursor=` and then zero. Each event
+is an SSE frame with `id` equal to its sequence, `event: ai.event`, and `data`
+containing the Event JSON object with one added top-level `version` field equal
+to `EVENT_VERSION`; there is no envelope. Clients reconnect with their last event id. The event stream ends on runtime drain.

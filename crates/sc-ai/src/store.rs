@@ -167,7 +167,15 @@ pub(crate) async fn append_in(
         at_ms,
         payload,
     })
-    .await?;
+    .await
+    .map_err(|error| {
+        // Event's only constraint is its generated sequence PK: a collision is allocation contention.
+        if error.code() == sc_storage::codes::CONSTRAINT {
+            sc_storage::codes::write_conflict("AI event sequence allocation").with_source(error)
+        } else {
+            error
+        }
+    })?;
     tx.upsert(&session).await?;
     Ok(session.last_seq)
 }
