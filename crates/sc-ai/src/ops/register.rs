@@ -1,5 +1,16 @@
 use super::*;
 
+/// Lists configured AI profiles and the capabilities of each backend.
+#[derive(serde::Deserialize, utoipa::ToSchema, schemars::JsonSchema)]
+struct ListProfiles;
+
+impl<S: AiStore> Ai<S> {
+    async fn list_profiles(&self, _: ListProfiles) -> Result<Vec<ProfileView>, Error> {
+        self.profiles(()).await
+    }
+}
+
+/// Configured AI profiles available for new sessions.
 #[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
 #[serde(transparent)]
 struct AiProfiles(Vec<ProfileView>);
@@ -46,7 +57,14 @@ macro_rules! ai_operations {
             events_after,
             std::convert::identity
         );
-        $bind!(AI_PROFILES, ReadOnly, (), AiProfiles, profiles, AiProfiles);
+        $bind!(
+            AI_PROFILES,
+            ReadOnly,
+            ListProfiles,
+            AiProfiles,
+            list_profiles,
+            AiProfiles
+        );
     };
 }
 
