@@ -41,8 +41,8 @@
       "id": "ANC-002",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "The Claude Code adapter MUST NOT send or parse any control_request or control_response message except the can_use_tool control_request and its control_response, which carry approvals in Claude's output stream; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.",
-      "quote": "2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol) | v2: yes:  allows the single can_use_tool approval exchange in Claude's output stream",
+      "statement": "The Claude Code adapter MUST NOT send or parse any control_request or control_response message except the can_use_tool control_request and its control_response, which carry approvals in Claude's output stream; it MUST use only stream-json messages, --input-format stream-json, --output-format stream-json, --verbose, --include-partial-messages, --model, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.",
+      "quote": "2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol) | v2: yes:  allows the single can_use_tool approval exchange in Claude's output stream | v3: 1. yes (to: add --input-format stream-json, --output-format stream-json, --verbose, --include-partial-messages and --model by name)",
       "kind": "prohibition",
       "stated_by": "Rand",
       "stated_at": "2027-01-01",
@@ -55,7 +55,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
+      "version": 3,
       "status": "locked",
       "promoted_to": null,
       "beads": {
@@ -72,6 +72,11 @@
         {
           "at": "2027-01-01T23:30:00+00:00",
           "event": "amended by owner (run-phase-o.4)",
+          "status": "locked"
+        },
+        {
+          "at": "2027-01-01T23:50:00+00:00",
+          "event": "amended by owner (streaming flags)",
           "status": "locked"
         }
       ]

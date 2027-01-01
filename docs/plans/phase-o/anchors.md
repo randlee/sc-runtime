@@ -32,13 +32,15 @@ Deterministic check to pair with the development gate: grep -rn 'stream-json' cr
 
 ## ANC-002
 
-Anchor: The Claude Code adapter MUST NOT send or parse any control_request or control_response message except the can_use_tool control_request and its control_response, which carry approvals in Claude's output stream; it MUST use only stream-json messages, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.
+Anchor: The Claude Code adapter MUST NOT send or parse any control_request or control_response message except the can_use_tool control_request and its control_response, which carry approvals in Claude's output stream; it MUST use only stream-json messages, --input-format stream-json, --output-format stream-json, --verbose, --include-partial-messages, --model, --session-id, --resume, --permission-prompt-tool or --permission-mode, SIGINT, SIGTERM and claude auth status.
 
 > 2. yes (to: use only documented interfaces: stream-json, --session-id/--resume, --permission-prompt-tool, SIGINT/SIGTERM and claude auth status; never the undocumented control_request protocol)
 
 > v2: yes:  allows the single can_use_tool approval exchange in Claude's output stream
 
-Said by Rand, phase-o intake 2027-01-01; amended by Rand 2027-01-01 (run-phase-o.4). Status: locked. Version 2.
+> v3: 1. yes (to: add --input-format stream-json, --output-format stream-json, --verbose, --include-partial-messages and --model by name)
+
+Said by Rand, phase-o intake 2027-01-01; amended by Rand 2027-01-01 (run-phase-o.4) and again for the streaming flags. Status: locked. Version 3.
 
 Summary: documented Claude interfaces plus the can_use_tool approval exchange
 

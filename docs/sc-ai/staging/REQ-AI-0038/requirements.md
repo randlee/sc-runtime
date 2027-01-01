@@ -1,7 +1,7 @@
 # Requirement: sc-ai Claude Code backend adapter
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 **Owner:** sc-runtime maintainers
@@ -17,7 +17,7 @@
 **MUST statements:**
 
 - `sc-ai` MUST provide a Claude Code backend adapter that runs the `claude` CLI with `-p` in stream-json input and output mode as a child process spawned through `sc-invoke` session mode.
-- The Claude Code adapter MUST use only these `claude` CLI interfaces: stream-json messages, `--session-id`, `--resume`, `--permission-prompt-tool` with the value `stdio` (ask mode) or `--permission-mode`, the `can_use_tool` `control_request` in Claude's output stream and its matching `control_response`, SIGINT, SIGTERM and `claude auth status`.
+- The Claude Code adapter MUST use only these `claude` CLI interfaces: stream-json messages, `--input-format stream-json`, `--output-format stream-json`, `--verbose`, `--include-partial-messages`, `--model`, `--session-id`, `--resume`, `--permission-prompt-tool` with the value `stdio` (ask mode) or `--permission-mode`, the `can_use_tool` `control_request` in Claude's output stream and its matching `control_response`, SIGINT, SIGTERM and `claude auth status`.
 
 **MUST NOT statements:**
 
@@ -38,3 +38,4 @@ ANC-001 and ANC-002 (Rand, 2027-01-01). Spawning through `sc-invoke` keeps REQ-A
 ### Related Documents
 
 - Amendment 0.2.0 (2027-01-01): amended per ANC-002 v2 and decision D28 (Rand, 2027-01-01: "yes: allows the single can_use_tool approval exchange in Claude's output stream"). The adapter now exchanges the `can_use_tool` `control_request` and its `control_response` for approvals; every other control message stays forbidden.
+- Amendment 0.3.0 (2027-01-01): amended per ANC-002 v3 and decision D29 (Rand, 2027-01-01: "yes (to: add --input-format stream-json, --output-format stream-json, --verbose, --include-partial-messages and --model by name)"). The closed interface list in MUST statement 2 now names these flags.
