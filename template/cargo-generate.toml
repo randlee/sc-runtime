@@ -76,6 +76,7 @@ ignore = [
     "crates/cli/tests/support/follow.rs",
     "crates/cli/tests/follow_stream.rs",
     "crates/store-sqlite/migrations/0002_ai.sql",
+    "crates/store-sqlite/tests/membership-extra-tables.txt",
     "crates/store-postgres/migrations/0002_ai.sql",
     "crates/store-mysql/migrations/0002_ai.sql",
 ]

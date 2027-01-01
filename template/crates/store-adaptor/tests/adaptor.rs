@@ -8,6 +8,8 @@ use schema::{
 };
 use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 
+#[path = "../../schema/tests/common/membership_fixtures.rs"]
+mod membership_fixtures;
 #[path = "../../schema/tests/common/mod.rs"]
 mod schema_membership;
 
@@ -182,20 +184,10 @@ fn template_membership_agrees_with_the_shared_widget_layout() {
     let text = std::fs::read_to_string(path).expect("membership.toml");
     let membership = schema_membership::membership_from_toml(&text).expect("membership");
     let mut expected = vec!["widgets".to_owned()];
-    if Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../store-sqlite/migrations/0002_ai.sql")
-        .is_file()
-    {
-        expected.extend(
-            [
-                "sc_ai_sessions",
-                "sc_ai_runs",
-                "sc_ai_events",
-                "sc_ai_approvals",
-            ]
-            .map(str::to_owned),
-        );
-    }
+    expected.extend(membership_fixtures::extra_tables(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../store-sqlite/tests/membership-extra-tables.txt"),
+    ));
     assert_eq!(membership.shared(), expected);
     assert!(membership.only_in().is_empty());
 }

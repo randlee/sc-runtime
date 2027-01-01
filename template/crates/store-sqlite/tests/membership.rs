@@ -1,6 +1,8 @@
 use schema::{EngineMembership, Membership};
 use std::collections::BTreeMap;
 
+#[path = "../../schema/tests/common/membership_fixtures.rs"]
+mod membership_fixtures;
 #[path = "../../schema/tests/support/tbls.rs"]
 mod tbls;
 
@@ -72,15 +74,13 @@ async fn schema_check_fails_on_unblessed_migration() {
     std::fs::write(&snapshot, original).expect("baseline snapshot");
     let migrations = root.path().join("migrations");
     std::fs::create_dir(&migrations).expect("migration directory");
-    std::fs::copy(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/migrations/0001_widgets.sql"),
-        migrations.join("0001_widgets.sql"),
-    )
-    .expect("original migration");
-    let ai_migration =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations/0002_ai.sql");
-    if ai_migration.is_file() {
-        std::fs::copy(ai_migration, migrations.join("0002_ai.sql")).expect("AI migration");
+    let original = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    for entry in std::fs::read_dir(original).expect("original migrations") {
+        let entry = entry.expect("migration entry");
+        let path = entry.path();
+        if path.extension().is_some_and(|extension| extension == "sql") {
+            std::fs::copy(&path, migrations.join(entry.file_name())).expect("copy migration");
+        }
     }
     std::fs::write(
         migrations.join("0003_planted.sql"),
@@ -115,22 +115,11 @@ fn disagreements_reports_planted_mismatch() {
         .into_iter()
         .collect();
     let correct = tbls::configured_membership();
-    let mut actual_with_ai = actual.clone();
-    if std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("migrations/0002_ai.sql")
-        .is_file()
-    {
-        actual_with_ai.extend(
-            [
-                "sc_ai_sessions",
-                "sc_ai_runs",
-                "sc_ai_events",
-                "sc_ai_approvals",
-            ]
-            .map(String::from),
-        );
-    }
-    assert!(tbls::disagreements(&correct, "sqlite", &actual_with_ai).is_empty());
+    let mut actual_with_extra = actual.clone();
+    actual_with_extra.extend(membership_fixtures::extra_tables(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/membership-extra-tables.txt"),
+    ));
+    assert!(tbls::disagreements(&correct, "sqlite", &actual_with_extra).is_empty());
     let incorrect =
         Membership::try_new(vec!["missing".into()], BTreeMap::new()).expect("membership");
     assert_eq!(
