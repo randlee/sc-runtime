@@ -322,7 +322,8 @@ async fn check_times_out_after_server_receives_request() {
         std::future::pending::<()>().await;
     });
     let adapter = OllamaAdapter::new(Some(&endpoint)).unwrap();
-    let check = tokio::spawn(async move { adapter.check(&profile()).await });
+    let check =
+        tokio::spawn(async move { adapter.check(&profile(), &sc_invoke::Env::new()).await });
     received.await.unwrap();
     tokio::time::pause();
     tokio::time::advance(CHECK_TIMEOUT).await;
