@@ -55,7 +55,8 @@ baseline = 0
 # D38.5: +32 3.7 ollama feature gating (D43) incl. F9 gates, measured at 421455b (class a, hex-arch-1 approved); +7 QA .23 Ollama doctor message names its profile (folded into 3.7, class a)
 # D38.6: +641 3.1 Codex adapter at 4a822e1 (610 lines codex/ after directed trim + 95331c4 groundwork); planned in D11, scratch design d8c8e21 was 1347 lines; class a, hex-arch-1 approved
 # D52.1: 2885 = 2857 at .50.3 base a2b1017 (after .51 trim) + 28 sc_ai::describe (one shared six-row op list; typed describe-only binder, name validation, API docs), deletes template duplication (.39); class a, hex-arch-1 approved
-target = 2885
+# D52.2: +3 .50.3 split of ops.rs into ops/register.rs under the 1000-line file limit (mod, re-export, import lines; same crate), class a, runt measured
+target = 2888
 
 [[reduce]]
 crate = "sc-config"
