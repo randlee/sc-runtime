@@ -661,3 +661,109 @@ test("keeps panel controls reachable at a narrow desktop viewport", async ({
     page.getByRole("button", { name: "Decline request" }),
   ).toBeVisible();
 });
+
+test("live terminal events settle only their pending approvals and persist every card", async ({
+  page,
+}) => {
+  const event = (
+    seq: number,
+    runId: number,
+    kind: string,
+    data?: Record<string, unknown>,
+  ): WireEvent => ({
+    ...storedEvent(seq, kind, data),
+    run_id: runId,
+  });
+  const request = (seq: number, runId: number, id: number, summary: string) =>
+    event(seq, runId, "approval_requested", {
+      approval_id: id,
+      kind: "command",
+      summary,
+    });
+  const state: FixtureState = {
+    events: [],
+    snapshot: storedSnapshot(),
+    streamCursors: [],
+    calls: [],
+    streams: [
+      [
+        event(1, 8, "run_started"),
+        request(2, 8, 21, "Expire me"),
+        request(3, 8, 22, "Already resolved"),
+        event(4, 8, "approval_resolved", {
+          approval_id: 22,
+          decision: "approve",
+        }),
+        event(5, 9, "run_started"),
+        request(6, 9, 23, "Become unknown"),
+        event(7, 10, "run_started"),
+        request(8, 10, 24, "Stay pending"),
+      ],
+      [
+        event(9, 8, "run_finished", { state: "failed" }),
+        event(10, 9, "outcome_unknown"),
+        event(11, 10, "run_finished", { state: "completed" }),
+      ],
+      [],
+    ],
+  };
+  await installRoutes(page, state);
+  await page.goto(`${baseUrl}/test/ai/fixture.html`);
+  await page.evaluate(
+    (snapshot) =>
+      sessionStorage.setItem(
+        "sc-runtime-ui:ai-session:/api",
+        JSON.stringify(snapshot),
+      ),
+    state.snapshot,
+  );
+  await page.getByRole("button", { name: "Open AI panel" }).click();
+  const card = (summary: string) =>
+    page.getByTestId("approval-card").filter({ hasText: summary });
+  await expect(
+    card("Expire me").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(
+    card("Become unknown").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(
+    card("Already resolved").getByLabel("Approval status acknowledged"),
+  ).toBeVisible();
+  await expect(
+    card("Stay pending").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(page.getByTestId("stream-state")).toHaveText("Reconnecting");
+  await page.getByRole("button", { name: "Reconnect AI stream" }).click();
+  await expect(
+    card("Expire me").getByLabel("Approval status Expired"),
+  ).toBeVisible();
+  await expect(
+    card("Become unknown").getByLabel("Approval status Unknown"),
+  ).toBeVisible();
+  await expect(
+    card("Already resolved").getByLabel("Approval status acknowledged"),
+  ).toBeVisible();
+  await expect(
+    card("Stay pending").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(
+    card("Expire me").getByRole("button", { name: "Approve request" }),
+  ).toHaveCount(0);
+  await expect(
+    card("Become unknown").getByRole("button", { name: "Decline request" }),
+  ).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Open AI panel" }).click();
+  await expect(
+    card("Expire me").getByLabel("Approval status Expired"),
+  ).toBeVisible();
+  await expect(
+    card("Become unknown").getByLabel("Approval status Unknown"),
+  ).toBeVisible();
+  await expect(
+    card("Already resolved").getByLabel("Approval status acknowledged"),
+  ).toBeVisible();
+  await expect(
+    card("Stay pending").getByLabel("Approval status pending"),
+  ).toBeVisible();
+});
