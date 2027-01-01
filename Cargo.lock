@@ -3712,6 +3712,7 @@ dependencies = [
  "sqlx",
  "tempfile",
  "tokio",
+ "tokio-util",
  "utoipa",
 ]
 

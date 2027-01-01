@@ -11,6 +11,7 @@ mod fixture;
 mod model;
 mod ops;
 mod profile;
+mod sse;
 mod store;
 
 pub use adapter::{
