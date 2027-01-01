@@ -20,7 +20,7 @@ python = [{% if script_endpoints %}"scripts", "daemon/python"{% endif %}]
 general-db = ["daemon/general-db"]
 cron = [{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}"daemon/cron"{% endif %}]
 {% if ai %}
-ai = ["daemon/ai", "dep:futures-util"]
+ai = ["daemon/ai"]
 {% endif %}
 
 [dependencies]
@@ -33,9 +33,6 @@ sc-config.workspace = true
 sc-transport.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-{% if ai %}
-futures-util = { version = "0.3", optional = true, default-features = false, features = ["std"] }
-{% endif %}
 tokio = { workspace = true, features = ["time"] }
 
 [dev-dependencies]

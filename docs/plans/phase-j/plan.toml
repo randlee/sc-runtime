@@ -58,7 +58,8 @@ baseline = 0
 # D52.2: +3 .50.3 split of ops.rs into ops/register.rs under the 1000-line file limit (mod, re-export, import lines; same crate), class a, runt measured
 # D52.3: +4 .50 private AiProfiles payload in the shared bind list (works around Envelope<Vec<T>> component collision, run-40ra), class a, runt measured
 # D52.4: +69 = .60 rustfmt output in register.rs (+28, fixes just lint CI) + .59 required schema descriptions (+41, api_snapshots no_empty_descriptions: 12 nodes + events route); formatter and docs only, class a
-target = 2961
+# D52.5: +1 .67 shared AI_JOB_KIND constant, class a, hex-arch-1 approved
+target = 2962
 
 [[reduce]]
 crate = "sc-config"
@@ -96,7 +97,8 @@ crate = "sc-invoke"
 baseline = 476
 # pyr ruling (2026-12-31): phase-n 1.1 env sources + 1.2 session mode = 1025; hex-arch-1 reviewed (reuses spawn_tree/drain/feed/reap_killed/Capped, no copies; root cause: phase-n growth with no target set)
 # pyr ruling D36.1 (2026-12-31): +11 .26 kill-after-exit bug fix (select ordering + ESRCH classification), class a, hex-arch-1 approved
-target = 1036
+# pyr ruling D36.2 (2027-01-01): +13 .68 Session owns stdin (send_line, cancel, error mapping) replacing take_stdin, so no tokio ChildStdin leaks into sc-ai (ruthless-boundary finding, REQ-AI-0017); class a
+target = 1049
 frozen = true
 
 [[reduce]]
@@ -140,8 +142,8 @@ frozen = true
 crate = "sc-transport"
 # independent = 1045; independent includes excluded data-only constants
 baseline = 1024
-# pyr ruling D49 (2026-12-31): +67 .43 streaming Client::get_lines (REQ-TRN-0020; futures 0.3 per NFR-TRN-0001/0003), needed by .42 ai --follow; class a, hex-arch-1 approved
-target = 1091
+# pyr ruling D53.1 (2027-01-01): get_lines removed with its only consumer; target back to baseline
+target = 1024
 frozen = true
 
 [[reduce]]

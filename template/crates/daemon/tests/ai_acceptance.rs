@@ -106,25 +106,35 @@ async fn ai_http_lifecycle_reconnect_origin_policy_and_drain() -> Result<(), Box
     // Last-Event-ID takes precedence over the later query cursor. The committed replay
     // sends each event once, then the already-requested drain closes the tail.
     let drain = project.drain.clone();
-    let sse_client = sc_transport::Client::new(fixture.endpoint().clone())?
-        .with_header("last-event-id", &accepted_seq.to_string())?;
-    let path = format!("/ai/sessions/{session_id}/events?cursor={}", expected.last().expect("last event"));
-    let lines = sse_client.get_lines(&path).await?;
-    futures_util::pin_mut!(lines);
-    let first = lines.next().await.expect("first replay line")?;
+    let http = reqwest::Client::new();
+    let cursor = expected.last().expect("last event");
+    let mut replay = http
+        .get(format!("{base}/ai/sessions/{session_id}/events?cursor={cursor}"))
+        .header("last-event-id", accepted_seq.to_string())
+        .send()
+        .await?;
+    assert_eq!(replay.status(), reqwest::StatusCode::OK);
+    // HTTP chunks can split a line or contain several events.
+    let mut body = Vec::new();
+    let first = loop {
+        let chunk = replay.chunk().await?.expect("first replay line");
+        body.extend_from_slice(&chunk);
+        if let Some(end) = body.iter().position(|&byte| byte == b'\n') {
+            break std::str::from_utf8(&body[..end])?;
+        }
+    };
     assert!(first.starts_with("id: "), "{first}");
     drain.cancel();
-    let mut observed = vec![first.trim_start_matches("id: ").to_owned()];
-    while let Some(line) = lines.next().await {
-        let line = line?;
-        if let Some(id) = line.strip_prefix("id: ") {
-            observed.push(id.to_owned());
-        }
+    while let Some(chunk) = replay.chunk().await? {
+        body.extend_from_slice(&chunk);
     }
+    let observed: Vec<_> = std::str::from_utf8(&body)?
+        .lines()
+        .filter_map(|line| line.strip_prefix("id: "))
+        .collect();
     assert_eq!(observed, expected, "SSE replay must be ordered and exactly once");
 
     let host = endpoint.strip_prefix("tcp:").expect("TCP endpoint");
-    let http = reqwest::Client::new();
     let matching_origin = http
         .post(format!("{base}/ops/ai.profiles"))
         .header("origin", format!("http://{host}"))

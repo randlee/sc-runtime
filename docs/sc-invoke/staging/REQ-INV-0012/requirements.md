@@ -16,7 +16,7 @@
 
 **MUST statements:**
 
-- sc-invoke MUST expose a stdin writer that remains available for subsequent writes after a long-running session is spawned.
+- sc-invoke MUST offer a `send_line` operation on a long-running session that writes one line to the child's stdin and remains usable for subsequent lines after spawn.
 - sc-invoke MUST expose the stdout of a long-running session as a line stream.
 
 ### Rationale
@@ -27,5 +27,5 @@
 
 **Acceptance Criteria:**
 
-- [ ] A controlled child waits for input; after spawn returns, the caller uses the exposed writer to send two successive input lines, each gated by an explicit child acknowledgement, and observes both acknowledgements.
+- [ ] A controlled child waits for input; after spawn returns, the caller calls `send_line` to send two successive input lines, each gated by an explicit child acknowledgement, and observes both acknowledgements.
 - [ ] A controlled child emits two newline-terminated stdout lines; the exposed stream yields the two lines in order. The test drives child progress with explicit input and acknowledgements, without sleeps or timing assumptions.

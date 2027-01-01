@@ -41,6 +41,9 @@ pub use ops::{
 pub use profile::Profile;
 pub use store::{AiStore, Approval, Event, Run, Session};
 
+/// Job kind used to select AI session defaults in [`sc_invoke::EnvSources`].
+pub const AI_JOB_KIND: &str = "ai-session";
+
 /// SQLite schema; the application applies it on its existing writer.
 pub const SQLITE_SCHEMA: &str = include_str!("../sql/sqlite.sql");
 /// PostgreSQL schema; the application applies it on its existing writer.

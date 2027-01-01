@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::endpoint::Endpoint;
 use crate::error::TransportError;
 
-/// HTTP client for one resolved [`Endpoint`].
+/// JSON HTTP client for one resolved [`Endpoint`].
 ///
 /// `new` does not contact the daemon. `get` and `post` report an unreachable
 /// daemon as [`TransportError::DaemonNotRunning`] and do not spawn a process
@@ -60,8 +60,7 @@ impl Client {
 
     /// Sets the whole-request timeout while keeping the default connect policy.
     ///
-    /// This timeout covers sending and receiving JSON requests. It does not
-    /// apply to [`Self::get_lines`].
+    /// This timeout covers sending the request and receiving its response.
     /// `Client::new` continues to use the default request timeout unless this
     /// method is called.
     #[must_use]
@@ -156,48 +155,6 @@ impl Client {
         .await
     }
 
-    /// Streams UTF-8 lines from a successful GET, without a whole-request deadline.
-    ///
-    /// The connect timeout and default headers still apply. LF and CRLF are
-    /// removed. Empty lines and a final unterminated line are preserved.
-    /// The stream owns its response. Drop it to stop reading.
-    ///
-    /// # Errors
-    /// Connection and body failures use the same classification as [`Self::get`].
-    /// Non-2xx responses return [`TransportError::ResponseDecode`] with a bounded
-    /// preview. Invalid UTF-8 and lines over 1 MiB end the stream with that error.
-    pub async fn get_lines(
-        &self,
-        path: &str,
-    ) -> Result<
-        impl futures::Stream<Item = Result<String, sc_error::Error>> + Send + use<>,
-        sc_error::Error,
-    > {
-        let mut response = self
-            .send(self.http.get(request_url(&self.base, path)))
-            .await?;
-        let status = response.status();
-        if !status.is_success() {
-            let mut preview = Vec::new();
-            while preview.len() <= BODY_PREVIEW_LIMIT {
-                let Some(chunk) = response
-                    .chunk()
-                    .await
-                    .map_err(|e| classify(&self.endpoint, e))?
-                else {
-                    break;
-                };
-                preview.extend(chunk.iter().take(BODY_PREVIEW_LIMIT + 1 - preview.len()));
-            }
-            return Err(TransportError::response_decode(
-                status.as_u16(),
-                status.to_string(),
-                body_preview(&preview),
-            ));
-        }
-        Ok(response_lines(response, self.endpoint.clone()))
-    }
-
     /// Sends a GET with a controlled whole-request expiry in integration tests.
     ///
     /// # Errors
@@ -244,18 +201,12 @@ impl Client {
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, sc_error::Error> {
-        read_json(&self.endpoint, self.send(request).await?).await
-    }
-
-    async fn send(
-        &self,
-        request: reqwest::RequestBuilder,
-    ) -> Result<reqwest::Response, sc_error::Error> {
-        request
+        let response = request
             .headers(self.headers.clone())
             .send()
             .await
-            .map_err(|err| classify(&self.endpoint, err))
+            .map_err(|err| classify(&self.endpoint, err))?;
+        read_json(&self.endpoint, response).await
     }
 }
 
@@ -286,57 +237,6 @@ async fn read_json<T: DeserializeOwned>(
     serde_json::from_slice::<T>(&bytes).map_err(|err| {
         TransportError::response_decode(status, err.to_string(), body_preview(&bytes))
     })
-}
-
-fn response_lines(
-    response: reqwest::Response,
-    endpoint: Endpoint,
-) -> impl futures::Stream<Item = Result<String, sc_error::Error>> + Send {
-    const MAX_LINE: usize = 1024 * 1024;
-    let status = response.status().as_u16();
-    futures::stream::try_unfold(
-        (response, endpoint, None),
-        move |(mut response, endpoint, mut pending)| async move {
-            let mut line = Vec::new();
-            loop {
-                let chunk = match pending.take() {
-                    Some(bytes) => bytes,
-                    None => match response.chunk().await.map_err(|e| classify(&endpoint, e))? {
-                        Some(bytes) => bytes,
-                        None if line.is_empty() => return Ok(None),
-                        None => break,
-                    },
-                };
-                let end = chunk.iter().position(|&b| b == b'\n');
-                let part = &chunk[..end.unwrap_or(chunk.len())];
-                // Allow a trailing CR while waiting for LF in the next chunk.
-                let remaining = MAX_LINE + 1 - line.len();
-                line.extend_from_slice(&part[..part.len().min(remaining)]);
-                if line.len() > MAX_LINE && (line.last() != Some(&b'\r') || part.len() > remaining)
-                {
-                    break;
-                }
-                if let Some(i) = end {
-                    if line.last() == Some(&b'\r') {
-                        line.pop();
-                    }
-                    pending = (i + 1 < chunk.len()).then(|| chunk.slice(i + 1..));
-                    break;
-                }
-            }
-            if line.len() > MAX_LINE {
-                return Err(TransportError::response_decode(
-                    status,
-                    "line exceeds 1 MiB",
-                    body_preview(&line),
-                ));
-            }
-            let text = String::from_utf8(line).map_err(|e| {
-                TransportError::response_decode(status, e.to_string(), body_preview(e.as_bytes()))
-            })?;
-            Ok(Some((text, (response, endpoint, pending))))
-        },
-    )
 }
 
 fn body_preview(bytes: &[u8]) -> String {
