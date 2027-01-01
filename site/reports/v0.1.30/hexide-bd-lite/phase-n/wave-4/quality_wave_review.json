@@ -1,0 +1,110 @@
+{
+ "reviewer": "quality-mgr run-qa",
+ "mode": "quality",
+ "scope": [
+  "phase-n",
+  "wave-4"
+ ],
+ "frozen_head": "22024454d64306a24e4e5c0da1859537ebcf4cc0",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-n.34",
+   "severity": "blocking",
+   "location": "template/crates/cli/src/lib.rs:514",
+   "summary": "ADR-RUN-0011: generated CLI --follow calls tokio::time::sleep (just lint step 15 fails)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.44",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ops.rs:22",
+   "summary": "REQ-RUN-0716/0717: ai=false render still contains sc_ai code",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.45",
+   "severity": "blocking",
+   "location": "template/crates/cli/src/lib.rs:154",
+   "summary": "REQ-RUN-0720/0725: doctor only under ai",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.46",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/ai.rs:132",
+   "summary": "REQ-RUN-0721: env sources AI-local, not on DirectoryCache or cron",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.54",
+   "severity": "blocking",
+   "location": "tests/unit/generation",
+   "summary": "just test step 14: 31 failures + 3 errors after 4.1",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.35",
+   "severity": "important",
+   "location": "tests/unit/generation/test_template_ai.py:44",
+   "summary": "cargo subprocesses without timeout",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.36",
+   "severity": "important",
+   "location": "template/crates/cli/src/lib.rs:489",
+   "summary": "--follow polling path untested, unbounded",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.38",
+   "severity": "important",
+   "location": "crates/sc-ai/src/codex/mod.rs:85",
+   "summary": "close error masks open error (.31 not fixed by 4.5)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.47",
+   "severity": "important",
+   "location": "tests/unit/generation/test_template_ai.py:100",
+   "summary": "generation tests miss REQ-RUN-0716/0717/0719 acceptance",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.37",
+   "severity": "minor",
+   "location": "template/crates/cli/tests/widget.rs:11",
+   "summary": "no hang guard",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.39",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/ops.rs:167",
+   "summary": "ai ops registered twice, drift test covers one op",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.48",
+   "severity": "minor",
+   "location": "template/hooks/drop-template-exclude.rhai:8",
+   "summary": "hook message does not name both options",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 0,
+ "summary": "FAIL at 22024454 (wave/phase-n-4 vs c85f68c, beads 4.1-4.9): just lint 5 (step 15 adr-run-0011 = .34); budgets 0; just test 5 (step 14 generation: 31 failures, 3 errors = .54). Reviewers: req-qa, arch-qa, ruthless-boundary-qa, flaky-test-qa. Rechecked by source read only: .46 at f937440, .38/.31 at 8671fbe (pass). Declined: req-qa REQ-QA-004 (=.38), REQ-QA-007 (=.36), REQ-QA-008 (unverified); RBQA-W4-F002 (doctor only with ai matches the ai=false byte-identical acceptance, but see .45 for the conflict), F004-F008 (design-level/minor); FTQ-002 (environ spread, pattern nit). Wave-3 .27-.33 fixes verified in head except .31 (.38). No fix was re-run by me."
+}
