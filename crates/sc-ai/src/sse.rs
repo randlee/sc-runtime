@@ -128,6 +128,7 @@ mod tests {
         let profiles = BTreeMap::from([(
             "local".into(),
             Profile {
+                model: None,
                 backend: name.clone(),
                 launch: sc_invoke::LaunchSpec::default(),
                 workspace: None,
