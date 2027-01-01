@@ -140,8 +140,8 @@ frozen = true
 crate = "sc-transport"
 # independent = 1045; independent includes excluded data-only constants
 baseline = 1024
-# pyr ruling D49 (2026-12-31): +67 .43 streaming Client::get_lines (REQ-TRN-0020; futures 0.3 per NFR-TRN-0001/0003), needed by .42 ai --follow; class a, hex-arch-1 approved
-target = 1091
+# pyr ruling D53.1 (2027-01-01): get_lines removed with its only consumer; target back to baseline
+target = 1024
 frozen = true
 
 [[reduce]]
