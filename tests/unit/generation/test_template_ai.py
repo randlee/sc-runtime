@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -96,6 +97,13 @@ class TemplateAiGenerationTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_ai_disabled_ignore_entries_name_existing_template_files(self):
+        config = tomllib.loads((ROOT / "template/cargo-generate.toml").read_text())
+        paths = config["conditional"]["ai == false"]["ignore"]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / "template" / path).is_file())
 
     def test_without_ai_excludes_the_dependency_routes_config_and_ui(self):
         app = self.generate("sqlite-ui-web.json")

@@ -113,21 +113,11 @@ impl Project {
             ),
         )?;
         {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        let ai = {{project-name | replace: "-", "_"}}_daemon::ai::open(
-            &stores,
-            &config.ai,
+        let (ai, doctors) = {{project-name | replace: "-", "_"}}_daemon::ai::compose(
+            &stores, &config.ai,
             {{project-name | replace: "-", "_"}}_daemon::ai::ProfileOverrides::default(),
-        )
-        .await?;
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        let doctors = {
-            let profiles = {{project-name | replace: "-", "_"}}_daemon::ai::profiles(&config.ai)?;
-            sc_command::Doctors::new({{project-name | replace: "-", "_"}}_daemon::ai::doctor_skip(&config.ai)?)
-                .register(ai.clone())
-                .register({{project-name | replace: "-", "_"}}_daemon::ai::ConfigDoctor::new("config"))
-                .register({{project-name | replace: "-", "_"}}_daemon::ai::ProfileCheck::new(profiles.len()))
-                .clone()
-        };
+            std::path::Path::new("config"),
+        ).await?;
         {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
         let ai_drain = tokio_util::sync::CancellationToken::new();
         Ok(Some(Self {

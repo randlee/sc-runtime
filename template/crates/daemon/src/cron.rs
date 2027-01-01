@@ -622,6 +622,31 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn registered_cron_doctor_checks_stored_schedules() {
+        use axum::{body::{Body, to_bytes}, http::Request};
+        use tower::ServiceExt;
+        let (cron, allow) = open_with_config(serde_json::json!({}));
+        let built = crate::ops::registrations(
+            crate::ops::Binding::Describe,
+            #[cfg(feature = "scripts")]
+            crate::ops::Binding::Describe,
+            Some((crate::ops::Binding::Live(cron), allow)),
+            {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+            None,
+        ).expect("operation registration");
+        let (router, _) = built.http.split_for_parts();
+        let response = router.with_state(()).oneshot(
+            Request::post("/ops/system.doctor").header("content-type", "application/json")
+                .body(Body::from("{}" )).expect("request")
+        ).await.expect("response");
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let body = to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let value: serde_json::Value = serde_json::from_slice(&body).expect("JSON response");
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["data"][0]["message"], "Cron checked 0 saved schedules.");
+    }
+
     async fn run_job(cron: &sc_cron::Cron<SharedDb>, kind: &str, spec: Value) -> Value {
         let added = add(
             cron.clone(),
@@ -718,11 +743,28 @@ mod tests {
 
     #[tokio::test]
     async fn cron_environment_source_reads_project_files() {
+        // Both init and the scheduler's Git checks must ignore ambient Git settings.
+        let thread = std::thread::current();
+        let name = thread.name().unwrap();
+        if std::env::var("CRON_SOURCE_FIXTURE").as_deref() != Ok(name) {
+            let home = tempfile::tempdir().unwrap();
+            let mut env = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "TEMP", "TMP"]);
+            env.insert("HOME".into(), home.path().to_str().unwrap().into());
+            env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+            env.insert("CRON_SOURCE_FIXTURE".into(), name.into());
+            let exe = std::env::current_exe().unwrap();
+            let mut child = hexide_testing::child(exe.to_str().unwrap(), &env);
+            child.args(["--exact", name, "--nocapture"]);
+            let output = hexide_testing::output_guarded(child, &name);
+            assert!(output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"), "{output:?}");
+            return;
+        }
         let root = crate::env_sources::project();
-        assert!(std::process::Command::new("git")
-            .args(["init", "--quiet"])
-            .current_dir(root.path())
-            .status().unwrap().success());
+        let git = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "HOME", "GIT_CONFIG_NOSYSTEM"]);
+        let mut init = hexide_testing::child("git", &git);
+        init.args(["init", "--quiet"]).current_dir(root.path());
+        let output = hexide_testing::output_guarded(init, &"git init");
+        assert!(output.status.success(), "{output:?}");
         for (source, config, shared) in [("dotenv", None, "dotenv"), ("config", Some("config"), "local")] {
             let (cron, _) = open_with_config(default_cron_config());
             let output = run_job(&cron, "process", json!({

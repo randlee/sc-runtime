@@ -169,11 +169,17 @@ enum CliCommand {
 #[cfg(feature = "ai")]
 #[derive(Subcommand, Debug)]
 enum AiAction {
+    /// Create a session.
     Create(api_types::ai::CreateRequest),
+    /// Send a message to a session.
     Send(api_types::ai::SendRequest),
+    /// Stop a session.
     Stop(api_types::ai::SessionRequest),
+    /// Approve or decline a pending action.
     Decide(api_types::ai::DecideRequest),
+    /// List configured profiles.
     Profiles,
+    /// Read session events after a cursor.
     EventsAfter {
         #[command(flatten)]
         request: api_types::ai::EventsAfterRequest,
@@ -940,6 +946,14 @@ mod tests {
 #[cfg(test)]
 mod operation_tests {
     use super::*;
+
+    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
+    #[test]
+    fn ai_help_describes_each_action() {
+        let help = CliArgs::try_parse_from(["app", "ai", "--help"]).expect_err("help").to_string();
+        assert!(help.contains("Create a session"));
+        assert!(help.contains("Read session events after a cursor"));
+    }
 
     #[test]
     fn every_name_constant_has_a_command() {
