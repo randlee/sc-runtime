@@ -6,9 +6,14 @@ use std::{
     future::Future,
     pin::Pin,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
+use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
+
+const DOCTOR_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+const DOCTOR_TIMEOUT_HINT: &str = "The check did not finish within the timeout.";
 
 /// Severity of a diagnostic finding.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -103,13 +108,22 @@ impl Doctors {
             .chain(request.skip.iter())
             .map(String::as_str)
             .collect();
-        let mut findings = Vec::new();
-        for check in self.snapshot() {
-            if !skip.contains(check.name()) {
-                findings.extend(check.check().await);
-            }
-        }
-        findings
+        let checks = self
+            .snapshot()
+            .into_iter()
+            .filter(|check| !skip.contains(check.name()))
+            .map(|check| async move {
+                let name = check.name().to_owned();
+                match tokio::time::timeout(DOCTOR_CHECK_TIMEOUT, check.check()).await {
+                    Ok(findings) => findings,
+                    Err(_) => vec![Finding {
+                        level: DoctorLevel::Error,
+                        message: format!("{name} timed out"),
+                        hint: DOCTOR_TIMEOUT_HINT.to_owned(),
+                    }],
+                }
+            });
+        join_all(checks).await.into_iter().flatten().collect()
     }
 
     fn snapshot(&self) -> Vec<Arc<dyn Doctor>> {
@@ -149,6 +163,20 @@ mod tests {
         name: &'static str,
         calls: Arc<AtomicUsize>,
         findings: Vec<Finding>,
+    }
+
+    struct Stalled {
+        name: &'static str,
+    }
+
+    impl Doctor for Stalled {
+        fn name(&self) -> &str {
+            self.name
+        }
+
+        fn check(&self) -> Pin<Box<dyn Future<Output = Vec<Finding>> + Send + '_>> {
+            Box::pin(std::future::pending())
+        }
     }
 
     impl Doctor for Scripted {
@@ -216,6 +244,33 @@ mod tests {
         );
         assert_eq!(first.load(Ordering::SeqCst), 1);
         assert_eq!(second.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stalled_checks_time_out_concurrently_with_named_findings() {
+        let doctors = Doctors::default();
+        doctors.register(Stalled { name: "first" });
+        doctors.register(Stalled { name: "second" });
+
+        let started = tokio::time::Instant::now();
+        let findings = doctors.run(DoctorRequest::default()).await;
+
+        assert_eq!(started.elapsed(), DOCTOR_CHECK_TIMEOUT);
+        assert_eq!(
+            findings,
+            vec![
+                Finding {
+                    level: DoctorLevel::Error,
+                    message: "first timed out".into(),
+                    hint: DOCTOR_TIMEOUT_HINT.into(),
+                },
+                Finding {
+                    level: DoctorLevel::Error,
+                    message: "second timed out".into(),
+                    hint: DOCTOR_TIMEOUT_HINT.into(),
+                },
+            ]
+        );
     }
 
     #[test]
