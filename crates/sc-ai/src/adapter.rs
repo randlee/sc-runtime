@@ -196,6 +196,11 @@ impl EventStream {
 /// A backend that can bind logical sessions.
 #[async_trait]
 pub trait AiAdapter: Send + Sync {
+    /// Validate local profile settings before a session is persisted.
+    fn validate_profile(&self, _profile: &Profile) -> Result<(), Error> {
+        Ok(())
+    }
+
     /// What sessions of this backend can do, without opening one.
     fn capabilities(&self) -> Capabilities;
 

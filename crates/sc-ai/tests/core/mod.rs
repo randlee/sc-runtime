@@ -6,6 +6,8 @@ use sc_runtime_db_sqlite::{
 use sc_storage::{StorageRow, Transactional};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
+mod ollama;
+
 struct Observer;
 impl SqliteObservability for Observer {
     fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), Error> {
@@ -42,6 +44,7 @@ fn database() -> (tempfile::TempDir, SharedDb) {
 fn profile() -> Profile {
     Profile {
         backend: BackendName::new("consumer-backend"),
+        model: None,
         launch: sc_invoke::LaunchSpec::default(),
         workspace: Some("fixture-workspace".into()),
     }

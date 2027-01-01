@@ -367,15 +367,25 @@ impl sc_ai::AiAdapter for sc_ai::FixtureAdapter
 pub fn sc_ai::FixtureAdapter::capabilities(&self) -> sc_ai::Capabilities
 pub fn sc_ai::FixtureAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn sc_ai::FixtureAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::FixtureAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_ai::Message
 pub sc_ai::Message::role: sc_ai::Role
 pub sc_ai::Message::text: alloc::string::String
+pub struct sc_ai::OllamaAdapter
+impl sc_ai::OllamaAdapter
+pub fn sc_ai::OllamaAdapter::new(core::option::Option<&str>) -> core::result::Result<Self, sc_error::error::Error>
+impl sc_ai::AiAdapter for sc_ai::OllamaAdapter
+pub fn sc_ai::OllamaAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::OllamaAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_ai::OllamaAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::OllamaAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_ai::Opened
 pub sc_ai::Opened::handle: alloc::boxed::Box<dyn sc_ai::AiSessionHandle>
 pub sc_ai::Opened::native_ref: core::option::Option<alloc::string::String>
 pub struct sc_ai::Profile
 pub sc_ai::Profile::backend: sc_ai::BackendName
 pub sc_ai::Profile::launch: sc_invoke::session::LaunchSpec
+pub sc_ai::Profile::model: core::option::Option<alloc::string::String>
 pub sc_ai::Profile::workspace: core::option::Option<alloc::string::String>
 pub struct sc_ai::ProfileView
 pub sc_ai::ProfileView::backend: sc_ai::BackendName
@@ -532,10 +542,17 @@ pub trait sc_ai::AiAdapter: core::marker::Send + core::marker::Sync
 pub fn sc_ai::AiAdapter::capabilities(&self) -> sc_ai::Capabilities
 pub fn sc_ai::AiAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn sc_ai::AiAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::AiAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 impl sc_ai::AiAdapter for sc_ai::FixtureAdapter
 pub fn sc_ai::FixtureAdapter::capabilities(&self) -> sc_ai::Capabilities
 pub fn sc_ai::FixtureAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn sc_ai::FixtureAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::FixtureAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
+impl sc_ai::AiAdapter for sc_ai::OllamaAdapter
+pub fn sc_ai::OllamaAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::OllamaAdapter::check<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_ai::OllamaAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::OllamaAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 pub trait sc_ai::AiHost: core::marker::Send + core::marker::Sync
 pub fn sc_ai::AiHost::new_token(&self) -> sc_ai::DecisionToken
 pub fn sc_ai::AiHost::now_ms(&self) -> i64
