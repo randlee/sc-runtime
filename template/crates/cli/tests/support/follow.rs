@@ -21,12 +21,13 @@ fn event(seq: u64, kind: &str) -> Value {
 #[tokio::test(start_paused = true)]
 async fn follow_polls_pages_with_advancing_cursor_and_stops_on_terminal_event() {
     let pages = Arc::new(Mutex::new(VecDeque::from([
-        response(vec![event(5, "text_delta")], 5, false),
+        response(vec![event(5, "text_delta")], 5, true),
         response(Vec::new(), 5, false),
         response(vec![event(6, "run_finished")], 6, false),
     ])));
     let cursors = Arc::new(Mutex::new(Vec::new()));
     let mut output = Vec::new();
+    let started = tokio::time::Instant::now();
 
     let result = follow_pages(4, std::time::Duration::from_secs(1), &mut output, {
         let pages = pages.clone();
@@ -40,16 +41,14 @@ async fn follow_polls_pages_with_advancing_cursor_and_stops_on_terminal_event() 
     .await;
 
     assert_eq!(result.unwrap(), ExitCode::SUCCESS);
+    assert_eq!(started.elapsed(), std::time::Duration::from_secs(1));
     assert_eq!(*cursors.lock().unwrap(), [4, 5, 5]);
     let output = String::from_utf8(output).unwrap();
     let events: Vec<Value> = output
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    assert_eq!(
-        events,
-        [event(5, "text_delta"), event(6, "run_finished")]
-    );
+    assert_eq!(events, [event(5, "text_delta"), event(6, "run_finished")]);
     assert!(pages.lock().unwrap().is_empty());
 }
 
@@ -61,6 +60,7 @@ async fn follow_reads_another_page_immediately_when_server_reports_more() {
     ])));
     let cursors = Arc::new(Mutex::new(Vec::new()));
     let mut output = Vec::new();
+    let started = tokio::time::Instant::now();
 
     let result = follow_pages(7, std::time::Duration::from_secs(1), &mut output, {
         let pages = pages.clone();
@@ -74,5 +74,6 @@ async fn follow_reads_another_page_immediately_when_server_reports_more() {
     .await;
 
     assert_eq!(result.unwrap(), ExitCode::SUCCESS);
+    assert_eq!(started.elapsed(), std::time::Duration::ZERO);
     assert_eq!(*cursors.lock().unwrap(), [7, 8]);
 }
