@@ -534,7 +534,7 @@ Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
 
 **MUST statements:**
 
-- Before invoking a schedule's job on each run, sc-cron MUST resolve the source environment through the registered `EnvSource` selected by the schedule's source name, or the invoker kind's default source when no source is named.
+- Before invoking a schedule's job on each run, sc-cron MUST resolve the source environment through the registered `EnvSource` selected by the schedule's source name, where a schedule that names no source selects the reserved `map` selector, which supplies an empty source environment.
 - When environment resolution succeeds, sc-cron MUST pass to `invoke` the merged environment whose entries follow REQ-INV-0018 precedence, with later layers taking precedence: source environment; daemon environment entries selected by `env_passthrough`; the job's saved map.
 - When environment resolution fails, sc-cron MUST use the typed environment error as the run's result for delivery through `CronApp::on_result` under REQ-CRON-0119.
 
@@ -544,13 +544,14 @@ Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
 
 ### Rationale
 
-D9 replaces the per-job CronApp::env callback with an EnvSource registered once and selected by name; CronApp::env is removed (D13.7, D9 A-2). Environment merging follows REQ-INV-0018: for cron the precedence is source < passthrough < job env. Result notification follows REQ-CRON-0119.
+D9 replaces the per-job CronApp::env callback with an EnvSource registered once and selected by name; CronApp::env is removed (D13.7, D9 A-2). Environment merging follows REQ-INV-0018: for cron the precedence is source < passthrough < job env. Result notification follows REQ-CRON-0119. A schedule with no named source dispatches with the reserved `map` selector: it gets only its saved map plus passthrough and never falls back to the invoker kind's default source (D18, D32).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] Two schedules selecting different registered sources receive their respective environments before invocation.
+- [ ] A schedule naming no source receives only its passthrough entries and saved map, with no entries from the invoker kind's default source.
 - [ ] A source failure produces a typed run error delivered to on_result, with zero job invocations.
 
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
