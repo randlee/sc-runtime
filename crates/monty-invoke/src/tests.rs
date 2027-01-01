@@ -760,6 +760,8 @@ async fn registry_resolves_environment_before_monty_host_runs() {
         .register(Box::new(Source))
         .unwrap();
     let mut job = job("[read_env(input)]");
+    let cwd = tempfile::tempdir().unwrap();
+    job.spec["cwd"] = json!(cwd.path());
     job.spec["env_source"] = json!("fixture");
     job.spec["env"] = json!({"KEY": "job"});
     let caller = Env::from([("KEY".into(), "caller".into())]);
