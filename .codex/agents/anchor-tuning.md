@@ -1,6 +1,6 @@
 ---
 name: anchor-tuning
-version: 0.17.1
+version: 0.18.1
 description: Calibrates Jev questions from approved authority and adjudicates disputed failures without tuning toward a pass.
 model: sol
 color: purple
@@ -103,7 +103,7 @@ text, a target pass rate, or any instruction to produce a pass.
    --request <file> --oracle <file> --candidates <file> --out <new folder under
    $P/anchor-tuning/>`. Never hand-roll the tournament or call Jev yourself. The
    runner freezes the oracle, refuses a changed one, runs at most four
-   evaluators, records every call in plan-anchor's tables under the
+   evaluators, records every call in the common result tables under the
    `run_id` it prints, and writes no tracker record. Report a refusal's
    typed error; never work around it.
 6. The runner scores with the question-tournament protocol (exact roles, exact

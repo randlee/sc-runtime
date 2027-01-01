@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "pyyaml>=5.1",
-#   "sc-decidr==0.6.3",
+#   "sc-decidr==0.6.5",
 # ]
 # ///
 """The confidence gate over repeated ``quality`` runs of identical record text.
@@ -40,14 +40,13 @@ Calls no Jev and needs no key.
 
 from __future__ import annotations
 
-import argparse
 import json
 import statistics
 import sys
 from collections import Counter
 from decimal import Decimal
 
-from result import ROUTING_KEY, Err, dependency_exit, run_main
+from result import DEFAULT_THRESHOLD, ROUTING_KEY, Err, Parser, Usage, dependency_exit, run_main
 _no_client = None
 try:
     import jev_store
@@ -57,17 +56,7 @@ except ImportError as _exc:
     _no_client = _exc  # reported after the arguments are read, so --help works without the wheel
 
 SCRIPT = "jev_gate.py"
-DEFAULT_THRESHOLD = 0.6
 BORDERLINE_BAND = Decimal("0.05")  # half-width of the borderline band around the threshold (REQ-JEV-0226)
-
-
-class Usage(Exception):
-    pass
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise Usage(message)
 
 
 def failure(code: str, message: str, action: str) -> int:
@@ -197,7 +186,7 @@ def main() -> int:
     if not 0.0 <= args.threshold <= 1.0:
         return failure("VALIDATION.INPUT", f"{SCRIPT}: --threshold must be between 0 and 1", f"Run '{SCRIPT} --help'.")
     if _no_client is not None:
-        dependency_exit("DEPENDENCY.SC_DECIDR", _no_client, "sc-decidr==0.6.3")
+        dependency_exit("DEPENDENCY.SC_DECIDR", _no_client, "sc-decidr==0.6.5")
     runs, asked = [], set()
     for run_id in args.runs:
         loaded = jev_store.quality_results(run_id)

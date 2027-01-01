@@ -1,6 +1,6 @@
 ---
 name: report-format
-version: 0.17.1
+version: 0.18.1
 description: The provenance-quoting report format for gate results, what the planning agent or quality manager should do with each verdict, and where reports are posted.
 ---
 
@@ -47,7 +47,7 @@ Before acting on a failing verdict, re-read the sent text (the composed item fil
   python3 "$S" report --run <run_id> --format md > "$W/report.md" && bd comment <bead> --file "$W/report.md"
   ```
 - Development gate: comment on the sprint bead and, when there is a PR, on the PR, with the deterministic check outcomes beneath.
-- Both: the run stays in plan-anchor's tables in the sc-agent session database; quote its `run_id`.
+- Both: the run stays in the common result tables for plan-anchor in the sc-agent session database; quote its `run_id`.
 
 The skill posts in the main session; the gate agents return JSON and never write to beads or PRs.
 

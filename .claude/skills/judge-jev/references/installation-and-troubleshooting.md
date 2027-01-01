@@ -1,6 +1,6 @@
 ---
 name: installation-and-troubleshooting
-version: 0.13.0
+version: 0.14.4
 description: Installing judge-jev into a repository or a parent folder with the judge-jev-installer skill (install.py), per-repository overrides and per-folder upgrades, the CLIs and credentials judge-jev depends on (python3, PyYAML, TypeSafe API key), minimum versions, PATH issues in Claude Code, Codex and Cursor environment policy, and known issues.
 ---
 
@@ -81,9 +81,9 @@ allow_remote_judge: true
 
 - `uv run --script jev_judge.py ...` installs it from the script's inline metadata, or `python3 -m pip install 'pydantic>=2.7,<3'`. Without it `jev_judge.py` returns `DEPENDENCY.PYDANTIC` and exits 2.
 
-**sc-decidr** (0.6.3, the release the scripts were installed from; sends to Jev and holds the session database)
+**sc-decidr** (0.6.5, the release the scripts were installed from; sends to Jev and holds the session database)
 
-- `uv run --script jev_judge.py ...` installs it from the script's inline metadata, or `python3 -m pip install 'sc-decidr==0.6.3'`. Without it `jev_judge.py`, `jev_gate.py` and `crosscheck_report.py` return `DEPENDENCY.SC_DECIDR` and exit 2, for everything but `--help`.
+- `uv run --script jev_judge.py ...` installs it from the script's inline metadata, or `python3 -m pip install 'sc-decidr==0.6.5'`. Without it `jev_judge.py`, `jev_gate.py` and `crosscheck_report.py` return `DEPENDENCY.SC_DECIDR` and exit 2, for everything but `--help`.
 
 **TypeSafe API key**
 
@@ -125,7 +125,7 @@ Use the full path, or `export PATH="/opt/homebrew/bin:$PATH"` for the session.
 | --- | --- | --- |
 | python3 | 3.11 | tested floor; standard library only, except `judge_jev_settings.py` |
 | pydantic | 2.7 (below 3) | the strict model of every JSON input of `jev_judge.py` (ADR-JEV-0005) |
-| sc-decidr | 0.6.3 | requests, answers and the session database; the installer needs `sc-decidr>=0.6.3,<0.7` and refuses to run without it |
+| sc-decidr | 0.6.5 | requests, answers and the common result tables; the installer needs `sc-decidr>=0.6.4,<0.7` and refuses to run without it |
 | PyYAML | 5.1 | `SafeLoader`-based strict reading of `.sc/judge-jev/settings.yaml`; CI tests 5.1 and the latest release |
 | Jev | `jev-latest` | never pinned: a retired version fails every call |
 

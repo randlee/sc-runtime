@@ -1,12 +1,8 @@
-"""jev_store.py: judge-jev's own tables in sc-agent's session database (ADR-SAG-0023), and what is read back from them.
+"""jev_store.py: judge-jev adapters for sc-agent's common session result tables.
 
-A live command writes one ``judge_jev_results`` row per verdict, one ``judge_jev_result_sessions`` row per request that
-verdict used, and one ``judge_jev_runs`` row when it ends. Rows are only added. A run with no ``judge_jev_runs`` row
-is incomplete. A dry run and a run on an answers file write nothing.
-
-The request, the answers and the model are on sc-agent's session row, and the command is the ``mode`` of its run row;
-they are read from there, never stored again. The repository and the project of a run are on its ``judge_jev_runs`` row:
-a session row answered from the cache names the run that first asked.
+Live result rows are shared with other tools. A 0.13.x install's own tables are copied into
+those common tables the first time a newer install opens the database. Requests, answers and
+models remain on sc-agent's session rows and are joined when a command reads its result back.
 """
 
 from __future__ import annotations
@@ -22,59 +18,37 @@ from decidr_client import ClientError  # noqa: E402
 from jev_errors import redact_sensitive  # noqa: E402
 from result import ROUTING_KEY, Err, Ok, Result  # noqa: E402
 
-SCHEMA_VERSION = "0.1.0"
-CREATE = (
-    """CREATE TABLE judge_jev_results (
-  run_id TEXT NOT NULL,
-  seq INTEGER NOT NULL,
-  item_id TEXT NOT NULL,
-  anchor_id TEXT,
-  candidate_id TEXT,
-  repeat INTEGER NOT NULL,
-  questions_id TEXT,
-  questions_sha256 TEXT NOT NULL,
-  attempts INTEGER,
-  path_json TEXT,
-  threshold REAL,
-  verdict TEXT,
-  min_confidence REAL,
-  leaning TEXT,
-  error_json TEXT,
-  detail_json TEXT NOT NULL,
-  PRIMARY KEY (run_id, seq)
-) STRICT""",
-    """CREATE TABLE judge_jev_result_sessions (
-  run_id TEXT NOT NULL,
-  seq INTEGER NOT NULL,
-  ordinal INTEGER NOT NULL,
-  session_id TEXT NOT NULL,
-  role TEXT NOT NULL,
-  PRIMARY KEY (run_id, seq, ordinal)
-) STRICT""",
-    """CREATE TABLE judge_jev_runs (
-  run_id TEXT NOT NULL PRIMARY KEY,
-  repo TEXT NOT NULL,
-  project TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('complete', 'failed', 'canceled')),
-  summary_json TEXT NOT NULL
-) STRICT""",
-)
-COLUMNS = ("item_id", "anchor_id", "candidate_id", "repeat", "questions_id", "questions_sha256", "attempts", "path_json",
-           "threshold", "verdict", "min_confidence", "leaning", "error_json", "detail_json")
+from sc_agent import judging
+from sc_agent.judging import answer_choice
+
+CROSSCHECK_RELATIONS = ("unrelated", "compatible", "A restricts B", "B restricts A", "both")
+
+
+def crosscheck_text(record: dict) -> str:
+    """The already-validated statement text shared by crosscheck requests and reports."""
+    section = record["requirement_statement"]
+    context = section.get("text", "")
+    return "\n".join(([context] if context.strip() else []) + ["- " + x["text"] for x in section["statements"]])
+
+
+def _value(record: Mapping[str, Any], *, run_id: str | None = None) -> Result[Any, ClientError]:
+    if record["ok"]:
+        return Ok(record["value"])
+    error = record["error"]
+    if isinstance(error, ClientError):
+        return Err(error)
+    if run_id is not None and isinstance(error, Mapping) and error.get("id") == "log.sqlite_value":
+        return _mismatch(run_id, ValueError(error.get("message", "invalid stored SQLite value")))
+    return Err(decidr_client.wheel_error(error))
 
 
 def open_tables() -> Result[Any, ClientError]:
-    """The session database with judge-jev's tables registered."""
-    opened = decidr_client.open_store(SCHEMA_VERSION, CREATE)
-    return Ok(opened["value"]) if opened["ok"] else Err(opened["error"])
+    """Open the common result tables and migrate this app's 0.13.x rows once."""
+    return _value(decidr_client.open_results("judge_jev_"))
 
 
-def _value(record: Mapping[str, Any]) -> Result[Any, ClientError]:
-    return Ok(record["value"]) if record["ok"] else Err(decidr_client.wheel_error(record["error"]))
-
-
-def _json(value: Any) -> str:
-    return json.dumps(redact_sensitive(decidr_client.json_answers(value)), ensure_ascii=False)
+def _safe_json(value: Any) -> Any:
+    return redact_sensitive(decidr_client.json_answers(value))
 
 
 # --------------------------------------------------------------------------- #
@@ -82,25 +56,19 @@ def _json(value: Any) -> str:
 # --------------------------------------------------------------------------- #
 def insert_result(database: Any, run_id: str, seq: int, row: Mapping[str, Any],
                   sessions: Sequence[tuple[str, str]]) -> Result[Any, ClientError]:
-    """One verdict and its requests, in one transaction. ``row`` names any of ``COLUMNS`` (``path``, ``error`` and
-    ``detail`` as plain values); ``sessions`` is [(session id, role)] in the order the requests were asked."""
-    values = {"repeat": 1, **row, "detail_json": _json(row.get("detail") or {})}
+    """Write one verdict and its ordered session references to the common tables."""
+    values = {"repeat": 1, **row, "sessions": sessions}
+    values["detail"] = _safe_json(row.get("detail") or {})
     for name in ("path", "error"):
         if row.get(name) is not None:
-            values[name + "_json"] = _json(row[name])
-    names = ("run_id", "seq", *COLUMNS)
-    statements = [(f"INSERT INTO judge_jev_results ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})",
-                   [run_id, seq, *(values.get(name) for name in COLUMNS)])]
-    statements += [("INSERT INTO judge_jev_result_sessions VALUES (?, ?, ?, ?, ?)", [run_id, seq, ordinal, session_id, role])
-                   for ordinal, (session_id, role) in enumerate(sessions)]
-    return _value(database.execute_batch(statements))
+            values[name] = _safe_json(row[name])
+    return _value(judging.insert_result(database, run_id, seq, values), run_id=run_id)
 
 
-def insert_run(database: Any, run_id: str, identity: Mapping[str, str], status: str, summary: Mapping[str, Any]) -> Result[Any, ClientError]:
-    """The end of a run: its ``Run.identity``, ``complete``, ``failed`` or ``canceled``, and the command's own totals or
-    error."""
-    return _value(database.execute("INSERT INTO judge_jev_runs VALUES (?, ?, ?, ?, ?)",
-                                   [run_id, identity["repo"], identity["project"], status, _json(summary)]))
+def insert_run(database: Any, run_id: str, identity: Mapping[str, str], status: str,
+               summary: Mapping[str, Any]) -> Result[Any, ClientError]:
+    """Write the final status and summary to the common result tables."""
+    return _value(judging.insert_run(database, run_id, identity, status, _safe_json(summary)), run_id=run_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -112,8 +80,7 @@ def _mismatch(run_id: str, exc: Exception) -> Result[Any, ClientError]:
 
 
 def read_run(run_id: str) -> Result[dict, ClientError]:
-    """``{command, status, summary, results}`` of a run. ``status`` is None for an incomplete run. Each result is its row,
-    decoded, with ``sessions``: [{role, session_id, request, answers (typed), model}] in the order the requests were asked."""
+    """Read this command's common result rows and join their session answers in input order."""
     try:
         return _read_run(run_id)
     except (KeyError, TypeError, ValueError) as exc:
@@ -124,36 +91,31 @@ def _read_run(run_id: str) -> Result[dict, ClientError]:
     opened = open_tables()
     if isinstance(opened, Err):
         return opened
-
-    def query(sql: str) -> Result[list, ClientError]:
-        return _value(opened.value.query(sql, [run_id]))
-
-    runs = query("SELECT mode, status, summary_json FROM runs LEFT JOIN judge_jev_runs USING (run_id) WHERE run_id = ?")
-    rows = query(f"SELECT seq, {', '.join(COLUMNS)} FROM judge_jev_results WHERE run_id = ? ORDER BY seq")
-    used = query("SELECT seq, role, session_id FROM judge_jev_result_sessions WHERE run_id = ? ORDER BY seq, ordinal")
-    for got in (runs, rows, used):
-        if isinstance(got, Err):
-            return got
-    if not runs.value:
+    found = _value(judging.read_runs(opened.value, "judge-jev", run_id=run_id), run_id=run_id)
+    if isinstance(found, Err):
+        return found
+    if not found.value:
+        other = _value(opened.value.query("SELECT mode FROM runs WHERE run_id = ?", [run_id]), run_id=run_id)
+        if isinstance(other, Err):
+            return other
+        if other.value:
+            return Ok({"command": other.value[0][0], "status": None, "summary": None, "results": []})
         return Err(ClientError("INPUT.RUN_MISSING", f"no run {run_id} in the session database",
                                action="Pass the run_id a live judge-jev command printed, under the same SC_AGENT_HOME."))
-    asked = decidr_client.sessions_for(session_id for _seq, _role, session_id in used.value)
-    if not asked["ok"]:
-        return Err(asked["error"])
-    sessions: dict = {}
-    for seq, role, session_id in used.value:
-        session = asked["value"][session_id]
-        sessions.setdefault(seq, []).append({"role": role, "session_id": session_id, "request": session["request"],
-                                             "answers": session["answers"], "model": session["model_answered"]})
+    run, = found.value
+    session_ids = [session["session_id"] for row in run["results"] for session in row["sessions"]]
+    asked = _value(decidr_client.sessions_for(session_ids), run_id=run_id)
+    if isinstance(asked, Err):
+        return asked
     results = []
-    for seq, *values in rows.value:
-        row = dict(zip(COLUMNS, values))
-        for name in ("path", "error", "detail"):
-            text = row.pop(name + "_json")
-            row[name] = None if text is None else json.loads(text)
-        results.append({**row, "sessions": sessions.get(seq, [])})
-    (command, status, summary), = runs.value
-    return Ok({"command": command, "status": status, "summary": None if summary is None else json.loads(summary), "results": results})
+    for row in run["results"]:
+        sessions = []
+        for used in row["sessions"]:
+            session = asked.value[used["session_id"]]
+            sessions.append({"role": used["role"], "session_id": used["session_id"], "request": session["request"],
+                             "answers": session["answers"], "model": session["model_answered"]})
+        results.append({**row, "sessions": sessions})
+    return Ok({"command": run["mode"], "status": run["status"], "summary": run["summary"], "results": results})
 
 
 def complete_run(run_id: str, command: str) -> Result[dict, ClientError]:
@@ -170,17 +132,6 @@ def complete_run(run_id: str, command: str) -> Result[dict, ClientError]:
         return Err(ClientError("INPUT.RUN_FAILED", f"run {run_id} is {read.value['status'] or 'incomplete'}{why}; a run that did not complete is not a verdict",
                                action="Rerun the command once, then pass its new run_id."))
     return read
-
-
-# --------------------------------------------------------------------------- #
-# what an answer says: used on a live answer and on one read back
-# --------------------------------------------------------------------------- #
-def answer_choice(ans: Any) -> tuple:
-    """Interpret the wheel's typed choice or noul answer for the verdict rules."""
-    if hasattr(ans, "noul"):
-        p = ans.noul
-        return ("yes" if p >= 0.5 else "no", abs(p - 0.5) * 2)
-    return ans.choice, ans.confidence
 
 
 def answer_reason(questions: Mapping[str, Any], answers: Mapping[str, Any], routing: Sequence[str] = ()) -> list:
