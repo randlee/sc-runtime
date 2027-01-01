@@ -185,7 +185,7 @@ pub struct sc_invoke::Session
 impl sc_invoke::Session
 pub async fn sc_invoke::Session::kill(&mut self) -> core::result::Result<sc_invoke::SessionExit, sc_error::error::Error>
 pub async fn sc_invoke::Session::next_line(&mut self) -> core::result::Result<core::option::Option<alloc::string::String>, sc_error::error::Error>
-pub fn sc_invoke::Session::take_stdin(&mut self) -> core::option::Option<tokio::process::ChildStdin>
+pub async fn sc_invoke::Session::send_line(&mut self, &str) -> core::result::Result<(), sc_error::error::Error>
 pub async fn sc_invoke::Session::wait(&mut self) -> core::result::Result<sc_invoke::SessionExit, sc_error::error::Error>
 pub const sc_invoke::MAX_OUTPUT_BYTES: usize
 pub trait sc_invoke::EnvSource: core::marker::Send + core::marker::Sync

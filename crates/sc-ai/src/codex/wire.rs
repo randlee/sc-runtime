@@ -1,12 +1,10 @@
 use super::unavailable;
 use sc_error::Error;
 use serde_json::{Value, json};
-use tokio::{io::AsyncWriteExt, process::ChildStdin};
 use tokio_util::sync::CancellationToken;
 
 pub(super) struct Wire {
     session: sc_invoke::Session,
-    stdin: ChildStdin,
     cancel: CancellationToken,
     next_id: u64,
 }
@@ -16,11 +14,9 @@ impl Wire {
         env: sc_invoke::Env,
         cancel: CancellationToken,
     ) -> Result<Self, Error> {
-        let mut session = sc_invoke::spawn_session(spec, env, cancel.clone()).await?;
-        let stdin = session.take_stdin().ok_or_else(unavailable)?;
+        let session = sc_invoke::spawn_session(spec, env, cancel.clone()).await?;
         let mut wire = Self {
             session,
-            stdin,
             cancel,
             next_id: 0,
         };
@@ -31,12 +27,11 @@ impl Wire {
         result.map(|()| wire)
     }
     pub(super) async fn send(&mut self, value: Value) -> Result<(), Error> {
-        let mut bytes = serde_json::to_vec(&value).map_err(|e| unavailable().with_source(e))?;
-        bytes.push(b'\n');
-        tokio::select! {
-            _ = self.cancel.cancelled() => Err(unavailable()),
-            result = self.stdin.write_all(&bytes) => result.map_err(|e| unavailable().with_source(e)),
-        }
+        let line = serde_json::to_string(&value).map_err(|e| unavailable().with_source(e))?;
+        self.session
+            .send_line(&line)
+            .await
+            .map_err(|e| unavailable().with_source(e))
     }
     pub(super) async fn request(&mut self, method: &str, params: Value) -> Result<u64, Error> {
         self.next_id += 1;
