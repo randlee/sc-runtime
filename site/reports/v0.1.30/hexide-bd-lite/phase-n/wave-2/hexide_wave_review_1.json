@@ -1,0 +1,112 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "diff 6a448de..3220109 (phase-n wave 2)"
+  ],
+  "frozen_head": "3220109e29bf3d09066368cdf4f831516b031b0f",
+  "crates": [
+    {
+      "crate": "sc-runtime-ui",
+      "lines": 1190,
+      "limit": 150
+    },
+    {
+      "crate": "sc-ai",
+      "lines": 2180,
+      "limit": 2180
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "docs/plans/phase-j/plan.toml:138",
+      "summary": "sc-runtime-ui about 1190 production lines against a frozen budget of 150; no ruling raises it.",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    },
+    {
+      "id": "F2",
+      "severity": "minor",
+      "location": "packages/sc-runtime-ui/src/ai/panel.ts:300",
+      "summary": "replay() pages events_after from cursor 0 before every connect, even though SSE already replays from the cursor.",
+      "net_line_delta": -22,
+      "outcome": "open"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "crates/sc-ai/src/ollama/mod.rs:32",
+      "summary": "Ollama reqwest client has no connect or read timeout; a hung endpoint blocks session open indefinitely.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "crates/sc-ai/src/ollama/wire.rs:89",
+      "summary": "Every Ollama failure collapses to AI.BACKEND_UNAVAILABLE with its cause discarded.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:355",
+      "summary": "Schedule serializes secret env values; list() redacts by writing a fake '<redacted>' value into a real JobEnv.",
+      "net_line_delta": -4,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/cron.rs:196",
+      "summary": "Redaction mapping duplicated in the template.",
+      "net_line_delta": -4,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F7",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/doctor.rs:57",
+      "summary": "Env-source/cwd rule written three times (add, normalize_cwd, doctor).",
+      "net_line_delta": -10,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F8",
+      "severity": "minor",
+      "location": "crates/sc-ai/src/ops.rs:104",
+      "summary": "Global watch channel wakes every SSE tail on any session's commit.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F9",
+      "severity": "minor",
+      "location": "crates/sc-ai/Cargo.toml:32",
+      "summary": "reqwest and rustls in sc-ai conflict with D17's no-HTTP-dependency rule.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F10",
+      "severity": "minor",
+      "location": "packages/sc-runtime-ui/src/ai/scope-css.mjs:9",
+      "summary": "Removing all @property rules leaves the Tailwind --tw-* initial values unset inside the panel.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F11",
+      "severity": "important",
+      "location": "packages/sc-runtime-ui/test/ai/panel.spec.ts:290",
+      "summary": "expect.poll with a 20s wall-clock timeout: a timing-dependent test.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "net_line_delta": -40,
+  "summary": "11 findings at 3220109. Line counts are estimates (sc-lint was unavailable in the reviewer sandbox)."
+}
