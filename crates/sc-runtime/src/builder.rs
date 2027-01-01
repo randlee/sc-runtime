@@ -71,6 +71,7 @@ pub struct DaemonBuilder<Phase, S = (), StoresFn = (), RoutesFn = ()> {
     /// Erased inside `mcp` so the public builder does not grow a public trait.
     mount: Option<McpMount<S>>,
     doctors: Option<sc_command::Doctors>,
+    session_probe: Option<Arc<dyn crate::doctor::SessionProbe>>,
     control: RunControl,
     shutdown: CancellationToken,
     pub(crate) logger: SharedCanonicalLog,
@@ -99,6 +100,7 @@ impl Daemon {
             routes: (),
             mount: None,
             doctors: None,
+            session_probe: None,
             control: RunControl::production(),
             shutdown: CancellationToken::new(),
             logger: Arc::new(NoopCanonicalLog::named_or_default("sc-runtime")),
@@ -120,6 +122,7 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
             routes,
             mount: None,
             doctors: self.doctors,
+            session_probe: self.session_probe,
             control: self.control,
             shutdown: self.shutdown,
             logger: self.logger,
@@ -214,6 +217,19 @@ where
     Fut: Future<Output = Result<S, sc_error::Error>> + Send + 'static,
     FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
 {
+    /// Verify observed MCP sessions against their manager on each doctor check.
+    ///
+    /// Pass a clone of the same `Arc` used in [StreamableHttpService::new].
+    /// Without it the doctor can only observe HTTP opens, deletes and missing sessions.
+    #[must_use]
+    pub fn mcp_sessions<M: rmcp::transport::streamable_http_server::SessionManager>(
+        mut self,
+        manager: Arc<M>,
+    ) -> Self {
+        self.session_probe = Some(manager);
+        self
+    }
+
     /// Stores the closure that returns an rmcp [`StreamableHttpService`].
     ///
     /// The service is mounted at `/mcp` with a child of the drain token. A configured
@@ -324,13 +340,14 @@ where
             routes,
             mount,
             doctors,
+            session_probe,
             mut control,
             shutdown,
             logger,
             ..
         } = self;
         control.on_bound = Some(Box::new(on_bound));
-        let checks = doctors.map(crate::doctor::register);
+        let checks = doctors.map(|registry| crate::doctor::register(registry, session_probe));
         let mut instance = None;
         let mut retained_stores = None;
         let serve_logger = Arc::clone(&logger);

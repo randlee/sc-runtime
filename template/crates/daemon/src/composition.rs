@@ -385,8 +385,12 @@ where
     let routes = RuntimeStores::routes as fn(RuntimeStores) -> OpenApiRouter;
     #[cfg(feature = "mcp")]
     {
-        let builder = builder.routes(routes);
-        builder.mcp(crate::mcp::runtime_service)
+        use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+        let sessions = std::sync::Arc::new(LocalSessionManager::default());
+        builder
+            .routes(routes)
+            .mcp_sessions(sessions.clone())
+            .mcp(move |state| crate::mcp::runtime_service(state, sessions))
     }
     #[cfg(not(feature = "mcp"))]
     {

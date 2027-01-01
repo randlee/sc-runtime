@@ -607,23 +607,18 @@ pub(crate) fn with_mcp_doctor(
     struct Mount(crate::doctor::McpCheck);
     impl Drop for Mount {
         fn drop(&mut self) {
-            *self
-                .0
-                .sessions
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            *self.0.sessions() = None;
         }
     }
-    *state
-        .sessions
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Default::default());
+    *state.sessions() = Some(Default::default());
     let mount = Arc::new(Mount(state));
     router.layer(axum::middleware::from_fn(
         move |request: Request, next: Next| {
             let mount = Arc::clone(&mount);
             async move {
-                let mcp = matches!(request.uri().path(), MCP | "/mcp/");
+                if !matches!(request.uri().path(), MCP | "/mcp/") {
+                    return next.run(request).await;
+                }
                 let deleting = request.method() == axum::http::Method::DELETE;
                 let session = request
                     .headers()
@@ -631,20 +626,12 @@ pub(crate) fn with_mcp_doctor(
                     .and_then(|value| value.to_str().ok())
                     .map(str::to_owned);
                 let response = next.run(request).await;
-                if mcp {
-                    let mut state = mount
-                        .0
-                        .sessions
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    let Some(sessions) = state.as_mut() else {
-                        return response;
-                    };
+                if let Some(sessions) = mount.0.sessions().as_mut() {
                     if (deleting && response.status().is_success())
                         || response.status() == axum::http::StatusCode::NOT_FOUND
                     {
                         if let Some(session) = session {
-                            sessions.remove(&session);
+                            sessions.remove(session.as_str());
                         }
                     } else if response.status().is_success()
                         && let Some(session) = response
@@ -652,7 +639,7 @@ pub(crate) fn with_mcp_doctor(
                             .get("mcp-session-id")
                             .and_then(|value| value.to_str().ok())
                     {
-                        sessions.insert(session.to_owned());
+                        sessions.insert(Arc::from(session));
                     }
                 }
                 response
@@ -1037,8 +1024,9 @@ mod stream_tests {
         use rmcp::transport::streamable_http_server::{
             SessionManager, StreamableHttpServerConfig, session::local::LocalSessionManager,
         };
-        let state = crate::doctor::McpCheck::default();
         let manager = Arc::new(LocalSessionManager::default());
+        let (_, state) =
+            crate::doctor::register(sc_command::Doctors::default(), Some(manager.clone()));
         let service = StreamableHttpService::new(
             || Ok(DoctorServer),
             Arc::clone(&manager),
@@ -1085,10 +1073,22 @@ mod stream_tests {
             state.check().await[0].message,
             "MCP endpoint mounted; 1 sessions opened and not closed"
         );
+        let stream = mcp_call(&router, "GET", Some(&sessions[1]), "").await;
+        assert!(stream.status().is_success());
+        drop(stream);
+        // Losing one HTTP stream is not the end of the logical session.
+        assert!(state.check().await[0].message.contains("1 sessions"));
+        // rmcp's expiry worker calls this same manager method. No HTTP follow-up.
         manager
             .close_session(&sessions[1].clone().into())
             .await
             .unwrap();
+        let expired = &state.check().await[0];
+        assert_eq!(
+            expired.message,
+            "MCP endpoint mounted; 0 sessions opened and not closed"
+        );
+        assert!(expired.hint.is_empty());
         let response = mcp_call(&router, "GET", Some(&sessions[1]), "").await;
         assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
         drop(response);

@@ -15,11 +15,12 @@ use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, Stream
 /// Binds MCP to the application-owned composition root.
 pub(crate) fn runtime_service(
     state: crate::composition::RuntimeStores,
+    sessions: Arc<LocalSessionManager>,
 ) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
     let tools = state.tools;
     StreamableHttpService::new(
         move || Ok(WidgetServer::new(tools.clone())),
-        Arc::new(LocalSessionManager::default()),
+        sessions,
         StreamableHttpServerConfig::default()
             .with_legacy_session_mode(false)
             .with_json_response(true),

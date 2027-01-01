@@ -1,5 +1,7 @@
 //! Private runtime checks registered in the application's shared doctor registry.
 
+use futures_util::future::BoxFuture;
+use rmcp::transport::streamable_http_server::{SessionId, SessionManager};
 use sc_command::{Doctor, DoctorLevel, Doctors, Finding};
 use std::{
     collections::BTreeSet,
@@ -56,9 +58,53 @@ impl Doctor for HttpCheck {
     }
 }
 
+// Erase the manager without exposing its transport and error types on the builder.
+pub(crate) trait SessionProbe: Send + Sync {
+    fn active<'a>(&'a self, id: &'a SessionId) -> BoxFuture<'a, Option<bool>>;
+}
+
+impl<M: SessionManager> SessionProbe for M {
+    fn active<'a>(&'a self, id: &'a SessionId) -> BoxFuture<'a, Option<bool>> {
+        Box::pin(async move { self.has_session(id).await.ok() })
+    }
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct McpCheck {
-    pub(crate) sessions: Arc<Mutex<Option<BTreeSet<String>>>>,
+    sessions: Arc<Mutex<Option<BTreeSet<SessionId>>>>,
+    probe: Option<Arc<dyn SessionProbe>>,
+}
+
+impl McpCheck {
+    pub(crate) fn sessions(&self) -> std::sync::MutexGuard<'_, Option<BTreeSet<SessionId>>> {
+        self.sessions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    async fn prune(&self, probe: &dyn SessionProbe) -> bool {
+        // Do not hold the mount lock over manager calls or replace concurrent opens.
+        let Some(ids) = self.sessions().clone() else {
+            return true;
+        };
+        let mut verified = true;
+        for id in ids {
+            match probe.active(&id).await {
+                Some(false) => {
+                    if let Some(current) = self.sessions().as_mut()
+                        && current
+                            .get(&id)
+                            .is_some_and(|saved| Arc::ptr_eq(saved, &id))
+                    {
+                        current.remove(&id);
+                    }
+                }
+                Some(true) => {}
+                None => verified = false,
+            }
+        }
+        verified
+    }
 }
 impl Doctor for McpCheck {
     fn name(&self) -> &str {
@@ -66,18 +112,25 @@ impl Doctor for McpCheck {
     }
     fn check(&self) -> Pin<Box<dyn Future<Output = Vec<Finding>> + Send + '_>> {
         Box::pin(async move {
-            let sessions = self
-                .sessions
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            match sessions.as_ref() {
-                Some(sessions) => finding(
+            let (level, hint) = match &self.probe {
+                None => (
                     DoctorLevel::Ok,
+                    "Silently expired sessions remain counted until a close or 404 is observed.",
+                ),
+                Some(probe) if !self.prune(probe.as_ref()).await => (
+                    DoctorLevel::Warn,
+                    "The session manager could not verify all sessions. Check the MCP service.",
+                ),
+                Some(_) => (DoctorLevel::Ok, ""),
+            };
+            match self.sessions().as_ref() {
+                Some(sessions) => finding(
+                    level,
                     format!(
                         "MCP endpoint mounted; {} sessions opened and not closed",
                         sessions.len()
                     ),
-                    "Silently expired sessions remain counted until a close or 404 is observed.",
+                    hint,
                 ),
                 None => finding(
                     DoctorLevel::Warn,
@@ -89,9 +142,15 @@ impl Doctor for McpCheck {
     }
 }
 
-pub(crate) fn register(doctors: Doctors) -> (HttpCheck, McpCheck) {
+pub(crate) fn register(
+    doctors: Doctors,
+    probe: Option<Arc<dyn SessionProbe>>,
+) -> (HttpCheck, McpCheck) {
     let http = HttpCheck::default();
-    let mcp = McpCheck::default();
+    let mcp = McpCheck {
+        probe,
+        ..Default::default()
+    };
     doctors.register(http.clone()).register(mcp.clone());
     (http, mcp)
 }
@@ -123,9 +182,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn mcp_doctor_preserves_unverified_sessions_and_explains_the_count() {
+        struct Unavailable;
+        impl SessionProbe for Unavailable {
+            fn active<'a>(&'a self, _: &'a SessionId) -> BoxFuture<'a, Option<bool>> {
+                Box::pin(async { None })
+            }
+        }
+        let mut check = McpCheck::default();
+        *check.sessions() = Some(BTreeSet::from([SessionId::from("observed")]));
+        let observed = &check.check().await[0];
+        assert_eq!(observed.level, DoctorLevel::Ok);
+        assert!(observed.hint.contains("expired"));
+        check.probe = Some(Arc::new(Unavailable));
+        let uncertain = &check.check().await[0];
+        assert_eq!(uncertain.level, DoctorLevel::Warn);
+        assert_eq!(uncertain.message, observed.message);
+        assert!(uncertain.hint.contains("could not verify"));
+    }
+
+    #[tokio::test]
     async fn http_doctor_reports_serving_and_guard_drop() {
         let doctors = Doctors::default();
-        let (http, mcp) = register(doctors.clone());
+        let (http, mcp) = register(doctors.clone(), None);
         assert_eq!(http.check().await[0].level, DoctorLevel::Error);
         let serving = http.serving();
         assert_eq!(http.check().await[0].level, DoctorLevel::Ok);
