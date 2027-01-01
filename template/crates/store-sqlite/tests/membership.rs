@@ -1,6 +1,8 @@
 use schema::{EngineMembership, Membership};
 use std::collections::BTreeMap;
 
+#[path = "../../schema/tests/common/membership_fixtures.rs"]
+mod membership_fixtures;
 #[path = "../../schema/tests/support/tbls.rs"]
 mod tbls;
 
@@ -43,8 +45,14 @@ async fn tbls_tables_and_columns_have_descriptions() {
     let json = tbls::tbls_json("sqlite", &format!("sqlite://{}", path.display()));
     assert_eq!(tbls::description_errors(&json), Vec::<String>::new());
     let mut missing: serde_json::Value = serde_json::from_str(&json).expect("tbls JSON");
-    missing["tables"][0]["comment"] = serde_json::json!("");
-    missing["tables"][0]["columns"][0]["comment"] = serde_json::Value::Null;
+    let widgets = missing["tables"]
+        .as_array_mut()
+        .expect("tables")
+        .iter_mut()
+        .find(|table| table["name"] == "widgets")
+        .expect("widgets table");
+    widgets["comment"] = serde_json::json!("");
+    widgets["columns"][0]["comment"] = serde_json::Value::Null;
     assert_eq!(
         tbls::description_errors(&missing.to_string()),
         ["table widgets", "column widgets.id"]
@@ -66,13 +74,16 @@ async fn schema_check_fails_on_unblessed_migration() {
     std::fs::write(&snapshot, original).expect("baseline snapshot");
     let migrations = root.path().join("migrations");
     std::fs::create_dir(&migrations).expect("migration directory");
-    std::fs::copy(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/migrations/0001_widgets.sql"),
-        migrations.join("0001_widgets.sql"),
-    )
-    .expect("original migration");
+    let original = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    for entry in std::fs::read_dir(original).expect("original migrations") {
+        let entry = entry.expect("migration entry");
+        let path = entry.path();
+        if path.extension().is_some_and(|extension| extension == "sql") {
+            std::fs::copy(&path, migrations.join(entry.file_name())).expect("copy migration");
+        }
+    }
     std::fs::write(
-        migrations.join("0002_planted.sql"),
+        migrations.join("0003_planted.sql"),
         "CREATE TABLE planted (id TEXT NOT NULL);\n",
     )
     .expect("planted migration");
@@ -99,12 +110,16 @@ async fn schema_check_fails_on_unblessed_migration() {
 
 #[test]
 fn disagreements_reports_planted_mismatch() {
-    let actual = ["widgets", "widgets.id", "widgets.name"]
+    let actual: std::collections::BTreeSet<String> = ["widgets", "widgets.id", "widgets.name"]
         .map(String::from)
         .into_iter()
         .collect();
     let correct = tbls::configured_membership();
-    assert!(tbls::disagreements(&correct, "sqlite", &actual).is_empty());
+    let mut actual_with_extra = actual.clone();
+    actual_with_extra.extend(membership_fixtures::extra_tables(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/membership-extra-tables.txt"),
+    ));
+    assert!(tbls::disagreements(&correct, "sqlite", &actual_with_extra).is_empty());
     let incorrect =
         Membership::try_new(vec!["missing".into()], BTreeMap::new()).expect("membership");
     assert_eq!(

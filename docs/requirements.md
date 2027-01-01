@@ -1208,8 +1208,8 @@ item.
 ## REQ-RUN-0304: Fewer than ten Liquid conditional lines in template Rust
 
 **Status:** Active  
-**Version:** 1.1.0
-**Last Updated:** 2026-12-23
+**Version:** 1.3.0
+**Last Updated:** 2026-12-31
 
 ### Requirement Statement
 
@@ -1220,7 +1220,7 @@ language. Liquid control tags are written `{% ... %}` (for example
 conditional lines and are not limited by this requirement. The counting rule
 for conditional lines is decided in this document.
 
-The permitted Liquid locations are exactly these five:
+The permitted Liquid locations are exactly these eight:
 
 - around fields of the project's `Stores` struct in the `service` crate
   (they depend on option `db`);
@@ -1232,7 +1232,20 @@ The permitted Liquid locations are exactly these five:
   on option `mcp_app`; shipped in phase-j);
 - around the `pub mod scripts;` line of `crates/daemon/src/lib.rs` and its
   registration call (they depend on option `script_endpoints`).
-  Added 2026-12-23 in phase-l (architect ruling R12).
+  Added 2026-12-23 in phase-l (architect ruling R12);
+- around the `pub mod ai;` line of `crates/daemon/src/lib.rs` and its single
+  composition call (they depend on option `ai`).
+  Added 2026-12-31 in phase-n (D50);
+- around the CLI's `mod ai;` line in `crates/cli/src/lib.rs` and its single
+  dispatch line (they depend on option `ai`).
+  Added 2026-12-31 in phase-n (D50);
+- around the `pub mod ai;` line of `crates/api-types/src/lib.rs` (it depends
+  on option `ai`, because `ai.rs` there is dropped by the conditional
+  `ignore` list when `ai` is `false`).
+  Added 2026-12-31 in phase-n (D50.2).
+
+Every other piece of AI code lives in whole files that `cargo-generate`'s
+conditional `ignore` list drops when `ai` is `false`.
 
 The `ignore` mechanism is conditional on [ADR-RUN-0402](architecture.md),
 which sprint a-1 made Active.
@@ -1263,6 +1276,11 @@ call. The `pub mod mcp;` location now names `lib.rs`, where the shipped
 template has it (`template/crates/daemon/src/lib.rs:6`), and the existing
 `pub mod view;` line (`lib.rs:21`, phase-j) is listed. The record was also brought to the record format: the four numbered
 obligations became MUST and MUST NOT statements with unchanged meaning.
+
+Amended 2026-12-31 in phase-n (decision D50): the `ai` option adds two
+permitted Liquid locations, the daemon's `pub mod ai;` line with its single
+composition call and the CLI's `mod ai;` line with its single dispatch line.
+The fewer-than-ten limit and every obligation are unchanged.
 
 ### Success Criteria
 

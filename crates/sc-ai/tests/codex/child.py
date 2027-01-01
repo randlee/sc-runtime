@@ -82,6 +82,10 @@ assert value["id"] > last
 last = value["id"]
 if value["method"] == "thread/resume":
     assert value["params"]["threadId"] == thread
+if mode == "bad_open":
+    print("{", flush=True)
+    receive()
+    sys.exit(0)
 result(value, {"thread": {"id": thread}})
 while True:
     value = request("turn/start")

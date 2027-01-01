@@ -10,7 +10,7 @@
 
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches, Parser};
 use {{project-name | replace: "-", "_"}}_daemon::composition::report_bound;
 use tokio_util::sync::CancellationToken;
 
@@ -20,49 +20,26 @@ struct Args {
     /// Listen endpoint override (`uds:<path>` or `tcp:<socket-addr>`).
     #[arg(long)]
     endpoint: Option<String>,
-    {% if ai %}
-    /// Replace the argument vector for a named AI profile (`PROFILE=JSON_ARRAY`).
-    #[arg(long = "ai-profile-args", value_name = "PROFILE=JSON_ARRAY")]
-    ai_profile_args: Vec<String>,
-    /// Replace one environment value for a named AI profile (`PROFILE=KEY=VALUE`).
-    #[arg(long = "ai-profile-env", value_name = "PROFILE=KEY=VALUE")]
-    ai_profile_env: Vec<String>,
-    {% endif %}
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let args = match Args::try_parse() {
+    let matches = match {{project-name | replace: "-", "_"}}_daemon::extension_args(Args::command()).try_get_matches() {
+        Ok(matches) => matches,
+        Err(error) => return usage(error),
+    };
+    let args = match Args::from_arg_matches(&matches) {
         Ok(args) => args,
-        Err(err) => return usage(err),
+        Err(error) => return usage(error),
     };
     let shutdown = CancellationToken::new();
-    match start_daemon(args, shutdown).await {
+    match {{project-name | replace: "-", "_"}}_daemon::composition::start(args.endpoint, matches, shutdown, report_bound).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", api_types::agent_line(error.code().wire(), &error, error.code().hint()));
             ExitCode::from(1)
         }
     }
-}
-
-{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-async fn start_daemon(args: Args, shutdown: CancellationToken) -> Result<(), sc_error::Error> {
-    {{project-name | replace: "-", "_"}}_daemon::composition::start(
-        args.endpoint,
-        {{project-name | replace: "-", "_"}}_daemon::ai::ProfileOverrides {
-            args: args.ai_profile_args,
-            env: args.ai_profile_env,
-        },
-        shutdown,
-        report_bound,
-    )
-    .await
-}
-
-{% if ai %}#[cfg(not(feature = "ai"))]{% endif %}
-async fn start_daemon(args: Args, shutdown: CancellationToken) -> Result<(), sc_error::Error> {
-    {{project-name | replace: "-", "_"}}_daemon::composition::start(args.endpoint, shutdown, report_bound).await
 }
 
 fn usage(err: clap::Error) -> ExitCode {
@@ -136,6 +113,7 @@ mod tests {
                 &config,
                 &app,
                 &observability,
+                std::path::Path::new("config"),
                 CancellationToken::new(),
                 report_bound,
             ),
@@ -189,6 +167,7 @@ mod tests {
                 &config,
                 &app,
                 &observability,
+                std::path::Path::new("config"),
                 CancellationToken::new(),
                 report_bound,
             ),

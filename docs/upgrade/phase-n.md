@@ -26,15 +26,17 @@ This fragment passes one process variable and sets a job-specific value.
 | --- | --- |
 | Omit `env_source` | Use the default for the job kind, if configured. Otherwise use no named source. |
 | `"map"` | Bypass the kind default. Explicit values and requested process names still apply. |
-| `"dotenv"` | The generated AI adapter reads `<cwd>/.env`. A missing file contributes nothing. Malformed or unreadable files fail resolution. |
-| `"config"` | The generated AI adapter starts with dotenv values and overlays the top-level `env` string map from `<cwd>/config/default.json`. |
+| `"dotenv"` | The generated daemon reads `<cwd>/.env`. A missing file contributes nothing. Malformed or unreadable files fail resolution. |
+| `"config"` | The daemon overlays dotenv values with the top-level `env` string map in `<cwd>/.<app>/<app>.json`, then `<cwd>/.<app>/<app>.local.json`. |
 
 Use omission or `"map"` for no source. The string `"none"` is not the
 built-in selector. A named source needs an absolute `cwd` and registration
 in the registry used by that job. Register your `EnvSource` implementations
 through `Invokers::env_sources_mut()` and use `EnvSources::set_default` for
-a per-kind default. The generated AI adapters live in
-`crates/daemon/src/ai.rs`. Their registration is local to AI.
+a per-kind default. The generated daemon registers both sources for cron and
+for AI when enabled. The adapters in `crates/daemon/src/env_sources.rs` use
+`sc_config::DirectoryCache`. Replace `<app>` with the generated project name.
+Move any source values from `config/default.json` to the project or local file.
 
 Later values win in this order, with case-insensitive key matching.
 
@@ -75,8 +77,7 @@ from `job.spec` and checks passthrough names against
 `cron.environment.allow_process` in `config/default.json` (initially `PATH`
 and `HOME`). That list grants permission. Each job still selects its names.
 
-Cron uses `map` when the source is omitted. To use a named source, register
-it in the scheduler's own invoker registry before constructing `Cron`. Supply
+Cron uses `map` when the source is omitted. To use `dotenv` or `config`, supply
 an absolute `job.spec.cwd` inside a Git worktree. Cron checks the canonical
 directory when adding and running the job. There is no caller-supplied
 `scope` field. Update list consumers to read `ScheduleView.env_names`,
@@ -117,11 +118,17 @@ just new ../widget-ai --var-file wizard/fixtures/sqlite-ai.json
   "ai": {
     "profiles": {
       "local": { "backend": "ollama", "model": "llama3.2" }
-    },
-    "skip_checks": []
-  }
+    }
+  },
+  "doctor": { "skip_checks": [] }
 }
 ```
+
+Move an existing `ai.skip_checks` list to `doctor.skip_checks`. The generated
+daemon registers its optional argument, operation-description, and composition
+hooks through the shared extension list. AI-specific hooks stay in the AI
+module. Database-backed stores expose `selected_database()` for extensions
+that need the existing selected store; it does not open a second connection.
 
 The template enables the `ollama` feature of `sc-ai` and uses
 `http://127.0.0.1:11434`. Direct SDK consumers must enable that feature for
@@ -146,8 +153,14 @@ widget-app --json ai create --request-id demo-create-1 --profile local
 ```
 
 Set `SESSION_ID` to the value of `data.session_id` in the successful create
-envelope. Send IDs are unique within a session. Following events polls
-`ai.events_after` until `run_finished` and prints one JSON event per line.
+envelope. Send IDs are unique within a session. With `--follow`, the CLI reads
+the server-sent event stream and prints and flushes one JSON event per line as
+it arrives. It ends on `run_finished` or `outcome_unknown`, including recovered
+Unknown runs, without polling.
+
+The CLI registers optional commands through a shared extension list of clap
+subcommands and output handlers. AI parsing and streaming live in the optional
+AI module; AI-disabled generation omits that module and its tests entirely.
 
 ```sh
 widget-app --json ai send --request-id demo-send-1 --session-id "$SESSION_ID" --text "Hello"
@@ -157,10 +170,22 @@ widget-app --json ai events-after --session-id "$SESSION_ID" --cursor 0 --follow
 Use `ai stop` to interrupt a run. For an approval, `ai decide` needs the
 session ID, approval ID, decision token and an `approve` or `decline` decision.
 The browser consumes server-sent events at `/ai/sessions/{session_id}/events`.
+On generated HTTP daemons, AI operation and event-stream requests are accepted
+only for a Host in `daemon.allowed_hosts`. A rejected Host receives HTTP 400
+with `RUNTIME.HOST_REJECTED` (REQ-RT-0011, ADR-RT-0006); when a browser
+sends `Origin`, it must match the allowed Host, and a rejected Origin receives
+HTTP 400 with `INPUT.INVALID` (REQ-RT-0011, ADR-RT-0008).
+Native CLI requests may omit `Origin`. For event-stream reconnects,
+`Last-Event-ID` takes precedence over `?cursor`; without either, replay starts
+after sequence 0.
 
-The generated AI build exposes `system.doctor` as `doctor`. Inspect findings
-for profile and configuration problems. The CLI's comma-separated `--skip`
-names combine with `ai.skip_checks`. For a custom application, register checks
+The current generated UI pins Vue 3.5.48, Vite 6.4.6, Playwright 1.66.1 and
+Nuxt UI 4.13.3. Keep these versions aligned when upgrading the generated AI
+panel and its browser tests.
+
+The generated CLI exposes `system.doctor` as `doctor`, including with AI
+disabled. Inspect findings for profile and configuration problems. The CLI's
+comma-separated `--skip` names combine with `doctor.skip_checks`. For a custom application, register checks
 on `sc_command::Doctors` and call `add_to` on the operation registry. Share
 the registry with the runtime via `.doctors(...)`. For verified MCP session
 counts, pass the same session manager used by the MCP service to

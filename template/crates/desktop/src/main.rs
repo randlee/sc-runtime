@@ -28,7 +28,15 @@ fn main() -> ExitCode {
 async fn open(app: &tauri::AppHandle) -> Result<(), String> {
     let bridge = Bridge::attach_or_host(
         endpoint(None).map_err(|error| error.to_string())?,
-        |stop, bound| start(None, stop, bound),
+        |stop, bound| {
+            start(
+                None,
+                daemon::extension_args(clap::Command::new("desktop"))
+                    .get_matches_from(["desktop"]),
+                stop,
+                bound,
+            )
+        },
     )
     .await
     .map_err(|error| {

@@ -19,6 +19,7 @@
 - A generated project MUST include a `doctor` subcommand in its CLI.
 - The generated daemon MUST pass the configured skip list to the `doctor` operation.
 - The generated daemon composition MUST register one example doctor check through the doctor registry.
+- The example doctor check `ai.profiles_configured` MUST report a warning finding `no AI profiles are configured` when no AI profile is configured, and otherwise an ok finding `<n> AI profiles configured` giving only the profile count.
 
 ### Rationale
 

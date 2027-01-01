@@ -35,6 +35,8 @@ class EntryModeTests(unittest.TestCase):
         self.fixture_path = ROOT / "wizard" / "fixtures" / "sqlite-mcp.json"
         self.fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
         self.fixture.update({"ui": "none", "mcp_app": False})
+        # Phase N 4.1 / D17: omitted AI is explicitly disabled in normalized answers.
+        self.expected = {**self.fixture, "script_endpoints": True, "ai": False}
 
     def stub_tools(self, wizard_stdout: str | None):
         log = self.log
@@ -184,12 +186,10 @@ cat << 'EOF'
         self.assertEqual(
             len([line for line in text.splitlines() if line.startswith("wyvern ")]), 1
         )
-        self.assertEqual(
-            self.captured_answers(), {**self.fixture, "script_endpoints": True}
-        )
+        self.assertEqual(self.captured_answers(), self.expected)
         self.assertEqual(
             json.loads(self.compose.read_text(encoding="utf-8")),
-            {**self.fixture, "script_endpoints": True},
+            self.expected,
         )
         self.assertIn("--silent", text)
         self.assertIn("--template-values-file", text)
@@ -209,7 +209,7 @@ cat << 'EOF'
         self.assertNotIn("not_a_field", json.dumps(descriptor))
         self.assertIn("not_a_field", completed.stderr)
         captured = self.captured_answers()
-        self.assertEqual(captured, {**self.fixture, "script_endpoints": True})
+        self.assertEqual(captured, self.expected)
         self.assertIs(captured["mcp"], True)
         on_disk = json.loads(
             (ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8")
@@ -240,7 +240,8 @@ cat << 'EOF'
                 )
                 self.assertEqual(
                     from_wizard,
-                    {"script_endpoints": True, **answers},
+                    # Phase N 4.1 / D17: explicit fixture choices override defaults.
+                    {"script_endpoints": True, "ai": False, **answers},
                 )
 
     def test_cancel_does_not_call_cargo_or_create_a_destination(self):
@@ -294,9 +295,7 @@ echo '{{"button":"finish","data":{{}},"stack":[]}}'
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertFalse(marker.exists())
         self.assertNotIn("wyvern ", self.log_text())
-        self.assertEqual(
-            self.captured_answers(), {**self.fixture, "script_endpoints": True}
-        )
+        self.assertEqual(self.captured_answers(), self.expected)
 
     def test_runner_rejects_use_inventory_codes(self):
         unknown = dict(self.fixture)

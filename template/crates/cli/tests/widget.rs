@@ -2,6 +2,8 @@
 
 use std::ffi::OsStr;
 
+use hexide_testing::{HangGuard, await_guarded};
+
 use {{project-name | replace: "-", "_"}}_cli::{APP_NAME, Command};
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
@@ -10,6 +12,7 @@ use serde_json::{Value, json};
 
 #[tokio::test]
 async fn create_and_get_match_across_rest_and_cli() {
+    let _guard = HangGuard::new();
     let fixture = start().await;
     let endpoint = fixture.endpoint_str();
     let app = AppName::new(APP_NAME).expect("app");
@@ -57,7 +60,11 @@ async fn create_and_get_match_across_rest_and_cli() {
         assert_eq!(rest_blank, cli_blank);
         assert_widget_error(&rest_blank, "INPUT.INVALID", "INVALID_INPUT");
         assert!(rest_blank["error"]["details"].is_object());
-        assert!(rest_blank["error"]["hints"].as_array().is_some_and(|hints| !hints.is_empty()));
+        assert!(
+            rest_blank["error"]["hints"]
+                .as_array()
+                .is_some_and(|hints| !hints.is_empty())
+        );
     }
 
     fixture.shutdown().await.expect("shutdown");
@@ -65,6 +72,7 @@ async fn create_and_get_match_across_rest_and_cli() {
 
 #[tokio::test]
 async fn cli_rejects_what_server_rejects() {
+    let _guard = HangGuard::new();
     let fixture = start().await;
     let path = sc_command::op_path(api_types::WIDGET_CREATE.as_str()).unwrap();
     let oversized = "x".repeat(api_types::MAX_WIDGET_NAME_LEN + 1);
@@ -78,7 +86,9 @@ async fn cli_rejects_what_server_rejects() {
     assert_eq!(cli_error["code"], "INPUT.INVALID");
     assert_eq!(cli_error["class"], "INVALID_INPUT");
     let cause = cli_error["message"].as_str().expect("CLI cause");
-    let message = rest_error["error"]["message"].as_str().expect("HTTP message");
+    let message = rest_error["error"]["message"]
+        .as_str()
+        .expect("HTTP message");
     assert!(message.contains(cause), "{message:?} lacks {cause:?}");
     fixture.shutdown().await.expect("shutdown");
 }
@@ -86,6 +96,7 @@ async fn cli_rejects_what_server_rejects() {
 #[cfg(unix)]
 #[tokio::test]
 async fn report_only_does_not_create_daemon_artifacts() {
+    let _guard = HangGuard::new();
     let dir = tempfile::tempdir().expect("temp");
     let socket = dir.path().join("missing.sock");
     let endpoint = format!("uds:{}", socket.display());
@@ -135,6 +146,7 @@ async fn assert_report_only(endpoint: &str) {
 
 #[tokio::test]
 async fn cli_keeps_unknown_envelope_content() {
+    let _guard = HangGuard::new();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
         .expect("bind");
@@ -146,8 +158,10 @@ async fn cli_keeps_unknown_envelope_content() {
         "error": null
     });
     let encoded = serde_json::to_vec(&body).expect("encode");
-    let server = tokio::spawn(async move {
-        let (mut stream, _) = listener.accept().await.expect("accept");
+    let server = async move {
+        let (mut stream, _) = await_guarded(listener.accept(), &"CLI envelope server accept")
+            .await
+            .expect("accept");
         read_http_request(&mut stream).await;
         let header = format!(
             "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
@@ -160,20 +174,11 @@ async fn cli_keeps_unknown_envelope_content() {
             .await
             .expect("body");
         let _ = tokio::io::AsyncWriteExt::shutdown(&mut stream).await;
-    });
+    };
     let endpoint = format!("tcp:{address}");
-    let printed = cli_json(
-        &endpoint,
-        &[
-            "widget".into(),
-            "create".into(),
-            "--name".into(),
-            "demo".into(),
-        ],
-    )
-    .await;
+    let args = ["widget", "create", "--name", "demo"].map(String::from);
+    let (_, printed) = tokio::join!(server, cli_json(&endpoint, &args));
     assert_eq!(printed, body);
-    server.abort();
 }
 
 async fn start() -> DaemonFixture {
@@ -182,26 +187,6 @@ async fn start() -> DaemonFixture {
         daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
             || async {
                 let stores = open_temp().await?;
-                {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                let (ai, doctors, ai_drain) = {
-                    let config: Value =
-                        serde_json::from_str(include_str!("../../../config/default.json"))
-                            .map_err(|error| sc_error::standard::err_internal(error.to_string()))?;
-                    let ai_config = config["ai"].clone();
-                    let ai = daemon::ai::open(
-                        &stores,
-                        &ai_config,
-                        daemon::ai::ProfileOverrides::default(),
-                    )
-                    .await?;
-                    let profiles = daemon::ai::profiles(&ai_config)?;
-                    let doctors = sc_command::Doctors::new(daemon::ai::doctor_skip(&ai_config)?)
-                        .register(ai.clone())
-                        .register(daemon::ai::ConfigDoctor::new("config"))
-                        .register(daemon::ai::ProfileCheck::new(profiles.len()))
-                        .clone();
-                    (ai, doctors, tokio_util::sync::CancellationToken::new())
-                };
                 #[cfg(feature = "scripts")]
                 let scripts = {
                     let config: Value =
@@ -224,13 +209,14 @@ async fn start() -> DaemonFixture {
                     scripts,
                     #[cfg(feature = "cron")]
                     None,
-                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                    ai,
-                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                    doctors,
-                    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-                    ai_drain,
+                    daemon::extensions::Context {
+                        config_dir: &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config"),
+                        matches: &daemon::extension_args(clap::Command::new("fixture")).get_matches_from(["fixture"]),
+                        drain: Default::default(), doctor: Default::default(),
+                        extensions: &daemon::extensions(), allowed_hosts: &[],
+                    },
                 )
+                .await
             },
         )),
         || async {},
@@ -281,7 +267,9 @@ async fn read_http_request(stream: &mut tokio::net::TcpStream) {
     let mut buf = Vec::new();
     let mut tmp = [0_u8; 1024];
     loop {
-        let read = stream.read(&mut tmp).await.expect("read");
+        let read = await_guarded(stream.read(&mut tmp), &"CLI envelope request read")
+            .await
+            .expect("read");
         if read == 0 {
             break;
         }
@@ -316,5 +304,9 @@ fn assert_widget_error(body: &Value, code: &str, class: &str) {
     assert_eq!(body["error"]["code"], code);
     assert_eq!(body["error"]["class"], class);
     assert!(body["error"]["message"].is_string());
-    assert!(body["error"]["hints"].as_array().is_some_and(|hints| !hints.is_empty()));
+    assert!(
+        body["error"]["hints"]
+            .as_array()
+            .is_some_and(|hints| !hints.is_empty())
+    );
 }

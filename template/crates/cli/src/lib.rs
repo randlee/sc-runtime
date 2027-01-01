@@ -14,12 +14,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use api_types::{CreateWidget, GetWidget};
 #[cfg(feature = "general-db")]
 use api_types::{DeleteRow, DeleteWidget};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use sc_command::Envelope;
 use sc_transport::{Client, Endpoint, TransportConfig, TransportError};
 use serde_json::Value;
 
 mod codes;
+{% if ai %}#[cfg(feature = "ai")] mod ai;{% endif %}
 
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";
@@ -51,7 +52,7 @@ pub struct Operation {
     body: Value,
     endpoint: Option<String>,
     json: bool,
-    follow: bool,
+    extension: Option<Box<clap::ArgMatches>>,
 }
 
 sc_error::error_codes! {
@@ -121,6 +122,8 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CliCommand {
+    /// Run the generated daemon's registered diagnostic checks.
+    Doctor(api_types::doctor::DoctorRequest),
     #[cfg(feature = "scripts")]
     Script {
         #[command(subcommand)]
@@ -151,37 +154,7 @@ enum CliCommand {
         #[command(subcommand)]
         action: CronAction,
     },
-    {% if ai %}
-    /// AI session commands.
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    #[command(name = word(api_types::ai::AI_CREATE, true))]
-    Ai {
-        #[command(subcommand)]
-        action: AiAction,
-    },
-    /// Run the generated daemon's registered diagnostic checks.
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    Doctor(api_types::ai::DoctorRequest),
-    {% endif %}
 }
-
-{% if ai %}
-{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-#[derive(Subcommand, Debug)]
-enum AiAction {
-    Create(api_types::ai::CreateRequest),
-    Send(api_types::ai::SendRequest),
-    Stop(api_types::ai::SessionRequest),
-    Decide(api_types::ai::DecideRequest),
-    Profiles,
-    EventsAfter {
-        #[command(flatten)]
-        request: api_types::ai::EventsAfterRequest,
-        #[arg(long)]
-        follow: bool,
-    },
-}
-{% endif %}
 
 #[derive(Subcommand, Debug)]
 enum DaemonAction {
@@ -243,7 +216,38 @@ fn word(name: sc_command::OpName, group: bool) -> &'static str {
 /// Builds the CLI command tree without parsing process arguments.
 #[must_use]
 pub fn command() -> clap::Command {
-    CliArgs::command()
+    extend_command(CliArgs::command(), &extensions(Vec::new()))
+}
+
+type ExtensionResult<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<ExitCode, sc_error::Error>> + 'a>>;
+struct Extension {
+    command: clap::Command,
+    handler: for<'a> fn(&'a clap::ArgMatches, &'a mut dyn std::io::Write) -> ExtensionResult<'a>,
+}
+
+fn extensions(extensions: Vec<Extension>) -> Vec<Extension> {
+    {% if ai %}#[cfg(feature = "ai")] let extensions = ai::extend(extensions);{% endif %}
+    extensions
+}
+
+fn extend_command(mut command: clap::Command, extensions: &[Extension]) -> clap::Command {
+    for extension in extensions {
+        command = command.subcommand(extension.command.clone());
+    }
+    command
+}
+
+async fn execute_extension(
+    registry: &[Extension],
+    matches: &clap::ArgMatches,
+    output: &mut dyn std::io::Write,
+) -> Result<ExitCode, sc_error::Error> {
+    let extension = registry
+        .iter()
+        .find(|extension| Some(extension.command.get_name()) == matches.subcommand_name())
+        .ok_or_else(|| sc_error::Error::from(ParseError::UnknownCommand {}))?;
+    (extension.handler)(matches, output).await
 }
 
 /// Loads the endpoint fields and ignores the daemon-only keys.
@@ -259,14 +263,32 @@ struct CliConfig {
 ///
 /// Returns an `sc_error::Error` when the arguments do not match a command.
 pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
-    let parsed = match CliArgs::try_parse_from(
-        std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()),
-    ) {
-        Ok(parsed) => parsed,
+    let matches = match command()
+        .try_get_matches_from(std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()))
+    {
+        Ok(matches) => matches,
         Err(error) => return ParseError::from_clap(error),
     };
-    let follow = std::cell::Cell::new(false);
+    if extensions(Vec::new())
+        .iter()
+        .any(|extension| Some(extension.command.get_name()) == matches.subcommand_name())
+    {
+        return Ok(Command::Op(Operation {
+            path: String::new(),
+            body: Value::Null,
+            endpoint: matches.get_one::<String>("endpoint").cloned(),
+            json: matches.get_flag("json"),
+            extension: Some(Box::new(matches)),
+        }));
+    }
+    let parsed = CliArgs::from_arg_matches(&matches).map_err(|error| {
+        sc_error::Error::from(ParseError::UnknownCommand {}).with_message(error.to_string())
+    })?;
     let (op, body) = match parsed.command {
+        CliCommand::Doctor(request) => (
+            api_types::doctor::SYSTEM_DOCTOR,
+            serde_json::to_value(request),
+        ),
         #[cfg(feature = "scripts")]
         CliCommand::Script { action } => action.request(),
         CliCommand::Daemon {
@@ -301,24 +323,6 @@ pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
                 (api_types::CRON_TRIGGER, serde_json::to_value(request))
             }
         },
-        {% if ai %}
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        CliCommand::Ai { action } => match action {
-            AiAction::Create(request) => (api_types::ai::AI_CREATE, serde_json::to_value(request)),
-            AiAction::Send(request) => (api_types::ai::AI_SEND, serde_json::to_value(request)),
-            AiAction::Stop(request) => (api_types::ai::AI_STOP, serde_json::to_value(request)),
-            AiAction::Decide(request) => (api_types::ai::AI_DECIDE, serde_json::to_value(request)),
-            AiAction::Profiles => (api_types::ai::AI_PROFILES, Ok(Value::Null)),
-            AiAction::EventsAfter { request, follow: should_follow } => {
-                follow.set(should_follow);
-                (api_types::ai::AI_EVENTS_AFTER, serde_json::to_value(request))
-            }
-        },
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        CliCommand::Doctor(request) => {
-            (api_types::ai::SYSTEM_DOCTOR, serde_json::to_value(request))
-        }
-        {% endif %}
     };
     Ok(Command::Op(Operation {
         path: sc_command::op_path(op.as_str()).ok_or_else(|| {
@@ -331,7 +335,7 @@ pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
         })?,
         endpoint: parsed.endpoint,
         json: parsed.json,
-        follow: follow.get(),
+        extension: None,
     }))
 }
 
@@ -417,6 +421,16 @@ fn transport_fields(error: &sc_error::Error) -> (Option<String>, String) {
 /// failures are reported to stderr and return an empty string.
 pub async fn execute(operation: Operation) -> (ExitCode, String) {
     let json = operation.json;
+    if let Some(matches) = &operation.extension {
+        let mut output = Vec::new();
+        return match execute_extension(&extensions(Vec::new()), matches, &mut output).await {
+            Ok(code) => (code, String::from_utf8_lossy(&output).into_owned()),
+            Err(error) => (
+                sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT),
+                String::new(),
+            ),
+        };
+    }
     execute_inner(operation, post_widget)
         .await
         .unwrap_or_else(|error| {
@@ -430,6 +444,13 @@ pub async fn execute(operation: Operation) -> (ExitCode, String) {
 /// Runs a report-only command, printing configuration failures to stderr.
 pub async fn run(operation: Operation) -> ExitCode {
     let json = operation.json;
+    if let Some(matches) = &operation.extension {
+        return execute_extension(&extensions(Vec::new()), matches, &mut std::io::stdout())
+            .await
+            .unwrap_or_else(|error| {
+                sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT)
+            });
+    }
     match execute_inner(operation, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
@@ -447,19 +468,10 @@ async fn execute_inner(
         body,
         endpoint,
         json,
-        follow,
+        extension: _,
     }: Operation,
     mut post: impl AsyncFnMut(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
 ) -> Result<(ExitCode, String), sc_error::Error> {
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    if follow {
-        return follow_events(endpoint.as_deref(), &path, body, json, &mut post).await;
-    }
-    {% if ai %}#[cfg(not(feature = "ai"))]{% endif %}
-    if follow {
-        let error: sc_error::Error = ParseError::UnknownCommand {}.into();
-        return Err(error.with_message("AI event following is not enabled in this build"));
-    }
     match post(endpoint.as_deref(), &path, &body, json).await? {
         Reply::Value(value) => {
             let failed = value.get("ok").and_then(Value::as_bool) != Some(true);
@@ -482,44 +494,6 @@ async fn execute_inner(
             Ok((code, text))
         }
         Reply::Report(code, text) => Ok((code, text)),
-    }
-}
-
-{% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-async fn follow_events(
-    endpoint: Option<&str>,
-    path: &str,
-    mut request: Value,
-    json: bool,
-    post: &mut impl AsyncFnMut(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
-) -> Result<(ExitCode, String), sc_error::Error> {
-    let mut cursor = request.get("cursor").and_then(Value::as_u64).unwrap_or(0);
-    let mut output = Vec::new();
-    loop {
-        request["cursor"] = Value::from(cursor);
-        match post(endpoint, path, &request, json).await? {
-            Reply::Report(code, text) => return Ok((code, text)),
-            Reply::Value(value) if value.get("ok").and_then(Value::as_bool) == Some(true) => {
-                let data = value.get("data").unwrap_or(&Value::Null);
-                let events = data.get("events").and_then(Value::as_array).cloned().unwrap_or_default();
-                for event in events {
-                    cursor = event.get("seq").and_then(Value::as_u64).unwrap_or(cursor);
-                    let terminal = event.get("kind").and_then(Value::as_str) == Some("run_finished");
-                    output.push(event.to_string());
-                    if terminal {
-                        return Ok((ExitCode::SUCCESS, output.join("\n")));
-                    }
-                }
-                cursor = data.get("next_cursor").and_then(Value::as_u64).unwrap_or(cursor);
-                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-            }
-            Reply::Value(value) => {
-                let class = value.get("error").and_then(|error| error.get("class")).and_then(Value::as_str);
-                let code = ExitCode::from(class.map_or(1, |class| sc_error_cli::exit_code_for_class(class, sc_error_cli::DEFAULT_EXIT)));
-                let text = if json { value.to_string() } else { value.get("error").and_then(|error| error.get("message")).and_then(Value::as_str).unwrap_or("AI event request failed").to_owned() };
-                return Ok((code, text));
-            }
-        }
     }
 }
 
@@ -909,106 +883,24 @@ mod operation_tests {
         ];
         let actual: std::collections::BTreeSet<_> = command
             .get_subcommands()
-            .filter(|group| group.get_name() != "daemon")
+            .filter(|group| {
+                group.get_name() != "daemon"
+                    && !extensions(Vec::new())
+                        .iter()
+                        .any(|extension| extension.command.get_name() == group.get_name())
+            })
             .flat_map(|group| {
                 group
                     .get_subcommands()
                     .map(move |leaf| format!("{}.{}", group.get_name(), leaf.get_name()))
             })
             .collect();
-        let ai_commands: &[&str] = &[
-        {% if ai %}
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        "ai.create",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        "ai.send",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        "ai.stop",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        "ai.decide",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        "ai.profiles",
-        {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-        "ai.events-after",
-        {% endif %}
-        ];
         let expected: std::collections::BTreeSet<_> = names
             .map(|name| name.as_str().to_owned())
             .into_iter()
-            .chain(ai_commands.iter().map(|name| (*name).to_owned()))
             .collect();
         assert_eq!(actual, expected);
     }
-
-    {% if ai %}
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    #[test]
-    fn ai_commands_dispatch_to_their_operation_names() {
-        let cases: &[(&[&str], sc_command::OpName)] = &[
-            (&["ai", "create", "--request-id", "r", "--profile", "p"], api_types::ai::AI_CREATE),
-            (&["ai", "send", "--request-id", "r", "--session-id", "1", "--text", "hello"], api_types::ai::AI_SEND),
-            (&["ai", "stop", "--session-id", "1"], api_types::ai::AI_STOP),
-            (&["ai", "decide", "--session-id", "1", "--approval-id", "2", "--decision-token", "t", "--decision", "approve"], api_types::ai::AI_DECIDE),
-            (&["ai", "profiles"], api_types::ai::AI_PROFILES),
-            (&["ai", "events-after", "--session-id", "1"], api_types::ai::AI_EVENTS_AFTER),
-            (&["doctor"], api_types::ai::SYSTEM_DOCTOR),
-        ];
-
-        for (args, expected_name) in cases {
-            let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
-            let Command::Op(operation) = parse(&args).expect("AI CLI command") else {
-                panic!("AI CLI command did not produce an operation")
-            };
-            assert_eq!(
-                operation.path,
-                sc_command::op_path(expected_name.as_str()).expect("operation path")
-            );
-        }
-    }
-    {% endif %}
-
-    {% if ai %}
-    {% if ai %}#[cfg(feature = "ai")]{% else %}#[cfg(any())]{% endif %}
-    #[tokio::test]
-    async fn follow_prints_a_terminal_event_without_another_poll() {
-        let args = [
-            "ai".to_owned(),
-            "events-after".to_owned(),
-            "--session-id".to_owned(),
-            "42".to_owned(),
-            "--json".to_owned(),
-            "--follow".to_owned(),
-        ];
-        let Command::Op(operation) = parse(&args).expect("events-after command") else {
-            panic!("events-after command did not produce an operation")
-        };
-        let calls = std::cell::Cell::new(0);
-        let (code, output) = execute_inner(
-            operation,
-            async |endpoint, path, request, json| {
-                calls.set(calls.get() + 1);
-                assert_eq!(endpoint, None);
-                assert_eq!(path, sc_command::op_path(api_types::ai::AI_EVENTS_AFTER.as_str()).expect("operation path"));
-                assert_eq!(request["session_id"], 42);
-                assert_eq!(request["cursor"], 0);
-                assert!(json);
-                Ok(Reply::Value(serde_json::json!({
-                    "ok": true,
-                    "data": {
-                        "events": [{"seq": 1, "kind": "run_finished"}],
-                        "next_cursor": 1
-                    }
-                })))
-            },
-        )
-        .await
-        .expect("follow result");
-
-        assert_eq!(code, ExitCode::SUCCESS);
-        assert!(output.contains("run_finished"));
-        assert_eq!(calls.get(), 1);
-    }
-    {% endif %}
 
     #[cfg(feature = "cron")]
     #[test]

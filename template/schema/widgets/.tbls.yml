@@ -7,3 +7,34 @@ comments:
     columnComments:
       id: Stable widget identifier.
       name: Human-readable widget name.
+  # {% if ai %}
+  - table: sc_ai_sessions
+    tableComment: Persisted AI conversation sessions.
+    columnComments:
+      id: Stable session identifier.
+      request_id: Idempotency key for session creation.
+      profile: Profile selected for the session.
+      body: Serialized session state.
+  - table: sc_ai_runs
+    tableComment: AI runs associated with sessions.
+    columnComments:
+      id: Stable run identifier.
+      session_id: Identifier of the owning session.
+      request_id: Idempotency key for the run.
+      state: Current run state.
+      body: Serialized run state.
+  - table: sc_ai_events
+    tableComment: Ordered events committed to AI sessions.
+    columnComments:
+      session_id: Identifier of the owning session.
+      seq: Event sequence within the session.
+      body: Serialized event payload.
+  - table: sc_ai_approvals
+    tableComment: Approval requests associated with AI runs.
+    columnComments:
+      id: Stable approval identifier.
+      session_id: Identifier of the owning session.
+      run_id: Identifier of the owning run.
+      state: Current approval state.
+      body: Serialized approval state.
+  # {% endif %}

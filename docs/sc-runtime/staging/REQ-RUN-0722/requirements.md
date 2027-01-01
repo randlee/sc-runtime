@@ -17,6 +17,7 @@
 **MUST statements:**
 
 - The generated daemon's `CronApp::on_result` MUST contain a failure branch for the consumer to edit.
+- For each failed schedule run, that failure branch MUST emit one error-level `cron` `schedule_failure` event with error code `CRON.SCHEDULE_FAILED` whose message names the schedule and its error.
 
 ### Rationale
 

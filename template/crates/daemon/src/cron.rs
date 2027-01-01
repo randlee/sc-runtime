@@ -104,6 +104,7 @@ pub fn open(
         .map_err(startup_failure)?;
 
     let mut invokers = Invokers::new();
+    crate::env_sources::register(invokers.env_sources_mut())?;
     for invoker in [
         Box::new(sc_invoke::ProcessInvoker) as Box<dyn Invoker>,
         Box::new(sc_invoke::PythonInvoker),
@@ -184,8 +185,12 @@ pub(crate) async fn add(
     Ok(CronScheduleId { id: id.get() })
 }
 
-pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, Error> {
-    Ok(cron.list().await?.into_iter().map(schedule).collect())
+#[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
+#[serde(transparent)]
+pub(crate) struct CronSchedules(Vec<CronSchedule>);
+
+pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<CronSchedules, Error> {
+    Ok(CronSchedules(cron.list().await?.into_iter().map(schedule).collect()))
 }
 
 pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), Error> {
@@ -621,6 +626,31 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn registered_cron_doctor_checks_stored_schedules() {
+        use axum::{body::{Body, to_bytes}, http::Request};
+        use tower::ServiceExt;
+        let (cron, allow) = open_with_config(serde_json::json!({}));
+        let doctors = sc_command::Doctors::default();
+        let built = crate::ops::registrations(
+            crate::ops::Binding::Describe,
+            #[cfg(feature = "scripts")]
+            crate::ops::Binding::Describe,
+            Some((crate::ops::Binding::Live(cron), allow)),
+            &doctors,
+        ).expect("operation registration").build().expect("built operations");
+        let (router, _) = built.http.split_for_parts();
+        let response = router.with_state(()).oneshot(
+            Request::post("/ops/system.doctor").header("content-type", "application/json")
+                .body(Body::from("{}" )).expect("request")
+        ).await.expect("response");
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let body = to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let value: serde_json::Value = serde_json::from_slice(&body).expect("JSON response");
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["data"][0]["message"], "Cron checked 0 saved schedules.");
+    }
+
     async fn run_job(cron: &sc_cron::Cron<SharedDb>, kind: &str, spec: Value) -> Value {
         let added = add(
             cron.clone(),
@@ -715,6 +745,44 @@ mod tests {
         assert!(result.0.is_empty(), "{result:?}");
     }
 
+    #[tokio::test]
+    async fn cron_environment_source_reads_project_files() {
+        // Both init and the scheduler's Git checks must ignore ambient Git settings.
+        let thread = std::thread::current();
+        let name = thread.name().unwrap();
+        if std::env::var("CRON_SOURCE_FIXTURE").as_deref() != Ok(name) {
+            let home = tempfile::tempdir().unwrap();
+            let mut env = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "TEMP", "TMP"]);
+            env.insert("HOME".into(), home.path().to_str().unwrap().into());
+            env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+            env.insert("CRON_SOURCE_FIXTURE".into(), name.into());
+            let exe = std::env::current_exe().unwrap();
+            let mut child = hexide_testing::child(exe.to_str().unwrap(), &env);
+            child.args(["--exact", name, "--nocapture"]);
+            let output = hexide_testing::output_guarded(child, &name);
+            assert!(output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"), "{output:?}");
+            return;
+        }
+        let root = crate::env_sources::project();
+        let git = hexide_testing::declared_env(&["PATH", "SYSTEMROOT", "HOME", "GIT_CONFIG_NOSYSTEM"]);
+        let mut init = hexide_testing::child("git", &git);
+        init.args(["init", "--quiet"]).current_dir(root.path());
+        let output = hexide_testing::output_guarded(init, &"git init");
+        assert!(output.status.success(), "{output:?}");
+        for (source, config, shared) in [("dotenv", None, "dotenv"), ("config", Some("config"), "local")] {
+            let (cron, _) = open_with_config(default_cron_config());
+            let output = run_job(&cron, "process", json!({
+                "cwd": root.path(),
+                "argv": [python_command(), "-I", "-c",
+                    "import json,os; print(json.dumps({k: os.environ.get(k) for k in ('from_dotenv','from_config','shared','unrelated')}))"],
+                "env_source": source
+            })).await;
+            assert_eq!(output, json!([{
+                "from_dotenv": "dotenv", "from_config": config, "shared": shared, "unrelated": null
+            }]));
+        }
+    }
+
     fn python_command() -> &'static str {
         if cfg!(windows) { "python" } else { "python3" }
     }
@@ -789,16 +857,21 @@ mod tests {
         .await;
 
         let events = logger.events();
-        assert_eq!(events.len(), 2);
-        assert!(
-            events
-                .iter()
-                .all(|event| event.target.as_str() == "cron.run"
-                    && event.action.as_str() == "invoke")
-        );
-        assert_eq!(events[0].fields["outcome_kind"], "INVOKE.SPAWN_FAILED");
-        assert_eq!(events[0].fields["output"], json!([]));
-        assert_eq!(events[1].fields["output"], monty);
+        // REQ-RUN-0722 / wave 4.1 adds the failure callback before the run log.
+        assert_eq!(events.len(), 3);
+        let [failure, failed_run, monty_run] = events.as_slice() else { unreachable!() };
+        assert_eq!(failure.target.as_str(), "cron");
+        assert_eq!(failure.action.as_str(), "schedule_failure");
+        assert_eq!(failure.level, sc_observability_types::Level::Error);
+        assert_eq!(failure.diagnostic.as_ref().expect("failure diagnostic").code.as_str(), "CRON.SCHEDULE_FAILED");
+        assert!(failure.message.as_deref().expect("failure message").contains("cron schedule `process` failed"));
+        for event in [failed_run, monty_run] {
+            assert_eq!(event.target.as_str(), "cron.run");
+            assert_eq!(event.action.as_str(), "invoke");
+        }
+        assert_eq!(failed_run.fields["outcome_kind"], "INVOKE.SPAWN_FAILED");
+        assert_eq!(failed_run.fields["output"], json!([]));
+        assert_eq!(monty_run.fields["output"], monty);
         assert_eq!(monty, json!([{"line": "monty-one"}, {"line": "monty-two"}]));
 
         let schedules =

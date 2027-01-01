@@ -1,0 +1,562 @@
+{
+  "driver": {
+    "meta": {
+      "current_schema": "public",
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      },
+      "search_paths": [
+        "postgres",
+        "public"
+      ]
+    },
+    "name": "postgres"
+  },
+  "functions": [
+    {
+      "arguments": "text, text",
+      "name": "public.digest",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.digest",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text, text",
+      "name": "public.hmac",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.hmac",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text",
+      "name": "public.crypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text",
+      "name": "public.gen_salt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, integer",
+      "name": "public.gen_salt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.decrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, bytea, text",
+      "name": "public.encrypt_iv",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, bytea, text",
+      "name": "public.decrypt_iv",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "integer",
+      "name": "public.gen_random_bytes",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "",
+      "name": "public.gen_random_uuid",
+      "return_type": "uuid",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text",
+      "name": "public.pgp_sym_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text, text",
+      "name": "public.pgp_sym_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, bytea",
+      "name": "public.pgp_pub_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, bytea, text",
+      "name": "public.pgp_pub_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text, text",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text, text",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea",
+      "name": "public.pgp_key_id",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea",
+      "name": "public.armor",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text[], text[]",
+      "name": "public.armor",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text",
+      "name": "public.dearmor",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, OUT key text, OUT value text",
+      "name": "public.pgp_armor_headers",
+      "return_type": "record",
+      "type": "FUNCTION"
+    }
+  ],
+  "name": "widgets",
+  "tables": [
+    {
+      "columns": [
+        {
+          "comment": "Stable widget identifier.",
+          "name": "id",
+          "nullable": false,
+          "type": "text"
+        },
+        {
+          "comment": "Human-readable widget name.",
+          "name": "name",
+          "nullable": false,
+          "type": "text"
+        }
+      ],
+      "comment": "Widgets stored by the application.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "widgets_pkey",
+          "referenced_table": "",
+          "table": "public.widgets",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX widgets_pkey ON public.widgets USING btree (id)",
+          "name": "widgets_pkey",
+          "table": "public.widgets"
+        }
+      ],
+      "name": "public.widgets",
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Stable session identifier.",
+          "default": "nextval('sc_ai_sessions_id_seq'::regclass)",
+          "name": "id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Idempotency key for session creation.",
+          "name": "request_id",
+          "nullable": false,
+          "type": "text"
+        },
+        {
+          "comment": "Profile selected for the session.",
+          "name": "profile",
+          "nullable": false,
+          "type": "varchar(255)"
+        },
+        {
+          "comment": "Serialized session state.",
+          "name": "body",
+          "nullable": false,
+          "type": "text"
+        }
+      ],
+      "comment": "Persisted AI conversation sessions.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sc_ai_sessions_pkey",
+          "referenced_table": "",
+          "table": "public.sc_ai_sessions",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "request_id"
+          ],
+          "def": "UNIQUE (request_id)",
+          "name": "sc_ai_sessions_request_id_key",
+          "referenced_table": "",
+          "table": "public.sc_ai_sessions",
+          "type": "UNIQUE"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX sc_ai_sessions_pkey ON public.sc_ai_sessions USING btree (id)",
+          "name": "sc_ai_sessions_pkey",
+          "table": "public.sc_ai_sessions"
+        },
+        {
+          "columns": [
+            "request_id"
+          ],
+          "def": "CREATE UNIQUE INDEX sc_ai_sessions_request_id_key ON public.sc_ai_sessions USING btree (request_id)",
+          "name": "sc_ai_sessions_request_id_key",
+          "table": "public.sc_ai_sessions"
+        }
+      ],
+      "name": "public.sc_ai_sessions",
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Stable run identifier.",
+          "default": "nextval('sc_ai_runs_id_seq'::regclass)",
+          "name": "id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Identifier of the owning session.",
+          "name": "session_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Idempotency key for the run.",
+          "name": "request_id",
+          "nullable": false,
+          "type": "text"
+        },
+        {
+          "comment": "Current run state.",
+          "name": "state",
+          "nullable": false,
+          "type": "varchar(32)"
+        },
+        {
+          "comment": "Serialized run state.",
+          "name": "body",
+          "nullable": false,
+          "type": "text"
+        }
+      ],
+      "comment": "AI runs associated with sessions.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sc_ai_runs_pkey",
+          "referenced_table": "",
+          "table": "public.sc_ai_runs",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "session_id",
+            "request_id"
+          ],
+          "def": "UNIQUE (session_id, request_id)",
+          "name": "sc_ai_runs_session_id_request_id_key",
+          "referenced_table": "",
+          "table": "public.sc_ai_runs",
+          "type": "UNIQUE"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX sc_ai_runs_pkey ON public.sc_ai_runs USING btree (id)",
+          "name": "sc_ai_runs_pkey",
+          "table": "public.sc_ai_runs"
+        },
+        {
+          "columns": [
+            "session_id",
+            "request_id"
+          ],
+          "def": "CREATE UNIQUE INDEX sc_ai_runs_session_id_request_id_key ON public.sc_ai_runs USING btree (session_id, request_id)",
+          "name": "sc_ai_runs_session_id_request_id_key",
+          "table": "public.sc_ai_runs"
+        },
+        {
+          "columns": [
+            "session_id"
+          ],
+          "def": "CREATE INDEX sc_ai_runs_session ON public.sc_ai_runs USING btree (session_id)",
+          "name": "sc_ai_runs_session",
+          "table": "public.sc_ai_runs"
+        }
+      ],
+      "name": "public.sc_ai_runs",
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Identifier of the owning session.",
+          "name": "session_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Event sequence within the session.",
+          "name": "seq",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Serialized event payload.",
+          "name": "body",
+          "nullable": false,
+          "type": "text"
+        }
+      ],
+      "comment": "Ordered events committed to AI sessions.",
+      "constraints": [
+        {
+          "columns": [
+            "session_id",
+            "seq"
+          ],
+          "def": "PRIMARY KEY (session_id, seq)",
+          "name": "sc_ai_events_pkey",
+          "referenced_table": "",
+          "table": "public.sc_ai_events",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "session_id",
+            "seq"
+          ],
+          "def": "CREATE UNIQUE INDEX sc_ai_events_pkey ON public.sc_ai_events USING btree (session_id, seq)",
+          "name": "sc_ai_events_pkey",
+          "table": "public.sc_ai_events"
+        }
+      ],
+      "name": "public.sc_ai_events",
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Stable approval identifier.",
+          "default": "nextval('sc_ai_approvals_id_seq'::regclass)",
+          "name": "id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Identifier of the owning session.",
+          "name": "session_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Identifier of the owning run.",
+          "name": "run_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "comment": "Current approval state.",
+          "name": "state",
+          "nullable": false,
+          "type": "varchar(32)"
+        },
+        {
+          "comment": "Serialized approval state.",
+          "name": "body",
+          "nullable": false,
+          "type": "text"
+        }
+      ],
+      "comment": "Approval requests associated with AI runs.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sc_ai_approvals_pkey",
+          "referenced_table": "",
+          "table": "public.sc_ai_approvals",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX sc_ai_approvals_pkey ON public.sc_ai_approvals USING btree (id)",
+          "name": "sc_ai_approvals_pkey",
+          "table": "public.sc_ai_approvals"
+        },
+        {
+          "columns": [
+            "session_id"
+          ],
+          "def": "CREATE INDEX sc_ai_approvals_session ON public.sc_ai_approvals USING btree (session_id)",
+          "name": "sc_ai_approvals_session",
+          "table": "public.sc_ai_approvals"
+        },
+        {
+          "columns": [
+            "state"
+          ],
+          "def": "CREATE INDEX sc_ai_approvals_state ON public.sc_ai_approvals USING btree (state)",
+          "name": "sc_ai_approvals_state",
+          "table": "public.sc_ai_approvals"
+        }
+      ],
+      "name": "public.sc_ai_approvals",
+      "type": "BASE TABLE"
+    }
+  ]
+}

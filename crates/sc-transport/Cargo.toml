@@ -19,6 +19,7 @@ server = ["dep:axum"]
 test-hooks = []
 
 [dependencies]
+futures = { version = "0.3", default-features = false, features = ["std"] }
 sc-error = ">=0.2.3"
 axum = { version = "0.8.9", optional = true, features = ["http1", "json", "tokio"] }
 reqwest = { version = "0.13", default-features = false, features = ["json"] }

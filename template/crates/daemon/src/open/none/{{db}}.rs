@@ -1,6 +1,9 @@
 /// Application configuration for the no-database layout.
 #[derive(Debug, Deserialize)]
 pub struct AppConfig {
+    /// Shared settings for diagnostic checks.
+    #[serde(default)]
+    pub doctor: crate::DoctorConfig,
     #[cfg(feature = "scripts")]
     #[serde(default)]
     pub scripts: serde_json::Value,

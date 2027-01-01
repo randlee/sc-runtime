@@ -1,6 +1,9 @@
 /// Application configuration for the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} layout.
 #[derive(Deserialize)]
 pub struct AppConfig {
+    /// Shared settings for diagnostic checks.
+    #[serde(default)]
+    pub doctor: crate::DoctorConfig,
     #[cfg(feature = "scripts")]
     #[serde(default)]
     pub scripts: serde_json::Value,
@@ -15,11 +18,6 @@ pub struct AppConfig {
     /// Reserved cron configuration for the scheduler integration.
     #[serde(default)]
     pub cron: serde_json::Value,
-    {% if ai %}
-    /// AI profiles and checks, layered through sc-config.
-    #[serde(default)]
-    pub ai: serde_json::Value,
-    {% endif %}
 }
 
 impl std::fmt::Debug for AppConfig {
@@ -96,6 +94,7 @@ mod credential_debug_tests {
         let password = "remote-password-canary";
         let url = format!("postgres://operator:{password}@db.example/widgets");
         let config = AppConfig {
+            doctor: crate::DoctorConfig::default(),
             #[cfg(feature = "scripts")]
             scripts: serde_json::Value::Null,
             database: url.clone(),
