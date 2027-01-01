@@ -53,7 +53,8 @@ baseline = 0
 # D38.3: +283 2.1 Ollama adapter (planning gap; hex-arch-1 found no over-build) +83 2.3 event_stream (after trim)
 # D38.4: +7 2.14 Postgres append-race fix (P1, hex-arch-1 approved)
 # D38.5: +32 3.7 ollama feature gating (D43) incl. F9 gates, measured at 421455b (class a, hex-arch-1 approved); +7 QA .23 Ollama doctor message names its profile (folded into 3.7, class a)
-target = 2219
+# D38.6: +641 3.1 Codex adapter at 4a822e1 (610 lines codex/ after directed trim + 95331c4 groundwork); planned in D11, scratch design d8c8e21 was 1347 lines; class a, hex-arch-1 approved
+target = 2860
 
 [[reduce]]
 crate = "sc-config"

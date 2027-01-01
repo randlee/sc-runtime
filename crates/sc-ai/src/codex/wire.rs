@@ -1,0 +1,83 @@
+use super::unavailable;
+use sc_error::Error;
+use serde_json::{Value, json};
+use tokio::{io::AsyncWriteExt, process::ChildStdin};
+use tokio_util::sync::CancellationToken;
+
+pub(super) struct Wire {
+    session: sc_invoke::Session,
+    stdin: ChildStdin,
+    cancel: CancellationToken,
+    next_id: u64,
+}
+impl Wire {
+    pub(super) async fn spawn(
+        spec: &sc_invoke::LaunchSpec,
+        env: sc_invoke::Env,
+        cancel: CancellationToken,
+    ) -> Result<Self, Error> {
+        let mut session = sc_invoke::spawn_session(spec, env, cancel.clone()).await?;
+        let stdin = session.take_stdin().ok_or_else(unavailable)?;
+        Ok(Self {
+            session,
+            stdin,
+            cancel,
+            next_id: 0,
+        })
+    }
+    pub(super) async fn send(&mut self, value: Value) -> Result<(), Error> {
+        let mut bytes = serde_json::to_vec(&value).map_err(|e| unavailable().with_source(e))?;
+        bytes.push(b'\n');
+        tokio::select! {
+            _ = self.cancel.cancelled() => Err(unavailable()),
+            result = self.stdin.write_all(&bytes) => result.map_err(|e| unavailable().with_source(e)),
+        }
+    }
+    pub(super) async fn request(&mut self, method: &str, params: Value) -> Result<u64, Error> {
+        self.next_id += 1;
+        let id = self.next_id;
+        self.send(json!({"id":id,"method":method,"params":params}))
+            .await?;
+        Ok(id)
+    }
+    pub(super) async fn next(&mut self) -> Result<Value, Error> {
+        let line = self.session.next_line().await?.ok_or_else(unavailable)?;
+        serde_json::from_str(&line).map_err(|e| unavailable().with_source(e))
+    }
+    pub(super) async fn reject(&mut self, id: Value) -> Result<(), Error> {
+        self.send(json!({"id":id,"error":{"code":-32601,"message":"Unsupported native request"}}))
+            .await
+    }
+    pub(super) async fn call(&mut self, method: &str, params: Value) -> Result<Value, Error> {
+        let id = self.request(method, params).await?;
+        loop {
+            let value = self.next().await?;
+            if value.get("method").is_some() {
+                if let Some(id) = value.get("id") {
+                    self.reject(id.clone()).await?;
+                }
+            } else if value.get("id").and_then(Value::as_u64) == Some(id) {
+                return value.get("result").cloned().ok_or_else(unavailable);
+            }
+        }
+    }
+    pub(super) async fn initialize(&mut self) -> Result<(), Error> {
+        self.call("initialize", json!({"clientInfo":{"name":"sc_ai","title":"sc-ai","version":env!("CARGO_PKG_VERSION")}})).await?;
+        self.send(json!({"method":"initialized"})).await?;
+        let account = self
+            .call("account/read", json!({"refreshToken":false}))
+            .await?;
+        let needs_auth = account
+            .get("requiresOpenaiAuth")
+            .and_then(Value::as_bool)
+            .ok_or_else(unavailable)?;
+        if needs_auth && account.get("account").is_none_or(Value::is_null) {
+            return Err(crate::error::codex_unauthenticated());
+        }
+        Ok(())
+    }
+    pub(super) async fn close(&mut self) -> Result<(), Error> {
+        self.cancel.cancel();
+        self.session.wait().await.map(|_| ())
+    }
+}

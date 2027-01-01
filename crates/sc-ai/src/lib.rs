@@ -5,6 +5,7 @@
 #![doc = include_str!("../README.md")]
 
 mod adapter;
+mod codex;
 pub mod error;
 #[cfg(any(test, feature = "test-util"))]
 mod fixture;
@@ -20,6 +21,7 @@ pub use adapter::{
     AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EVENT_CAPACITY, EventSink,
     EventStream, MAX_TEXT_BYTES, Opened, RunOutcome, RunStart, SessionBinding, event_channel,
 };
+pub use codex::CodexAdapter;
 pub use error::AiError;
 #[cfg(any(test, feature = "test-util"))]
 pub use fixture::FixtureAdapter;
