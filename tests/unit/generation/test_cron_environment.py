@@ -4,6 +4,7 @@ import io
 import json
 import runpy
 import tempfile
+import tomllib
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -165,6 +166,7 @@ class CronEnvironmentTests(unittest.TestCase):
             'default = [{% if script_endpoints %}"scripts", {% endif %}'
             '"general-db"{% if cron %}, "cron"{% endif %}'
             '{% if mcp %}, "mcp"{% endif %}'
+            '{% if ai %}, "ai"{% endif %}'
             '{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}'
             '{% if mcp_app %}, "mcp-app"{% endif %}]',
             manifest,
@@ -173,6 +175,26 @@ class CronEnvironmentTests(unittest.TestCase):
         self.assertIn('"PATH".to_owned()', source)
         self.assertIn('"HOME".to_owned()', source)
         self.assertNotIn("std::env::vars()", source)
+
+    def test_rendered_cron_and_ai_defaults_are_independent(self):
+        driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
+        fixture = json.loads((ROOT / "wizard/fixtures/sqlite-ai.json").read_text())
+        for cron, ai, defaults in (
+            (False, False, ["scripts", "general-db", "mcp"]),
+            (False, True, ["scripts", "general-db", "mcp", "ai"]),
+            (True, False, ["scripts", "general-db", "cron", "mcp"]),
+            (True, True, ["scripts", "general-db", "cron", "mcp", "ai"]),
+        ):
+            with self.subTest(cron=cron, ai=ai), tempfile.TemporaryDirectory() as tmp:
+                answers = driver["validate"](
+                    driver["load_schema"](ROOT), fixture | {"cron": cron, "ai": ai}
+                )
+                values = driver["write_values"](answers)
+                self.addCleanup(values.unlink, missing_ok=True)
+                app = Path(tmp) / "app"
+                cargo_generate(ROOT, app, answers["project_name"], values)
+                manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
+                self.assertEqual(manifest["features"]["default"], defaults)
 
     def test_checked_example_receives_identity_team_clear_reference_dotenv_without_render_helper(
         self,
