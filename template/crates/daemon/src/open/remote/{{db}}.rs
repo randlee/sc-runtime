@@ -94,6 +94,7 @@ mod credential_debug_tests {
         let password = "remote-password-canary";
         let url = format!("postgres://operator:{password}@db.example/widgets");
         let config = AppConfig {
+            doctor: crate::DoctorConfig::default(),
             #[cfg(feature = "scripts")]
             scripts: serde_json::Value::Null,
             database: url.clone(),
