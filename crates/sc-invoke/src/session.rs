@@ -8,7 +8,7 @@ use sc_error::Error;
 use serde::{Deserialize, Serialize};
 use std::{fmt, io, path::PathBuf, process::ExitStatus};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::{ChildStdin, ChildStdout},
     sync::oneshot,
     task::JoinHandle,
@@ -68,6 +68,7 @@ pub enum SessionExit {
 pub struct Session {
     stop: Option<oneshot::Sender<()>>,
     stdin: Option<ChildStdin>,
+    cancel: CancellationToken,
     stdout: BufReader<ChildStdout>,
     partial: Vec<u8>,
     item: usize,
@@ -110,6 +111,7 @@ pub async fn spawn_session(
     let (stop, dropped) = oneshot::channel();
     Ok(Session {
         stdin,
+        cancel: cancel.clone(),
         stdout: BufReader::new(stdout),
         partial: Vec::new(),
         item: 1,
@@ -162,9 +164,20 @@ async fn supervise(
 }
 
 impl Session {
-    /// Transfer the writer once. Close it before waiting if the child needs EOF.
-    pub fn take_stdin(&mut self) -> Option<ChildStdin> {
-        self.stdin.take()
+    /// Send a line to the child, or return a typed error on cancellation or write failure.
+    pub async fn send_line(&mut self, line: &str) -> Result<(), Error> {
+        let stdin = self
+            .stdin
+            .as_mut()
+            .ok_or_else(|| codes::invalid_spec("session stdin closed"))?;
+        tokio::select! {
+            biased;
+            _ = self.cancel.cancelled() => Err(codes::cancelled("session write cancelled")),
+            result = async {
+                stdin.write_all(line.as_bytes()).await?;
+                stdin.write_all(b"\n").await
+            } => result.map_err(failure),
+        }
     }
 
     /// Read one UTF-8 line without LF or CRLF. Safe to interrupt in select!.
@@ -267,7 +280,6 @@ mod tests {
         },
         time::Duration,
     };
-    use tokio::io::AsyncWriteExt;
 
     fn python(script: &str) -> LaunchSpec {
         LaunchSpec {
@@ -340,26 +352,62 @@ mod tests {
         let mut session = spawn_session(&spec, env, CancellationToken::new())
             .await
             .unwrap();
-        let mut stdin = session.take_stdin().unwrap();
-        assert!(session.take_stdin().is_none());
         value.store(8, Ordering::SeqCst);
         for input in ["one", "two"] {
             tokio::time::advance(Duration::from_secs(86400)).await;
-            stdin
-                .write_all(format!("{input}\n").as_bytes())
-                .await
-                .unwrap();
+            session.send_line(input).await.unwrap();
             assert_eq!(
                 session.next_line().await.unwrap().unwrap(),
                 format!("{input} 7")
             );
         }
         assert_eq!(calls.load(Ordering::SeqCst), 1);
-        drop(stdin);
+        drop(session.stdin.take());
         assert_eq!(session.next_line().await.unwrap(), None);
         assert!(
             matches!(session.wait().await.unwrap(),SessionExit::Exited{status,..} if status.success())
         );
+    }
+
+    #[tokio::test]
+    async fn send_line_reports_cancellation_and_closed_stdin() {
+        let _guard = hexide_testing::HangGuard::new();
+        let cancel = CancellationToken::new();
+        let mut session = ready(cancel.clone()).await;
+        cancel.cancel();
+        assert_eq!(
+            session.send_line("ignored").await.unwrap_err().code(),
+            codes::CANCELLED
+        );
+        assert!(matches!(
+            session.wait().await.unwrap(),
+            SessionExit::Cancelled { .. }
+        ));
+        assert_eq!(
+            session.send_line("ignored").await.unwrap_err().code(),
+            codes::INVALID_SPEC
+        );
+    }
+
+    #[tokio::test]
+    async fn send_line_maps_broken_pipe() {
+        let _guard = hexide_testing::HangGuard::new();
+        let mut session = spawn_session(
+            &python("import os; os.close(0); print('closed'); input()"),
+            Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            session.next_line().await.unwrap().as_deref(),
+            Some("closed")
+        );
+        assert_eq!(
+            session.send_line("hello").await.unwrap_err().code(),
+            codes::SPAWN_FAILED
+        );
+        session.wait().await.unwrap();
     }
 
     #[tokio::test]
@@ -397,7 +445,6 @@ sys.stdout.buffer.write(b'a'*65536+b'\r\n'+b'b'*65536+b'\n'+b'end')"#,
         let mut session = spawn_session(&spec, Env::new(), CancellationToken::new())
             .await
             .unwrap();
-        let _writer = session.take_stdin().unwrap();
         assert_eq!(
             session.next_line().await.unwrap_err().code(),
             codes::BAD_OUTPUT
@@ -410,23 +457,22 @@ sys.stdout.buffer.write(b'a'*65536+b'\r\n'+b'b'*65536+b'\n'+b'end')"#,
 
     // A grandchild inherits the pipes, acknowledges launch and blocks
     // on stdin. Reaping only the parent leaves stderr open.
-    async fn ready(cancel: CancellationToken) -> (Session, ChildStdin) {
+    async fn ready(cancel: CancellationToken) -> Session {
         let spec = python(
             r#"import subprocess,sys
 p = subprocess.Popen([sys.executable, '-I', '-u', '-c', 'print("ready"); input()'])
 p.wait()"#,
         );
         let mut session = spawn_session(&spec, Env::new(), cancel).await.unwrap();
-        let writer = session.take_stdin().unwrap();
         assert_eq!(session.next_line().await.unwrap().as_deref(), Some("ready"));
-        (session, writer)
+        session
     }
 
     #[tokio::test]
     async fn cancellation_reaps_the_tree_while_stdin_is_held() {
         let _guard = hexide_testing::HangGuard::new();
         let cancel = CancellationToken::new();
-        let (mut session, _writer) = ready(cancel.clone()).await;
+        let mut session = ready(cancel.clone()).await;
         cancel.cancel();
         assert!(matches!(
             session.wait().await.unwrap(),
@@ -461,7 +507,7 @@ p.wait()"#,
     #[tokio::test]
     async fn drop_reaps_the_tree_while_stdin_is_held() {
         let _guard = hexide_testing::HangGuard::new();
-        let (mut session, _writer) = ready(CancellationToken::new()).await;
+        let mut session = ready(CancellationToken::new()).await;
         let task = session.task.take().unwrap();
         drop(session);
         assert!(matches!(
@@ -492,16 +538,15 @@ input()"#,
             .enable_all()
             .build()
             .unwrap();
-        let (session, _writer) = rt.block_on(async {
+        let session = rt.block_on(async {
             let mut session = spawn_session(&spec, Env::new(), CancellationToken::new())
                 .await
                 .unwrap();
-            let writer = session.take_stdin().unwrap();
             assert_eq!(
                 session.next_line().await.unwrap().as_deref(),
                 Some("locked")
             );
-            (session, writer)
+            session
         });
         assert!(matches!(
             file.try_lock(),
