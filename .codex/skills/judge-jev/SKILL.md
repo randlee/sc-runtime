@@ -2,7 +2,7 @@
 name: judge-jev
 description: Judge, score or fix REQ, NFR and ADR records with TypeSafe's Jev through Raptor. Use for testability, vague wording, record quality or term definitions, and to write, author, draft, revise, reword or repair a record (route writing and fixes to req-author). Also use for requests to check whether a prompt, skill, agent, task template or code meets its records; that compliance mode is unavailable in this release and the skill reports that limit. Not for parsing records or general code review.
 metadata:
-  version: "0.13.0"
+  version: "0.14.4"
 ---
 
 # judge-jev
@@ -45,7 +45,7 @@ Raptor, once per machine (needs a Rust toolchain; it builds the `raptor_schema` 
 
 ```bash
 git clone https://github.com/randlee/raptor "$RAPTOR"
-git -C "$RAPTOR" checkout 8ce2be8363318be2f7c2e2b79d1f646399cab2fd
+git -C "$RAPTOR" checkout 866b1be7787c7d89b2bddfb35e18d481c2ceb17f
 uv venv "$RAPTOR/.venv" -p 3.11 && uv pip install -p "$RAPTOR/.venv/bin/python" "./$RAPTOR" markdown
 ```
 

@@ -1,11 +1,9 @@
 """The implements check (REQ-JEV-0228..0231): does the code a record points to meet each of its statements and
 implement each edge of its Mermaid flowchart?
 
-The seam is ``check(selected, pointers, questions, provider, ...)``. It receives already-resolved inputs: the selected
-records (Raptor index records with their kind) and, per record id, zero or more ``CodePointer`` values. Each one is a
-Raptor ``implementation_pointers`` row (REQ-JEV-0227) with the source texts its ``path_glob`` selected in the
-``--checkout`` of its repository. Reading Raptor's snapshot and the checkouts is jev_judge's step; nothing here reads
-the file system.
+``preflight(selected, pointers, ...)`` validates resolved records and code pointers. Then
+``check(prepared, questions, provider, ...)`` consumes that plan. Reading Raptor's snapshot
+and the checkouts is jev_judge's step; nothing here reads the file system.
 
 Order of work: preflight (inputs, statement selection, diagram parsing, sitr extraction of each pointer's named capture,
 its ``expect`` check and IMPLEMENTS.NO_MATCH) for every record, then the composed requests for every run, then the
@@ -25,12 +23,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from result import Err, Ok, Result
+from result import DEFAULT_MODEL, DEFAULT_THRESHOLD, Err, Ok, Result
 from decidr_client import ChoiceAnswer, ClientError
 import decidr_client
 import jev_gate
 
-DEFAULT_THRESHOLD = jev_gate.DEFAULT_THRESHOLD
 RUNS = 3  # the gate's run count (REQ-JEV-0230)
 QUESTION_IDS = ("meets", "implements")
 CHOICES = ("yes", "no")
@@ -38,7 +35,7 @@ REQUIREMENT_MODALS = ("Must", "MustNot")
 FLOWCHART_DIRECTIONS = ("TD", "TB", "BT", "LR", "RL")
 
 Extractor = Callable[[str, str, str], Mapping[str, Any]]  # (language, source text, query) -> wheel result record
-Provider = Callable[[str, dict], Result[Mapping[str, Any], ClientError]]  # (request id, body) -> answers by question id
+Provider = Callable[[Sequence[tuple[str, dict]]], Result[list[Mapping[str, Any]], ClientError]]  # one ordered batch
 
 
 def fail(code: str, message: str, action: str, **data: Any) -> Err[ClientError]:
@@ -577,10 +574,9 @@ def gate_items(items: Sequence[Item], runs: Sequence[Mapping[str, tuple[str, flo
     return out
 
 
-def check(selected: Sequence[Selected], pointers: Mapping[str, Sequence[CodePointer]],
-          questions: Mapping[str, Mapping[str, Any]], provider: Provider, *, threshold: float = DEFAULT_THRESHOLD, runs: int = RUNS,
-          model: str = "jev-latest", extractor: Extractor = default_extractor) -> Result[dict, ClientError]:
-    """Preflight, then one request per item per run through ``provider``, then the per-item gate and the report."""
+def check(prepared: Prepared, questions: Mapping[str, Mapping[str, Any]], provider: Provider, *,
+          threshold: float = DEFAULT_THRESHOLD, runs: int = RUNS, model: str = DEFAULT_MODEL) -> Result[dict, ClientError]:
+    """Send one batch for a validated plan, then apply the per-item gate and report."""
     if runs != RUNS:
         return fail("VALIDATION.INPUT", f"--runs must be {RUNS}: the gate is the three-run median", f"Pass --runs {RUNS}.")
     if not 0.0 <= threshold <= 1.0:
@@ -588,22 +584,19 @@ def check(selected: Sequence[Selected], pointers: Mapping[str, Sequence[CodePoin
     if set(QUESTION_IDS) - set(questions):
         return fail("INPUT.MALFORMED", "the implements question set needs meets and implements",
                     "Use assets/questions/implements.json's shape.")
-    prepared = preflight(selected, pointers, extractor=extractor)
-    if isinstance(prepared, Err):
-        return prepared
-    items = prepared.value.items
+    items = prepared.items
     bodies = [(run, item, request_body(item, questions, model)) for run in range(1, runs + 1) for item in items]
     answered: list[dict[str, tuple[str, float]]] = [{} for _ in range(runs)]
-    for run, item, body in bodies:
+    replies = provider([(request_id(item, run), body) for run, item, body in bodies]) if bodies else Ok([])
+    if isinstance(replies, Err):
+        return replies
+    for (run, item, _body), answers in zip(bodies, replies.value):
         rid = request_id(item, run)
-        got = provider(rid, body)
-        if isinstance(got, Err):
-            return got
-        choice = typed_choice(got.value, item.question, rid)
+        choice = typed_choice(answers, item.question, rid)
         if isinstance(choice, Err):
             return choice
         answered[run - 1][item.id] = choice.value
-    return Ok(report(prepared.value, answered, threshold))
+    return Ok(report(prepared, answered, threshold))
 
 
 def report(prepared: Prepared, answered: Sequence[Mapping[str, tuple[str, float]]], threshold: float) -> dict:
@@ -633,7 +626,7 @@ def report(prepared: Prepared, answered: Sequence[Mapping[str, tuple[str, float]
 
 
 def dry_run(selected: Sequence[Selected], pointers: Mapping[str, Sequence[CodePointer]],
-            questions: Mapping[str, Mapping[str, Any]], *, model: str = "jev-latest",
+            questions: Mapping[str, Mapping[str, Any]], *, model: str = DEFAULT_MODEL,
             extractor: Extractor = default_extractor) -> Result[dict, ClientError]:
     """Preflight and the run-1 request of every item; calls nothing."""
     prepared = preflight(selected, pointers, extractor=extractor)

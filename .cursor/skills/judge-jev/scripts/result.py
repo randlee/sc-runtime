@@ -13,6 +13,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import argparse
 from dataclasses import dataclass, field
 from typing import Any, Generic, Literal, Mapping, NoReturn, Optional, TypeVar, Union
 
@@ -33,6 +34,21 @@ class Err(Generic[E]):
 
 
 Result = Union[Ok[T], Err[E]]
+DEFAULT_MODEL = "jev-latest"
+DEFAULT_THRESHOLD = 0.6
+
+
+class Usage(Exception):
+    pass
+
+
+class Parser(argparse.ArgumentParser):
+    """Raise usage errors so each CLI can keep its own JSON error envelope."""
+
+    def error(self, message):
+        raise Usage(f"{self.prog}: {message}" if self.prefix_usage else message)
+
+    prefix_usage = False
 
 
 @dataclass(frozen=True)
