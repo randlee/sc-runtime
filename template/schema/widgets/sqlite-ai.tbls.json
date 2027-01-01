@@ -1,0 +1,305 @@
+{
+  "driver": {
+    "name": "sqlite"
+  },
+  "name": "widgets",
+  "tables": [
+    {
+      "columns": [
+        {
+          "comment": "Stable widget identifier.",
+          "name": "id",
+          "nullable": false,
+          "type": "TEXT"
+        },
+        {
+          "comment": "Human-readable widget name.",
+          "name": "name",
+          "nullable": false,
+          "type": "TEXT"
+        }
+      ],
+      "comment": "Widgets stored by the application.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sqlite_autoindex_widgets_1",
+          "table": "widgets",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "def": "CREATE TABLE widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)",
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sqlite_autoindex_widgets_1",
+          "table": "widgets"
+        }
+      ],
+      "name": "widgets",
+      "type": "table"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Stable session identifier.",
+          "name": "id",
+          "nullable": true,
+          "type": "INTEGER"
+        },
+        {
+          "comment": "Idempotency key for session creation.",
+          "name": "request_id",
+          "nullable": false,
+          "type": "TEXT"
+        },
+        {
+          "comment": "Profile selected for the session.",
+          "name": "profile",
+          "nullable": false,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "comment": "Serialized session state.",
+          "name": "body",
+          "nullable": false,
+          "type": "TEXT"
+        }
+      ],
+      "comment": "Persisted AI conversation sessions.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "id",
+          "table": "sc_ai_sessions",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "request_id"
+          ],
+          "def": "UNIQUE (request_id)",
+          "name": "sqlite_autoindex_sc_ai_sessions_1",
+          "table": "sc_ai_sessions",
+          "type": "UNIQUE"
+        }
+      ],
+      "def": "CREATE TABLE sc_ai_sessions (\n id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL UNIQUE, profile VARCHAR(255) NOT NULL, body TEXT NOT NULL\n)",
+      "indexes": [
+        {
+          "columns": [
+            "request_id"
+          ],
+          "def": "UNIQUE (request_id)",
+          "name": "sqlite_autoindex_sc_ai_sessions_1",
+          "table": "sc_ai_sessions"
+        }
+      ],
+      "name": "sc_ai_sessions",
+      "type": "table"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Stable run identifier.",
+          "name": "id",
+          "nullable": true,
+          "type": "INTEGER"
+        },
+        {
+          "comment": "Identifier of the owning session.",
+          "name": "session_id",
+          "nullable": false,
+          "type": "BIGINT"
+        },
+        {
+          "comment": "Idempotency key for the run.",
+          "name": "request_id",
+          "nullable": false,
+          "type": "TEXT"
+        },
+        {
+          "comment": "Current run state.",
+          "name": "state",
+          "nullable": false,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "comment": "Serialized run state.",
+          "name": "body",
+          "nullable": false,
+          "type": "TEXT"
+        }
+      ],
+      "comment": "AI runs associated with sessions.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "id",
+          "table": "sc_ai_runs",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "session_id",
+            "request_id"
+          ],
+          "def": "UNIQUE (session_id, request_id)",
+          "name": "sqlite_autoindex_sc_ai_runs_1",
+          "table": "sc_ai_runs",
+          "type": "UNIQUE"
+        }
+      ],
+      "def": "CREATE TABLE sc_ai_runs (\n id INTEGER PRIMARY KEY AUTOINCREMENT, session_id BIGINT NOT NULL, request_id TEXT NOT NULL, state VARCHAR(32) NOT NULL, body TEXT NOT NULL,\n UNIQUE(session_id, request_id)\n)",
+      "indexes": [
+        {
+          "columns": [
+            "session_id"
+          ],
+          "def": "CREATE INDEX sc_ai_runs_session ON sc_ai_runs(session_id)",
+          "name": "sc_ai_runs_session",
+          "table": "sc_ai_runs"
+        },
+        {
+          "columns": [
+            "session_id",
+            "request_id"
+          ],
+          "def": "UNIQUE (session_id, request_id)",
+          "name": "sqlite_autoindex_sc_ai_runs_1",
+          "table": "sc_ai_runs"
+        }
+      ],
+      "name": "sc_ai_runs",
+      "type": "table"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Identifier of the owning session.",
+          "name": "session_id",
+          "nullable": false,
+          "type": "BIGINT"
+        },
+        {
+          "comment": "Event sequence within the session.",
+          "name": "seq",
+          "nullable": false,
+          "type": "BIGINT"
+        },
+        {
+          "comment": "Serialized event payload.",
+          "name": "body",
+          "nullable": false,
+          "type": "TEXT"
+        }
+      ],
+      "comment": "Ordered events committed to AI sessions.",
+      "constraints": [
+        {
+          "columns": [
+            "session_id",
+            "seq"
+          ],
+          "def": "PRIMARY KEY (session_id, seq)",
+          "name": "sqlite_autoindex_sc_ai_events_1",
+          "table": "sc_ai_events",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "def": "CREATE TABLE sc_ai_events (\n session_id BIGINT NOT NULL, seq BIGINT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(session_id, seq)\n)",
+      "indexes": [
+        {
+          "columns": [
+            "session_id",
+            "seq"
+          ],
+          "def": "PRIMARY KEY (session_id, seq)",
+          "name": "sqlite_autoindex_sc_ai_events_1",
+          "table": "sc_ai_events"
+        }
+      ],
+      "name": "sc_ai_events",
+      "type": "table"
+    },
+    {
+      "columns": [
+        {
+          "comment": "Stable approval identifier.",
+          "name": "id",
+          "nullable": true,
+          "type": "INTEGER"
+        },
+        {
+          "comment": "Identifier of the owning session.",
+          "name": "session_id",
+          "nullable": false,
+          "type": "BIGINT"
+        },
+        {
+          "comment": "Identifier of the owning run.",
+          "name": "run_id",
+          "nullable": false,
+          "type": "BIGINT"
+        },
+        {
+          "comment": "Current approval state.",
+          "name": "state",
+          "nullable": false,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "comment": "Serialized approval state.",
+          "name": "body",
+          "nullable": false,
+          "type": "TEXT"
+        }
+      ],
+      "comment": "Approval requests associated with AI runs.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "id",
+          "table": "sc_ai_approvals",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "def": "CREATE TABLE sc_ai_approvals (\n id INTEGER PRIMARY KEY AUTOINCREMENT, session_id BIGINT NOT NULL, run_id BIGINT NOT NULL, state VARCHAR(32) NOT NULL, body TEXT NOT NULL\n)",
+      "indexes": [
+        {
+          "columns": [
+            "state"
+          ],
+          "def": "CREATE INDEX sc_ai_approvals_state ON sc_ai_approvals(state)",
+          "name": "sc_ai_approvals_state",
+          "table": "sc_ai_approvals"
+        },
+        {
+          "columns": [
+            "session_id"
+          ],
+          "def": "CREATE INDEX sc_ai_approvals_session ON sc_ai_approvals(session_id)",
+          "name": "sc_ai_approvals_session",
+          "table": "sc_ai_approvals"
+        }
+      ],
+      "name": "sc_ai_approvals",
+      "type": "table"
+    }
+  ]
+}

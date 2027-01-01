@@ -248,6 +248,40 @@ class TemplateAiGenerationTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / "template" / path).is_file())
 
+    def test_schema_snapshots_follow_ai_and_selected_engines(self):
+        generator = driver()
+        base = generator.load_json(ROOT / "wizard/fixtures/sqlite-ai.json")
+        for database, engines in (
+            ("sqlite", ("sqlite",)),
+            ("postgres", ("postgres",)),
+            ("mysql", ("mysql",)),
+            ("sqlite-postgres", ("sqlite", "postgres")),
+            ("sqlite-mysql", ("sqlite", "mysql")),
+        ):
+            for enabled in (False, True):
+                with (
+                    self.subTest(db=database, ai=enabled),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
+                    self.app = Path(directory) / "app"
+                    answers = generator.validate(
+                        generator.load_schema(ROOT),
+                        base | {"db": database, "ai": enabled},
+                    )
+                    self.render(answers)
+                    snapshots = self.app / "schema/widgets"
+                    for engine in ("sqlite", "postgres", "mysql"):
+                        actual = snapshots / f"{engine}.tbls.json"
+                        self.assertEqual(actual.is_file(), engine in engines)
+                        if engine in engines:
+                            suffix = "-ai" if enabled else ""
+                            expected = (
+                                ROOT
+                                / f"template/schema/widgets/{engine}{suffix}.tbls.json"
+                            )
+                            self.assertEqual(actual.read_bytes(), expected.read_bytes())
+                    self.assertEqual(list(snapshots.glob("*-ai.tbls.json")), [])
+
     def test_membership_matches_selected_ai_migrations(self):
         generator = driver()
         base = generator.load_json(ROOT / "wizard/fixtures/sqlite-ai.json")
