@@ -94,7 +94,9 @@ macro_rules! spec_invoker {
                 JobKind($kind.to_owned())
             }
             fn validate(&self, spec: &serde_json::Value) -> Result<(), sc_error::Error> {
-                $parse(spec).map(|_| ()).map_err(crate::bound_error)
+                $parse(&crate::spec::kind_spec(spec))
+                    .map(|_| ())
+                    .map_err(crate::bound_error)
             }
             async fn invoke(
                 &self,
@@ -103,7 +105,9 @@ macro_rules! spec_invoker {
                 env: &Env,
                 cancel: CancellationToken,
             ) -> Result<Output, sc_error::Error> {
-                async { crate::spec::execute(job, $parse(&job.spec)?, input, env, cancel).await }
+                let spec =
+                    $parse(&crate::spec::kind_spec(&job.spec)).map_err(crate::bound_error)?;
+                crate::spec::execute(job, spec, input, env, cancel)
                     .await
                     .map_err(crate::bound_error)
             }

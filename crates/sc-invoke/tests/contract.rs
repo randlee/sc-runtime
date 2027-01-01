@@ -739,9 +739,10 @@ async fn source_resolution_precedes_invoker_timeout_start() {
             release: Mutex::new(receiver),
         }))
         .unwrap();
+    let cwd = tempfile::tempdir().unwrap();
     let job = Job {
         kind: JobKind::new("timed").unwrap(),
-        spec: json!({"env_source":"blocking"}),
+        spec: json!({"env_source":"blocking", "cwd": cwd.path()}),
         timeout: Duration::from_secs(1),
     };
     let start = tokio::time::Instant::now();
@@ -782,9 +783,10 @@ async fn source_panic_is_a_typed_run_error_and_next_run_succeeds() {
         .env_sources_mut()
         .register(Box::new(PanicSource))
         .unwrap();
+    let cwd = tempfile::tempdir().unwrap();
     let mut job = Job {
         kind: JobKind::new("echo").unwrap(),
-        spec: json!({"env_source":"panic"}),
+        spec: json!({"env_source":"panic", "cwd": cwd.path()}),
         timeout: Duration::from_secs(1),
     };
     let error = registry
@@ -806,4 +808,54 @@ async fn source_panic_is_a_typed_run_error_and_next_run_succeeds() {
             .unwrap(),
         vec![json!({"ok":true})]
     );
+}
+
+#[tokio::test]
+async fn framework_environment_keys_work_for_both_builtin_kinds() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("script.py");
+    std::fs::write(
+        &script,
+        "import os,json; print(json.dumps({'value': os.environ['VALUE']}))",
+    )
+    .unwrap();
+    let executable = python();
+    let mut invokers = Invokers::new();
+    invokers.register(Box::new(ProcessInvoker)).unwrap();
+    invokers.register(Box::new(PythonInvoker)).unwrap();
+    let cases = [
+        (
+            "process",
+            json!({"argv": [executable, "-c", "import os,json; print(json.dumps({'value': os.environ['VALUE']}))"]}),
+        ),
+        (
+            "python",
+            json!({"script": script, "interpreter": executable}),
+        ),
+    ];
+    for (kind, mut spec) in cases {
+        spec["env_source"] = json!("map");
+        spec["env"] = json!({"VALUE": "from-job"});
+        spec["env_passthrough"] = json!([]);
+        let invoker = invokers.get(&JobKind::new(kind).unwrap()).unwrap();
+        invoker.validate(&spec).unwrap();
+        let mut unknown = spec.clone();
+        unknown["unexpected"] = json!(true);
+        assert_eq!(
+            invoker.validate(&unknown).unwrap_err().code(),
+            codes::INVALID_SPEC
+        );
+        let job = Job {
+            kind: JobKind::new(kind).unwrap(),
+            spec,
+            timeout: hexide_testing::HANG_GUARD,
+        };
+        assert_eq!(
+            invokers
+                .invoke(&job, &Value::Null, &Env::new(), CancellationToken::new())
+                .await
+                .unwrap(),
+            vec![json!({"value": "from-job"})]
+        );
+    }
 }
