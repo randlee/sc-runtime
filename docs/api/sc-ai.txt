@@ -210,6 +210,8 @@ pub async fn sc_ai::Ai<S>::snapshot(&self, sc_ai::SessionId) -> core::result::Re
 impl<S: sc_ai::AiStore> sc_ai::Ai<S>
 pub async fn sc_ai::Ai<S>::decide(&self, sc_ai::DecideRequest) -> core::result::Result<sc_ai::DecideResponse, sc_error::error::Error>
 pub async fn sc_ai::Ai<S>::stop(&self, sc_ai::StopRequest) -> core::result::Result<sc_ai::StopResponse, sc_error::error::Error>
+impl<S: sc_ai::AiStore> sc_ai::Ai<S>
+pub fn sc_ai::Ai<S>::event_stream(&self, sc_ai::SessionId, u64, tokio_util::sync::cancellation_token::CancellationToken) -> impl futures_core::stream::Stream<Item = core::result::Result<sc_ai::Event, sc_error::error::Error>> + core::marker::Send + 'static
 impl<S: sc_ai::AiStore> sc_command::doctor::Doctor for sc_ai::Ai<S>
 pub fn sc_ai::Ai<S>::check(&self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = alloc::vec::Vec<sc_command::doctor::Finding>> + core::marker::Send + '_)>>
 pub fn sc_ai::Ai<S>::name(&self) -> &str

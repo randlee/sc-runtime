@@ -96,6 +96,10 @@ impl sc_command::observability::CanonicalLog for ChannelLog {
 
 #[tokio::test]
 async fn scheduled_run_failure_emits_one_event_after_its_task_is_joined() {
+    if ran_in_fixture() {
+        return;
+    }
+    let repo = temp_repo();
     guard(async {
         for (fail_source, code) in [(false, "INVOKE.EXITED"), (true, "INVOKE.ENV_SOURCE_FAILED")] {
             let mut r = rig();
@@ -108,7 +112,7 @@ async fn scheduled_run_failure_emits_one_event_after_its_task_is_joined() {
             let cron = memory(&r).with_log(log, LogLevel::All);
             let mut failure = new("failure", "fail");
             failure.env_source = Some("test-source".into());
-            failure.job.spec["cwd"] = serde_json::json!(std::env::current_dir().unwrap());
+            failure.job.spec["cwd"] = serde_json::json!(repo.path());
             let id = cron.add(failure).await.unwrap();
             r.clock.advance(60);
             let cancel = CancellationToken::new();

@@ -22,6 +22,8 @@ sc-storage = { workspace = true, features = ["async"] }
 sc-command = { workspace = true, features = ["server"] }
 sc-invoke.workspace = true
 async-trait = "0.1"
+futures = "0.3"
+tokio-util = { version = "0.7", features = ["rt"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "rt", "macros"] }
@@ -31,7 +33,6 @@ utoipa = { version = "=6.0.0", default-features = false, features = ["macros"] }
 [dev-dependencies]
 sc-runtime-db-sqlite = { path = "../sc-runtime-db-sqlite", version = "0.9.0", features = ["test-util"] }
 tempfile = "3"
-futures = "0.3"
 hexide-testing.workspace = true
 sc-runtime-db-sqlx = { path = "../sc-runtime-db-sqlx", version = "0.9.0", default-features = false, features = ["postgres", "mysql"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "mysql"] }

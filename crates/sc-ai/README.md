@@ -46,3 +46,10 @@ redispatches stored work.
 The `test-util` feature exposes `FixtureAdapter` for controlled tests. Its
 results prove fixture behavior; real backend protocol and deployment tests
 remain the responsibility of the corresponding adapter.
+
+The application mounts `GET /ai/sessions/{session_id}/events` as a project
+route and checks that Origin and Host match its own origin. The cursor is the
+`Last-Event-ID` header, falling back to `?cursor=` and then zero. Each event
+is an SSE frame with `id` equal to its sequence, `event: ai.event`, and `data`
+containing the Event JSON object with one added top-level `version` field equal
+to `EVENT_VERSION`; there is no envelope. Clients reconnect with their last event id. The event stream ends on runtime drain.
