@@ -18,20 +18,6 @@ const fn surfaces() -> Surfaces {
 pub fn build_with_scripts(
     stores: Stores,
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
-    #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
-) -> Result<Built<crate::Server>, Error> {
-    build_with_cron_environment(
-        stores,
-        #[cfg(feature = "scripts")]
-        scripts,
-        #[cfg(feature = "cron")]
-        cron.map(|scheduler| (scheduler, Vec::new())),
-    )
-}
-
-pub(crate) fn build_with_cron_environment(
-    stores: Stores,
-    #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
 ) -> Result<Built<crate::Server>, Error> {
     registrations(

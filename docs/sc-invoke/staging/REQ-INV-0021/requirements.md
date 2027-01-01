@@ -17,7 +17,7 @@
 **MUST statements:**
 
 - The invoker MUST call the synchronous `EnvSource::source` through `spawn_blocking` only when an environment source is selected.
-- When no environment source is selected and both `env_passthrough` and the saved job map are empty, `resolve_env` MUST return `Cow::Borrowed` referencing the caller environment.
+- When no environment source is selected and both `env_passthrough` and the saved job map are empty, `EnvSources::resolve` MUST return `Cow::Borrowed` referencing the caller environment.
 
 ### Rationale
 
