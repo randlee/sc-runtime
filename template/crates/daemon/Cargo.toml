@@ -91,6 +91,9 @@ monty-invoke.workspace = true
 {% endif %}
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 hexide-testing.workspace = true
+{% if ai %}
+sc-ai = { workspace = true, features = ["test-util"] }
+{% endif %}
 tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
 {% if ui == "web-desktop" %}
 sc-runtime-desktop.workspace = true
