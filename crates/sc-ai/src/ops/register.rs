@@ -6,10 +6,38 @@ struct AiProfiles(Vec<ProfileView>);
 
 macro_rules! ai_operations {
     ($bind:ident) => {
-        $bind!(AI_CREATE, ReadWrite, CreateRequest, SessionSnapshot, create, std::convert::identity);
-        $bind!(AI_SEND, ReadWrite, SendRequest, SendResponse, send, std::convert::identity);
-        $bind!(AI_STOP, ReadWrite, StopRequest, StopResponse, stop, std::convert::identity);
-        $bind!(AI_DECIDE, ReadWrite, DecideRequest, DecideResponse, decide, std::convert::identity);
+        $bind!(
+            AI_CREATE,
+            ReadWrite,
+            CreateRequest,
+            SessionSnapshot,
+            create,
+            std::convert::identity
+        );
+        $bind!(
+            AI_SEND,
+            ReadWrite,
+            SendRequest,
+            SendResponse,
+            send,
+            std::convert::identity
+        );
+        $bind!(
+            AI_STOP,
+            ReadWrite,
+            StopRequest,
+            StopResponse,
+            stop,
+            std::convert::identity
+        );
+        $bind!(
+            AI_DECIDE,
+            ReadWrite,
+            DecideRequest,
+            DecideResponse,
+            decide,
+            std::convert::identity
+        );
         $bind!(
             AI_EVENTS_AFTER,
             ReadOnly,
