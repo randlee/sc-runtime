@@ -356,6 +356,84 @@ async fn validation_is_before_write_and_concurrent_add_is_atomic() {
     })
     .await;
 }
+// REQ-CRON-0125 §2: the saved cwd determines source scope, even for a remote trigger.
+#[tokio::test]
+async fn remote_trigger_resolves_dotenv_and_config_in_the_saved_work_tree() {
+    use axum::{Extension, Json, Router, body::Body, http::Request, routing::post};
+    use std::net::SocketAddr;
+    use tower::ServiceExt;
+
+    if ran_in_fixture() {
+        return;
+    }
+    // Exercise the EnvSource port with distinct, directory-local inputs.
+    struct RepoSource(&'static str);
+    impl EnvSource for RepoSource {
+        fn name(&self) -> &str {
+            self.0
+        }
+        fn source(&self, cwd: &Path) -> Result<Env, Error> {
+            if self.0 == "dotenv" {
+                let contents = std::fs::read_to_string(cwd.join(".env")).unwrap();
+                let (key, value) = contents.trim().split_once('=').unwrap();
+                Ok(Env::from([(key.into(), value.into())]))
+            } else {
+                let contents = std::fs::read(cwd.join("config.json")).unwrap();
+                let mut config: serde_json::Value = serde_json::from_slice(&contents).unwrap();
+                Ok(serde_json::from_value(config["env"].take()).unwrap())
+            }
+        }
+    }
+
+    let repo = temp_repo();
+    let cwd = repo.path().join("jobs");
+    std::fs::create_dir(&cwd).unwrap();
+    std::fs::write(cwd.join(".env"), "ORIGIN=from-dotenv").unwrap();
+    std::fs::write(
+        cwd.join("config.json"),
+        r#"{"env":{"ORIGIN":"from-config"}}"#,
+    )
+    .unwrap();
+    let mut r = rig();
+    let sources = Arc::get_mut(&mut r.registry).unwrap().env_sources_mut();
+    for name in ["dotenv", "config"] {
+        sources.register(Box::new(RepoSource(name))).unwrap();
+    }
+    let cron = memory(&r);
+    // The HTTP caller supplies only the id. Cron::trigger has no caller scope.
+    #[derive(Deserialize)]
+    struct Trigger {
+        id: ScheduleId,
+    }
+    let router = Router::new().route(
+        "/ops/cron.trigger",
+        post({
+            let scheduler = cron.clone();
+            move |Extension(peer): Extension<SocketAddr>, Json(request): Json<Trigger>| async move {
+                assert!(!peer.ip().is_loopback());
+                Json(scheduler.trigger(&request.id).await.unwrap())
+            }
+        }),
+    );
+    for (name, expected) in [("dotenv", "from-dotenv"), ("config", "from-config")] {
+        let mut job = new(name, "ok");
+        job.job.spec["cwd"] = serde_json::json!(cwd);
+        job.env_source = Some(name.into());
+        let id = cron.add(job).await.unwrap();
+        let request = Request::post("/ops/cron.trigger")
+            .extension(SocketAddr::from(([192, 0, 2, 10], 50000)))
+            .header("content-type", "application/json")
+            .body(Body::from(serde_json::json!({"id": id}).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert!(response.status().is_success());
+        assert_eq!(
+            r.started.try_recv().unwrap(),
+            Env::from([("ORIGIN".into(), expected.into())])
+        );
+    }
+}
+
 #[tokio::test]
 async fn trigger_delivers_output_errors_environment_and_logging() {
     if ran_in_fixture() {

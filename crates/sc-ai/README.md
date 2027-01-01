@@ -9,6 +9,14 @@ Profiles require a registered backend name. Optional launch settings live in
 `sc_invoke::LaunchSpec`; its environment values and arguments are redacted in
 Debug. Register named environment sources before constructing `Ai`.
 
+Ollama profiles select a `model`. Register `OllamaAdapter::new(None)?` for the
+local endpoint (`http://127.0.0.1:11434`), or pass `Some(endpoint)` for another
+server. One adapter serves multiple model profiles. Missing models fail with
+`AI.MODEL_MISSING`; reachability checks use the native `/api/show` endpoint.
+Each `/api/chat` request contains completed turns and the current message.
+Stop closes the active HTTP response and retains committed partial text; it
+does not claim that the remote server stopped inference.
+
 ```no_run
 use std::{collections::BTreeMap, sync::Arc};
 use sc_ai::{AdapterRegistry, Ai, AiHost, AiStore, Profile};
