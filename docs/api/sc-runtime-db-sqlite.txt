@@ -47,6 +47,8 @@ pub struct sc_runtime_db_sqlite::SharedDb
 impl sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::apply_schema(&self, &str) -> core::result::Result<(), sc_error::error::Error>
 impl sc_runtime_db_sqlite::SharedDb
+pub async fn sc_runtime_db_sqlite::SharedDb::health_check(&self) -> core::result::Result<(), sc_error::error::Error>
+impl sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::new(impl core::convert::AsRef<std::path::Path>, alloc::rcs::arc::Arc<dyn sc_runtime_db_sqlite::SqliteObservability>, sc_runtime_db_sqlite::SharedReadPoolConfig) -> core::result::Result<Self, sc_error::error::Error>
 pub fn sc_runtime_db_sqlite::SharedDb::open_in_memory_with_observability(alloc::rcs::arc::Arc<dyn sc_runtime_db_sqlite::SqliteObservability>) -> core::result::Result<Self, sc_error::error::Error>
 impl sc_runtime_db_sqlite::SharedDb

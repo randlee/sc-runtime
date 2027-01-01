@@ -54,18 +54,25 @@ impl Transactional for FaultStore {
 #[tokio::test]
 async fn result_write_failure_still_delivers_original_success_and_failure() {
     guard(async {
-        let mut r = rig(); let store = FaultStore::default();
-        let cron = Cron::new(store.clone(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone());
+        let mut r = rig();
+        let store = FaultStore::default();
+        let cron = Cron::new(store.clone(), r.registry.clone(), r.app.clone())
+            .with_clock(r.clock.clone());
         for spec in ["ok", "fail"] {
             let id = cron.add(new(spec, spec)).await.unwrap();
             store.fail_transaction.store(true, Ordering::SeqCst);
             assert!(matches!(cron.trigger(&id).await, Err(error) if error.code().wire() == "STO.OTHER"));
-            r.started.recv().await.unwrap(); let (seen, result) = r.results.recv().await.unwrap();
+            r.started.recv().await.unwrap();
+            let (seen, result) = r.results.recv().await.unwrap();
             assert_eq!(seen, id.0);
-            if spec == "ok" { assert_eq!(result.unwrap(), vec![serde_json::json!({"ok": true})]); }
-            else { assert!(matches!(result, Err(error) if matches!(sc_invoke::InvokeError::of(&error), Some(sc_invoke::InvokeError::Exited { code: 3, .. })))); }
+            if spec == "ok" {
+                assert_eq!(result.unwrap(), vec![serde_json::json!({"ok": true})]);
+            } else {
+                assert!(matches!(result, Err(error) if matches!(sc_invoke::InvokeError::of(&error), Some(sc_invoke::InvokeError::Exited { code: 3, .. }))));
+            }
             let row = cron.list().await.unwrap().into_iter().find(|r| r.id == id).unwrap();
-            assert!(row.last_run_at.is_none()); assert!(row.last_error.is_none());
+            assert!(row.last_run_at.is_none());
+            assert!(row.last_error.is_none());
         }
     }).await;
 }
@@ -89,17 +96,24 @@ impl sc_command::observability::CanonicalLog for ChannelLog {
 
 #[tokio::test]
 async fn scheduled_run_failure_emits_one_event_after_its_task_is_joined() {
+    if ran_in_fixture() {
+        return;
+    }
+    let repo = temp_repo();
     guard(async {
-        for (fail_env, code) in [(false, "INVOKE.EXITED"), (true, "INVOKE.INVALID_SPEC")] {
+        for (fail_source, code) in [(false, "INVOKE.EXITED"), (true, "INVOKE.ENV_SOURCE_FAILED")] {
             let mut r = rig();
-            r.app.fail_env.store(fail_env, Ordering::SeqCst);
+            r.fail_source.store(fail_source, Ordering::SeqCst);
             let (events, mut logged) = mpsc::unbounded_channel();
             let log = Arc::new(ChannelLog {
                 service: sc_observability_types::ServiceName::new("scheduler-failure").unwrap(),
                 events,
             });
             let cron = memory(&r).with_log(log, LogLevel::All);
-            let id = cron.add(new("failure", "fail")).await.unwrap();
+            let mut failure = new("failure", "fail");
+            failure.env_source = Some("test-source".into());
+            failure.job.spec["cwd"] = serde_json::json!(repo.path());
+            let id = cron.add(failure).await.unwrap();
             r.clock.advance(60);
             let cancel = CancellationToken::new();
             let mut tasks = JoinSet::new();

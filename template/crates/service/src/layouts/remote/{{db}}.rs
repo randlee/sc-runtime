@@ -3,6 +3,7 @@ include!("../store_map.rs");
 
 use schema::WidgetRow;
 
+
 /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}-only stores. There is no adaptor and no SQLite crate.
 #[derive(Debug, Clone)]
 pub struct Stores {
@@ -10,6 +11,8 @@ pub struct Stores {
 }
 
 impl Stores {
+    /// Returns the selected store for application extensions.
+    pub fn selected_database(&self) -> store_{{ db | remove: "sqlite-" }}::Store { self.{{ db }}.clone() }
     /// Opens the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} database at `url`.
     ///
     /// Constructs `OpenConfig { url }` for this store. `url` is a `{{ db | remove: "sqlite-" }}://`

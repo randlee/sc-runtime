@@ -54,8 +54,13 @@ class LiquidTests(unittest.TestCase):
         self.assertEqual(
             bodies,
             [
+                "pub mod ai;",
+                '#[cfg(feature = "ai")] mod ai;',
+                '#[cfg(feature = "ai")] let extensions = ai::extend(extensions);',
                 '#[cfg(feature = "mcp")] pub mod mcp;',
+                '#[cfg(feature = "ai")] { ai::extend(Vec::new()) } #[cfg(not(feature = "ai"))] { Vec::new() }Vec::new()',
                 '#[cfg(feature = "mcp-app")] pub mod view;',
+                '#[cfg(feature = "ai")] pub mod ai;',
             ],
         )
 
@@ -77,7 +82,6 @@ class LiquidTests(unittest.TestCase):
                 "AGENTS.md.j2",
                 "CLAUDE.md.j2",
                 *icons,
-                "ui/vite.config.ts",
                 "ui/vite.view.config.ts",
                 "ui/vitest.config.ts",
                 "ui/parity.json",

@@ -4,7 +4,7 @@ owner_crate_path = "sc_invoke"
 name = "sc-invoke"
 
 [public]
-facade = "JobKind, Job, Env, Output, InvokeError, codes, Invoker, Invokers, ProcessInvoker, PythonInvoker, MAX_OUTPUT_BYTES, bound_error"
+facade = "JobKind, Job, Env, EnvSource, EnvSourceName, EnvSources, JobEnv, Output, InvokeError, codes, Invoker, Invokers, ProcessInvoker, PythonInvoker, MAX_OUTPUT_BYTES, bound_error, LaunchSpec, Session, SessionExit, spawn_session"
 
 [implementation]
 type = "library"
@@ -16,9 +16,9 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-cron", "monty-invoke"]
+allowed_dependents = ["sc-cron", "monty-invoke", "sc-ai"]
 allowed_dev_dependents = ["sc-cron-sqlite-tests"]
-allowed_dependencies = ["async-trait", "process-wrap", "sc-error", "serde", "serde_json", "tokio", "tokio-util"]
+allowed_dependencies = ["async-trait", "libc", "process-wrap", "sc-error", "serde", "serde_json", "tokio", "tokio-util"]
 allowed_dev_dependencies = ["hexide-testing", "tempfile"]
 forbidden_edges = []
 

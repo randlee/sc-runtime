@@ -9,7 +9,6 @@ exclude = [
     "CLAUDE.md.j2",
     "crates/desktop/icons/icon.png",
     "crates/desktop/icons/icon.ico",
-    "ui/vite.config.ts",
     "ui/vite.view.config.ts",
     "ui/vitest.config.ts",
     "ui/parity.json",
@@ -49,6 +48,41 @@ default = true
 type = "bool"
 prompt = "Include cron scheduler support?"
 default = false
+
+[placeholders.ai]
+type = "bool"
+prompt = "Include AI sessions and panel?"
+default = false
+
+[conditional.'ai == false']
+ignore = [
+    "schema/widgets/sqlite-ai.tbls.json",
+    "schema/widgets/postgres-ai.tbls.json",
+    "schema/widgets/mysql-ai.tbls.json",
+    "crates/api-types/src/ai.rs",
+    "crates/daemon/src/ai.rs",
+    "crates/daemon/src/ai_origin.rs",
+    "crates/daemon/tests/ai_acceptance.rs",
+    "crates/daemon/tests/ai_response_schema.rs",
+    "crates/daemon/tests/support/ai.rs",
+    "crates/daemon/tests/ai_sqlite.rs",
+    "crates/daemon/src/ai_store/sqlite.rs",
+    "crates/daemon/src/ai_store/postgres.rs",
+    "crates/daemon/src/ai_store/mysql.rs",
+    "crates/daemon/src/ai_store/sqlite-postgres.rs",
+    "crates/daemon/src/ai_store/sqlite-mysql.rs",
+    "crates/cli/src/ai.rs",
+    "crates/cli/tests/support/ai.rs",
+    "crates/cli/tests/support/follow.rs",
+    "crates/cli/tests/follow_stream.rs",
+    "crates/store-sqlite/migrations/0002_ai.sql",
+    "crates/store-sqlite/tests/membership-extra-tables.txt",
+    "crates/store-postgres/migrations/0002_ai.sql",
+    "crates/store-mysql/migrations/0002_ai.sql",
+]
+
+[conditional.'db != "sqlite"']
+ignore = ["crates/daemon/tests/ai_sqlite.rs"]
 
 [placeholders.script_endpoints]
 type = "bool"
@@ -102,9 +136,15 @@ ignore = [
 ignore = [
     "schema/widgets/postgres.tbls.json",
     "schema/widgets/mysql.tbls.json",
+    "schema/widgets/postgres-ai.tbls.json",
+    "schema/widgets/mysql-ai.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/remote",
     "crates/service/src/layouts/sqlite-remote",
+    "crates/daemon/src/ai_store/postgres.rs",
+    "crates/daemon/src/ai_store/mysql.rs",
+    "crates/daemon/src/ai_store/sqlite-postgres.rs",
+    "crates/daemon/src/ai_store/sqlite-mysql.rs",
     "crates/daemon/src/open/none",
     "crates/daemon/src/open/remote",
     "crates/daemon/src/open/sqlite-remote",
@@ -120,10 +160,16 @@ ignore = [
 ignore = [
     "schema/widgets/sqlite.tbls.json",
     "schema/widgets/mysql.tbls.json",
+    "schema/widgets/sqlite-ai.tbls.json",
+    "schema/widgets/mysql-ai.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/sqlite-remote",
+    "crates/daemon/src/ai_store/sqlite.rs",
+    "crates/daemon/src/ai_store/mysql.rs",
+    "crates/daemon/src/ai_store/sqlite-postgres.rs",
+    "crates/daemon/src/ai_store/sqlite-mysql.rs",
     "crates/daemon/src/open/none",
     "crates/daemon/src/open/sqlite",
     "crates/daemon/src/open/sqlite-remote",
@@ -141,10 +187,16 @@ ignore = [
 ignore = [
     "schema/widgets/sqlite.tbls.json",
     "schema/widgets/postgres.tbls.json",
+    "schema/widgets/sqlite-ai.tbls.json",
+    "schema/widgets/postgres-ai.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/sqlite-remote",
+    "crates/daemon/src/ai_store/sqlite.rs",
+    "crates/daemon/src/ai_store/postgres.rs",
+    "crates/daemon/src/ai_store/sqlite-postgres.rs",
+    "crates/daemon/src/ai_store/sqlite-mysql.rs",
     "crates/daemon/src/open/none",
     "crates/daemon/src/open/sqlite",
     "crates/daemon/src/open/sqlite-remote",
@@ -161,9 +213,14 @@ ignore = [
 [conditional.'db == "sqlite-postgres"']
 ignore = [
     "schema/widgets/mysql.tbls.json",
+    "schema/widgets/mysql-ai.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
+    "crates/daemon/src/ai_store/sqlite.rs",
+    "crates/daemon/src/ai_store/postgres.rs",
+    "crates/daemon/src/ai_store/mysql.rs",
+    "crates/daemon/src/ai_store/sqlite-mysql.rs",
     "crates/daemon/src/open/none",
     "crates/daemon/src/open/sqlite",
     "crates/daemon/src/open/remote",
@@ -180,9 +237,14 @@ ignore = [
 [conditional.'db == "sqlite-mysql"']
 ignore = [
     "schema/widgets/postgres.tbls.json",
+    "schema/widgets/postgres-ai.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
+    "crates/daemon/src/ai_store/sqlite.rs",
+    "crates/daemon/src/ai_store/postgres.rs",
+    "crates/daemon/src/ai_store/mysql.rs",
+    "crates/daemon/src/ai_store/sqlite-postgres.rs",
     "crates/daemon/src/open/none",
     "crates/daemon/src/open/sqlite",
     "crates/daemon/src/open/remote",

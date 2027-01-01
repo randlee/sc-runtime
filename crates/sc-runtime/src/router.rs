@@ -599,6 +599,55 @@ where
     router.nest_service(MCP, service)
 }
 
+/// Tracks logical MCP sessions, rather than individual HTTP requests or SSE bodies.
+pub(crate) fn with_mcp_doctor(
+    router: axum::Router,
+    state: crate::doctor::McpCheck,
+) -> axum::Router {
+    struct Mount(crate::doctor::McpCheck);
+    impl Drop for Mount {
+        fn drop(&mut self) {
+            *self.0.sessions() = None;
+        }
+    }
+    *state.sessions() = Some(Default::default());
+    let mount = Arc::new(Mount(state));
+    router.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| {
+            let mount = Arc::clone(&mount);
+            async move {
+                if !matches!(request.uri().path(), MCP | "/mcp/") {
+                    return next.run(request).await;
+                }
+                let deleting = request.method() == axum::http::Method::DELETE;
+                let session = request
+                    .headers()
+                    .get("mcp-session-id")
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_owned);
+                let response = next.run(request).await;
+                if let Some(sessions) = mount.0.sessions().as_mut() {
+                    if (deleting && response.status().is_success())
+                        || response.status() == axum::http::StatusCode::NOT_FOUND
+                    {
+                        if let Some(session) = session {
+                            sessions.remove(session.as_str());
+                        }
+                    } else if response.status().is_success()
+                        && let Some(session) = response
+                            .headers()
+                            .get("mcp-session-id")
+                            .and_then(|value| value.to_str().ok())
+                    {
+                        sessions.insert(Arc::from(session));
+                    }
+                }
+                response
+            }
+        },
+    ))
+}
+
 pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
     [HEALTH, OPENAPI, METRICS]
         .into_iter()
@@ -939,8 +988,126 @@ mod instrument_router_tests;
 #[cfg(test)]
 mod stream_tests {
     use super::*;
+    use sc_command::Doctor;
     use std::convert::Infallible;
     use tower::ServiceExt;
+
+    #[derive(Clone)]
+    struct DoctorServer;
+    impl rmcp::ServerHandler for DoctorServer {}
+
+    async fn mcp_call(
+        router: &axum::Router,
+        method: &str,
+        session: Option<&str>,
+        body: &str,
+    ) -> Response {
+        let mut request = Request::builder()
+            .method(method)
+            .uri(MCP)
+            .header("host", "localhost")
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2025-11-25");
+        if let Some(session) = session {
+            request = request.header("mcp-session-id", session);
+        }
+        router
+            .clone()
+            .oneshot(request.body(Body::from(body.to_owned())).unwrap())
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn mcp_doctor_tracks_logical_open_close_missing_and_mount_drop() {
+        use rmcp::transport::streamable_http_server::{
+            SessionManager, StreamableHttpServerConfig, session::local::LocalSessionManager,
+        };
+        let manager = Arc::new(LocalSessionManager::default());
+        let (_, state) =
+            crate::doctor::register(sc_command::Doctors::default(), Some(manager.clone()));
+        let service = StreamableHttpService::new(
+            || Ok(DoctorServer),
+            Arc::clone(&manager),
+            StreamableHttpServerConfig::default().with_json_response(true),
+        );
+        let router = with_mcp_doctor(
+            with_mcp(
+                axum::Router::new(),
+                service,
+                CancellationToken::new(),
+                false,
+            ),
+            state.clone(),
+        );
+        assert_eq!(
+            state.check().await[0].message,
+            "MCP endpoint mounted; 0 sessions opened and not closed"
+        );
+        let invalid = mcp_call(&router, "POST", None, "not JSON").await;
+        assert!(!invalid.status().is_success());
+        let mut sessions = Vec::new();
+        for id in [1, 2] {
+            let body = format!(
+                r#"{{"jsonrpc":"2.0","id":{id},"method":"initialize","params":{{"protocolVersion":"2025-11-25","capabilities":{{}},"clientInfo":{{"name":"doctor-test","version":"1"}}}}}}"#
+            );
+            let response = mcp_call(&router, "POST", None, &body).await;
+            assert_eq!(response.status(), axum::http::StatusCode::OK);
+            sessions.push(
+                response.headers()["mcp-session-id"]
+                    .to_str()
+                    .unwrap()
+                    .to_owned(),
+            );
+            to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        }
+        assert_eq!(
+            state.check().await[0].message,
+            "MCP endpoint mounted; 2 sessions opened and not closed"
+        );
+        let response = mcp_call(&router, "DELETE", Some(&sessions[0]), "").await;
+        assert!(response.status().is_success());
+        drop(response);
+        assert_eq!(
+            state.check().await[0].message,
+            "MCP endpoint mounted; 1 sessions opened and not closed"
+        );
+        let stream = mcp_call(&router, "GET", Some(&sessions[1]), "").await;
+        assert!(stream.status().is_success());
+        drop(stream);
+        // Losing one HTTP stream is not the end of the logical session.
+        assert!(state.check().await[0].message.contains("1 sessions"));
+        // rmcp's expiry worker calls this same manager method. No HTTP follow-up.
+        manager
+            .close_session(&sessions[1].clone().into())
+            .await
+            .unwrap();
+        let expired = &state.check().await[0];
+        assert_eq!(
+            expired.message,
+            "MCP endpoint mounted; 0 sessions opened and not closed"
+        );
+        assert!(expired.hint.is_empty());
+        let response = mcp_call(&router, "GET", Some(&sessions[1]), "").await;
+        assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
+        drop(response);
+        assert_eq!(
+            state.check().await[0].message,
+            "MCP endpoint mounted; 0 sessions opened and not closed"
+        );
+        let response = mcp_call(&router, "POST", None, r#"{"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"doctor-test","version":"1"}}}"#).await;
+        assert!(response.status().is_success());
+        to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert!(state.check().await[0].message.contains("1 sessions"));
+        drop(router);
+        let finding = &state.check().await[0];
+        assert_eq!(finding.level, sc_command::DoctorLevel::Warn);
+        assert_eq!(
+            finding.message,
+            "MCP endpoint not mounted; 0 sessions opened and not closed"
+        );
+    }
 
     #[tokio::test]
     async fn json_bodies_are_not_cut_at_drain() {

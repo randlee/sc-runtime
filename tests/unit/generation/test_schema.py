@@ -28,7 +28,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(
             schema["$schema"], "https://json-schema.org/draft/2020-12/schema"
         )
-        self.assertEqual(schema["x-schema-version"], 3)
+        self.assertEqual(schema["x-schema-version"], 4)
         jsonschema.Draft202012Validator.check_schema(schema)
         self.assertEqual(
             schema["properties"]["db"]["enum"],
@@ -37,6 +37,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(
             sorted(schema["properties"]),
             [
+                "ai",
                 "cron",
                 "db",
                 "licence",
@@ -60,6 +61,14 @@ class SchemaTests(unittest.TestCase):
                         {"project_name": "example", "db": db, "mcp": True, "cron": True}
                     )
                 )
+
+    def test_ai_requires_a_database(self):
+        schema = load_json(ROOT / "wizard" / "answers.schema.json")
+        validator = jsonschema.Draft202012Validator(schema)
+        invalid = {"project_name": "example", "db": "none", "mcp": True, "ai": True}
+        valid = {"project_name": "example", "db": "sqlite", "mcp": True, "ai": True}
+        self.assertFalse(validator.is_valid(invalid))
+        self.assertTrue(validator.is_valid(valid))
 
     def test_fixtures_match_schema(self):
         schema = load_json(ROOT / "wizard" / "answers.schema.json")

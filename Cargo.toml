@@ -15,6 +15,7 @@ members = [
     "crates/sc-script",
     "crates/sc-cron",
     "crates/sc-cron-sqlite-tests",
+    "crates/sc-ai",
     "crates/sc-runtime-db-sqlite",
 ]
 

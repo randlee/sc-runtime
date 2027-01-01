@@ -364,6 +364,10 @@ macro_rules! engine_store {
             pub fn new(pool: $pool) -> Self {
                 Self { pool }
             }
+            /// Check the existing pool and database connection.
+            pub async fn health_check(&self) -> Result<(), sc_error::Error> {
+                crate::doctor::health_check(&self.pool).await
+            }
         }
         /// Exclusive transaction handle. Write conflicts allow at most five total attempts.
         pub struct $tx {

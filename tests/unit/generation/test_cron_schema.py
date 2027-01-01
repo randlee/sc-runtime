@@ -29,7 +29,7 @@ def render_default(db: str) -> dict:
     chosen = []
     for line in DEFAULT_PATH.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
-        if stripped.startswith("{% if ") or stripped.startswith("{% elsif "):
+        if stripped.startswith(("{% if ", "{% elsif ")):
             include = f'db == "{db}"' in stripped
             continue
         if stripped.startswith("{% else"):
@@ -71,7 +71,6 @@ class CronSchemaTests(unittest.TestCase):
                 "AGENTS.md.j2",
                 "CLAUDE.md.j2",
                 *icons,
-                "ui/vite.config.ts",
                 "ui/vite.view.config.ts",
                 "ui/vitest.config.ts",
                 "ui/parity.json",

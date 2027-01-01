@@ -19,6 +19,7 @@
     licence: "MIT",
     ui: "none",
     mcp_app: false,
+    ai: false,
   };
 
   function isPlainObject(v) {

@@ -32,14 +32,38 @@ pub(crate) struct Captured {
     pub stdout: Capped,
     pub stderr: Capped,
 }
-struct Tree {
-    child: Box<dyn ChildWrapper>,
+const REAP_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+pub(crate) struct Tree {
+    pub(crate) child: Box<dyn ChildWrapper>,
+    session: bool,
+    kill_started: Option<std::time::Instant>,
     reaped: bool,
+}
+impl Tree {
+    pub(crate) fn for_session(mut self) -> Self {
+        self.session = true;
+        self
+    }
+    pub(crate) fn finish(&mut self) {
+        let _ = self.child.start_kill();
+        self.reaped = true;
+    }
 }
 impl Drop for Tree {
     fn drop(&mut self) {
         if !self.reaped {
             let _ = self.child.start_kill();
+            // Runtime shutdown can discard the supervisor before its first poll.
+            if self.session {
+                let start = self.kill_started.unwrap_or_else(std::time::Instant::now);
+                while start.elapsed() < REAP_GRACE {
+                    match self.child.try_wait() {
+                        Ok(None) => std::thread::yield_now(),
+                        Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                        Ok(Some(_)) | Err(_) => break,
+                    }
+                }
+            }
         }
     }
 }
@@ -76,8 +100,7 @@ pub(crate) async fn supervise(
     match finished {
         Ok(result) => {
             let status = result?;
-            let _ = tree.child.start_kill();
-            tree.reaped = true;
+            tree.finish();
             Ok(Captured {
                 outcome: Ok(status),
                 stdout: out,
@@ -97,7 +120,7 @@ pub(crate) async fn supervise(
         }
     }
 }
-fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
+pub(crate) fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
     let mut command = CommandWrap::with_new(spec.program, |command| {
         command
             .args(&spec.args)
@@ -116,20 +139,36 @@ fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
     Ok(Tree {
         child: command.spawn()?,
         reaped: false,
+        session: false,
+        kill_started: None,
     })
 }
-async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
-    let kill_error = tree.child.start_kill().err();
+pub(crate) async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
+    tree.kill_started = Some(std::time::Instant::now());
+    let kill_error = kill_error(tree.child.start_kill());
     let reaped = reap_status(async {
         tree.child.wait().await?;
         tree.reaped = true;
         Ok(())
     })
     .await;
+    // A completed async attempt has already spent its grace period.
+    tree.session = false;
     termination_result(kill_error, reaped)
 }
+fn kill_error(result: io::Result<()>) -> Option<io::Error> {
+    result.err().filter(|error| !missing_group(error))
+}
+#[cfg(unix)]
+fn missing_group(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(libc::ESRCH)
+}
+#[cfg(not(unix))]
+fn missing_group(_: &io::Error) -> bool {
+    false
+}
 async fn reap_status(wait: impl Future<Output = io::Result<()>>) -> io::Result<()> {
-    tokio::time::timeout(std::time::Duration::from_secs(5), wait)
+    tokio::time::timeout(REAP_GRACE, wait)
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "child not reaped within 5 seconds"))?
         .map_err(|error| io::Error::other(format!("reap failed: {error}")))
@@ -143,7 +182,10 @@ fn termination_result(kill: Option<io::Error>, reap: io::Result<()>) -> io::Resu
     }
 }
 
-async fn feed(stdin: Option<tokio::process::ChildStdin>, input: &[u8]) -> io::Result<()> {
+pub(crate) async fn feed(
+    stdin: Option<tokio::process::ChildStdin>,
+    input: &[u8],
+) -> io::Result<()> {
     let Some(mut stdin) = stdin else {
         return Ok(());
     };
@@ -166,7 +208,10 @@ pub(crate) struct Capped {
     pub bytes: Vec<u8>,
     pub truncated: bool,
 }
-async fn drain<R: AsyncRead + Unpin>(pipe: Option<R>, sink: &mut Capped) -> io::Result<()> {
+pub(crate) async fn drain<R: AsyncRead + Unpin>(
+    pipe: Option<R>,
+    sink: &mut Capped,
+) -> io::Result<()> {
     let Some(mut pipe) = pipe else { return Ok(()) };
     let mut chunk = vec![0_u8; 8 * 1024];
     loop {
@@ -245,6 +290,20 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.to_string().contains("reap failed: wait denied"));
+    }
+
+    #[test]
+    fn only_a_missing_process_group_is_a_benign_kill_failure() {
+        assert!(kill_error(Ok(())).is_none());
+        #[cfg(unix)]
+        assert!(kill_error(Err(io::Error::from_raw_os_error(libc::ESRCH))).is_none());
+        assert!(kill_error(Err(io::Error::from(io::ErrorKind::NotFound))).is_some());
+        assert_eq!(
+            kill_error(Err(io::Error::from(io::ErrorKind::PermissionDenied)))
+                .unwrap()
+                .kind(),
+            io::ErrorKind::PermissionDenied
+        );
     }
 
     #[cfg(unix)]

@@ -277,7 +277,33 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "  plain-cargo-generate:\n", 1
         )[0]
         self.assertIn("Install Node for UI fixtures", fixture_job)
-        self.assertIn("if: contains(matrix.fixture, 'ui')", fixture_job)
+        for name in ("Install Node for UI fixtures", "Set UI node path"):
+            step = fixture_job.split(f"      - name: {name}\n", 1)[1].split(
+                "      - name:", 1
+            )[0]
+            self.assertIn("if: steps.fixture-ui.outputs.ui != 'none'", step)
+        selector = fixture_job.split("      - name: Read fixture UI mode\n", 1)[
+            1
+        ].split("      - name:", 1)[0]
+        script = "\n".join(
+            line[10:] for line in selector.split("        run: |\n", 1)[1].splitlines()
+        )
+        for fixture, expected in (
+            ("sqlite-ai.json", "web"),
+            ("sqlite-no-mcp.json", "none"),
+            ("sqlite-ui-desktop.json", "web-desktop"),
+        ):
+            with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as temp:
+                output = Path(temp) / "output"
+                run_owned(
+                    ["bash", "-e", "-c", script],
+                    cwd=ROOT,
+                    env=tool_environment()
+                    | {"FIXTURE": fixture, "GITHUB_OUTPUT": str(output)},
+                    check=True,
+                    timeout=FAILURE_GUARD,
+                )
+                self.assertEqual(output.read_text(), f"ui={expected}\n")
         self.assertIn(
             'echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"', fixture_job
         )
@@ -723,6 +749,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-cron",
                 "sc-runtime-desktop",
                 "sc-script",
+                "sc-ai",
             ],
         )
         for crates in (declared, rendered):
@@ -815,7 +842,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertEqual(len(crates), 13)
+        self.assertEqual(len(crates), 14)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],

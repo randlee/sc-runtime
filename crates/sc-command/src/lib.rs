@@ -3,6 +3,7 @@
 mod access;
 pub mod codes;
 mod constants;
+mod doctor;
 mod envelope;
 mod op_name;
 #[cfg(feature = "schema")]
@@ -16,6 +17,8 @@ pub mod mcp_app;
 
 pub use access::AccessMode;
 pub use codes::CommandError;
+#[doc(inline)]
+pub use doctor::{Doctor, DoctorLevel, DoctorRequest, Doctors, Finding};
 pub use op_name::{OpName, op_path, tool_name};
 #[cfg(feature = "server")]
 pub use ops::{Built, Ops, Surfaces};

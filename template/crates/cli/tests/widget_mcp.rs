@@ -1,7 +1,7 @@
 //! REST, MCP, and CLI against one fixture. This file is omitted when mcp is off.
 
-use {{project-name | replace: "-", "_"}}_cli::APP_NAME;
 use hexide_testing::await_guarded;
+use {{project-name | replace: "-", "_"}}_cli::APP_NAME;
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
 use sc_transport::AppName;
@@ -48,7 +48,14 @@ async fn exercise() {
                     scripts,
                     #[cfg(feature = "cron")]
                     Some(cron),
+                    daemon::extensions::Context {
+                        config_dir: &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config"),
+                        matches: &daemon::extension_args(clap::Command::new("fixture")).get_matches_from(["fixture"]),
+                        drain: Default::default(), doctor: Default::default(),
+                        extensions: &daemon::extensions(), allowed_hosts: &[],
+                    },
                 )
+                .await
             },
         )),
         || async {},
@@ -149,7 +156,10 @@ async fn exercise() {
     assert_eq!(rest_blank, cli_blank);
     assert_eq!(rest_blank["error"]["code"], "INPUT.INVALID");
     assert_eq!(rest_blank["error"]["class"], "INVALID_INPUT");
-    assert_eq!(rest_blank["error"]["message"], "name is empty or only whitespace");
+    assert_eq!(
+        rest_blank["error"]["message"],
+        "name is empty or only whitespace"
+    );
     assert_eq!(rest_blank["error"]["hints"][0], "Send a non-empty name.");
 
     let rejected_cursor = mcp_rpc(
@@ -239,7 +249,8 @@ async fn exercise() {
     {
         let mut listed = names;
         listed.sort();
-        let expected = vec!["widget_create", "widget_get"];
+        // REQ-CMD-0028 requires system.doctor on MCP, including without AI.
+        let expected = vec!["system_doctor", "widget_create", "widget_get"];
         #[cfg(feature = "scripts")]
         let expected = [
             "script_monty_example",

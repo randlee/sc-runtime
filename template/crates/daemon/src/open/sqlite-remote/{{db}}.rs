@@ -1,6 +1,9 @@
 /// Application configuration for SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}.
 #[derive(Deserialize)]
 pub struct AppConfig {
+    /// Shared settings for diagnostic checks.
+    #[serde(default)]
+    pub doctor: crate::DoctorConfig,
     #[cfg(feature = "scripts")]
     #[serde(default)]
     pub scripts: serde_json::Value,
@@ -109,6 +112,7 @@ mod credential_debug_tests {
         let password = "remote-password-canary";
         let remote = format!("postgres://operator:{password}@db.example/widgets");
         let config = AppConfig {
+            doctor: crate::DoctorConfig::default(),
             #[cfg(feature = "scripts")]
             scripts: serde_json::Value::Null,
             database: "{{project-name}}.db".into(),

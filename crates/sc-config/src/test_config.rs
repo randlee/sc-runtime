@@ -6,6 +6,10 @@
 mod app_name;
 #[path = "../tests/atm_bd_consumer.rs"]
 mod atm_bd_consumer;
+#[path = "../tests/directory.rs"]
+mod directory;
+#[path = "../tests/dotenv.rs"]
+mod dotenv;
 #[path = "../tests/environment.rs"]
 mod environment;
 #[path = "../tests/errors.rs"]
