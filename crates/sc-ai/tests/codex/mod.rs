@@ -542,3 +542,35 @@ async fn check_and_open_keep_the_initialize_error_after_supervised_cleanup() {
         }
     }
 }
+
+#[tokio::test]
+async fn open_keeps_thread_error_when_cleanup_also_fails() {
+    let _guard = hexide_testing::HangGuard::new();
+    for native_ref in [None, Some("native-thread".to_owned())] {
+        let binding = SessionBinding {
+            session_id: SessionId(1),
+            profile: profile("bad_open", None),
+            native_ref,
+            env: sc_invoke::JobEnv::default(),
+        };
+        let error = open_with_close(binding, async |wire| {
+            wire.close().await.unwrap();
+            Err(sc_invoke::codes::invalid_spec("private cleanup message"))
+        })
+        .await
+        .err()
+        .expect("malformed thread response");
+        assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .is::<serde_json::Error>()
+        );
+        assert!(
+            error
+                .fields()
+                .details
+                .contains(&("close_error", sc_invoke::codes::INVALID_SPEC.wire().into()))
+        );
+    }
+}
