@@ -98,7 +98,7 @@
 <urn:judge-jev:attachment:phase-n-ai-35-REQ-AI-0012> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0012> .
 <urn:judge-jev:definition:phase-n-ai-36> a jj:Definition ; jj:term "`FixtureAdapter`" ; jj:text "The deterministic sc-ai backend adapter that drives the operations in tests without a live backend." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-36-REQ-AI-0026> .
 <urn:judge-jev:attachment:phase-n-ai-36-REQ-AI-0026> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0026> .
-<urn:judge-jev:definition:phase-n-ai-37> a jj:Definition ; jj:term "`MAX_TEXT_BYTES`" ; jj:text "The sc-ai constant giving the largest user message text, in bytes, that `send` accepts." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-37-REQ-AI-0012> .
+<urn:judge-jev:definition:phase-n-ai-37> a jj:Definition ; jj:term "`MAX_TEXT_BYTES`" ; jj:text "The sc-ai constant giving the largest text, in bytes, that `send` accepts in a user message or that an event text field holds." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-37-REQ-AI-0012> .
 <urn:judge-jev:attachment:phase-n-ai-37-REQ-AI-0012> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0012> .
 <urn:judge-jev:definition:phase-n-ai-38> a jj:Definition ; jj:term "`Profile`" ; jj:text "The sc-ai type of a profile: a required backend name plus an sc-invoke launch fragment." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-38-REQ-AI-0009> .
 <urn:judge-jev:attachment:phase-n-ai-38-REQ-AI-0009> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0009> .
@@ -461,3 +461,7 @@
 <urn:judge-jev:attachment:phase-n-ai-157-REQ-UI-0011> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-UI-0011> .
 <urn:judge-jev:definition:phase-n-ai-158> a jj:Definition ; jj:term "workspace" ; jj:text "The directory a profile approves for a backend to work in, such as the Codex repository." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-158-REQ-AI-0014> .
 <urn:judge-jev:attachment:phase-n-ai-158-REQ-AI-0014> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0014> .
+<urn:judge-jev:definition:phase-n-ai-toolfinished> a jj:Definition ; jj:term "`ToolFinished`" ; jj:text "The sc-ai event kind a backend adapter emits when a tool call ends; it carries the tool id, whether it succeeded, and an `output` field." ; jj:source "crates/sc-ai/src/adapter.rs" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-toolfinished-REQ-AI-0012> .
+<urn:judge-jev:attachment:phase-n-ai-toolfinished-REQ-AI-0012> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0012> .
+<urn:judge-jev:definition:phase-n-ai-tool-output> a jj:Definition ; jj:term "`output`" ; jj:text "The text field of a `ToolFinished` event holding the tool's native output without its wire envelope." ; jj:source "crates/sc-ai/src/adapter.rs" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-ai-tool-output-REQ-AI-0012> .
+<urn:judge-jev:attachment:phase-n-ai-tool-output-REQ-AI-0012> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0012> .
