@@ -38,6 +38,7 @@ interface FixtureState {
   streams: Array<WireEvent[]>;
   streamCursors: number[];
   calls: Array<{ op: string; body: Record<string, unknown> }>;
+  entered?: Record<string, () => void>;
   streamGate?: Promise<void>;
   decisionGate?: Promise<void>;
   sendFailure?: boolean;
@@ -54,20 +55,38 @@ function deferred(): { promise: Promise<void>; release: () => void } {
 let server: ViteDevServer;
 let baseUrl: string;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   server = await createServer({
     configFile: false,
     root: resolve("."),
     plugins: [vue(), ui()],
+    optimizeDeps: { include: ["@synaptic-canvas/runtime-ui/ai", "vue-router"] },
     server: { host: "127.0.0.1", port: 0, strictPort: false },
   });
   await server.listen();
-  await server.environments.client.warmupRequest("/test/ai/fixture.ts");
-  await server.environments.client.waitForRequestsIdle();
   const localUrl = server.resolvedUrls?.local[0];
   if (localUrl === undefined)
     throw new Error("Vite did not expose a local fixture URL");
   baseUrl = localUrl;
+
+  // Load both dynamic imports in isolation, preserving lazy loading in each test.
+  const warmup = await browser.newPage();
+  try {
+    await warmup.route("**/api/ops/ai.profiles", (route) => reply(route, []));
+    await warmup.goto(`${baseUrl}/test/ai/fixture.html`);
+    await warmup.getByRole("button", { name: "Open AI panel" }).click();
+    const root = warmup.locator("#ai-root");
+    await warmup
+      .locator("#ai-root:is([data-load-state=ready], [data-load-state=error])")
+      .waitFor({ state: "attached" });
+    expect(
+      await root.getAttribute("data-load-state"),
+      (await root.textContent()) ?? "",
+    ).toBe("ready");
+    await server.environments.client.waitForRequestsIdle();
+  } finally {
+    await warmup.close();
+  }
 });
 
 test.afterAll(async () => {
@@ -125,6 +144,7 @@ async function installRoutes(page: Page, state: FixtureState): Promise<void> {
     );
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
     state.calls.push({ op, body });
+    state.entered?.[op]?.();
     switch (op) {
       case "ai.profiles":
         await reply(route, [
@@ -270,6 +290,7 @@ test("opens the AI entry on demand and replays a reconnect without duplicate tra
   page,
 }) => {
   const streamResponse = deferred();
+  const profilesEntered = deferred();
   const state: FixtureState = {
     events: [
       storedEvent(1, "user_message", { text: "Earlier question" }),
@@ -301,6 +322,7 @@ test("opens the AI entry on demand and replays a reconnect without duplicate tra
     ],
     streamCursors: [],
     calls: [],
+    entered: { "ai.profiles": profilesEntered.release },
     streamGate: streamResponse.promise,
   };
   await installRoutes(page, state);
@@ -343,6 +365,7 @@ test("opens the AI entry on demand and replays a reconnect without duplicate tra
   await expect(page.getByTestId("session-context")).toHaveText(
     "fixture · fixture-backend · /workspace/demo",
   );
+  await profilesEntered.promise;
   expect(state.calls.map((call) => call.op)).toContain("ai.profiles");
   streamResponse.release();
   await expect(page.getByText("Earlier question")).toBeVisible();
@@ -389,12 +412,14 @@ test("opens the AI entry on demand and replays a reconnect without duplicate tra
 test("creates and controls a session with keyboard-safe IME entry and approval actions", async ({
   page,
 }) => {
+  const stopEntered = deferred();
   const state: FixtureState = {
     events: [],
     snapshot: storedSnapshot(),
     streams: [[], [], []],
     streamCursors: [],
     calls: [],
+    entered: { "ai.stop": stopEntered.release },
   };
   await installRoutes(page, state);
   await page.addInitScript(() => sessionStorage.clear());
@@ -449,6 +474,7 @@ test("creates and controls a session with keyboard-safe IME entry and approval a
     0,
   );
 
+  await stopEntered.promise;
   const send = state.calls.find((call) => call.op === "ai.send");
   expect(send?.body.text).toBe("hello from keyboard");
   const decision = state.calls.find((call) => call.op === "ai.decide");
@@ -461,6 +487,7 @@ test("shows every approval state only after the backend confirms a decision", as
   page,
 }) => {
   const confirmation = deferred();
+  const decideEntered = deferred();
   const state: FixtureState = {
     events: [],
     snapshot: {
@@ -499,6 +526,7 @@ test("shows every approval state only after the backend confirms a decision", as
     streams: [[]],
     streamCursors: [],
     calls: [],
+    entered: { "ai.decide": decideEntered.release },
     decisionGate: confirmation.promise,
   };
   await installRoutes(page, state);
@@ -520,6 +548,7 @@ test("shows every approval state only after the backend confirms a decision", as
     "2 approvals available",
   );
   await page.getByRole("button", { name: "Approve request" }).first().click();
+  await decideEntered.promise;
   await expect(
     page.getByRole("button", { name: "Approve request" }).first(),
   ).toBeDisabled();
@@ -659,5 +688,111 @@ test("keeps panel controls reachable at a narrow desktop viewport", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Decline request" }),
+  ).toBeVisible();
+});
+
+test("live terminal events settle only their pending approvals and persist every card", async ({
+  page,
+}) => {
+  const event = (
+    seq: number,
+    runId: number,
+    kind: string,
+    data?: Record<string, unknown>,
+  ): WireEvent => ({
+    ...storedEvent(seq, kind, data),
+    run_id: runId,
+  });
+  const request = (seq: number, runId: number, id: number, summary: string) =>
+    event(seq, runId, "approval_requested", {
+      approval_id: id,
+      kind: "command",
+      summary,
+    });
+  const state: FixtureState = {
+    events: [],
+    snapshot: storedSnapshot(),
+    streamCursors: [],
+    calls: [],
+    streams: [
+      [
+        event(1, 8, "run_started"),
+        request(2, 8, 21, "Expire me"),
+        request(3, 8, 22, "Already resolved"),
+        event(4, 8, "approval_resolved", {
+          approval_id: 22,
+          decision: "approve",
+        }),
+        event(5, 9, "run_started"),
+        request(6, 9, 23, "Become unknown"),
+        event(7, 10, "run_started"),
+        request(8, 10, 24, "Stay pending"),
+      ],
+      [
+        event(9, 8, "run_finished", { state: "failed" }),
+        event(10, 9, "outcome_unknown"),
+        event(11, 10, "run_finished", { state: "completed" }),
+      ],
+      [],
+    ],
+  };
+  await installRoutes(page, state);
+  await page.goto(`${baseUrl}/test/ai/fixture.html`);
+  await page.evaluate(
+    (snapshot) =>
+      sessionStorage.setItem(
+        "sc-runtime-ui:ai-session:/api",
+        JSON.stringify(snapshot),
+      ),
+    state.snapshot,
+  );
+  await page.getByRole("button", { name: "Open AI panel" }).click();
+  const card = (summary: string) =>
+    page.getByTestId("approval-card").filter({ hasText: summary });
+  await expect(
+    card("Expire me").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(
+    card("Become unknown").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(
+    card("Already resolved").getByLabel("Approval status acknowledged"),
+  ).toBeVisible();
+  await expect(
+    card("Stay pending").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(page.getByTestId("stream-state")).toHaveText("Reconnecting");
+  await page.getByRole("button", { name: "Reconnect AI stream" }).click();
+  await expect(
+    card("Expire me").getByLabel("Approval status Expired"),
+  ).toBeVisible();
+  await expect(
+    card("Become unknown").getByLabel("Approval status Unknown"),
+  ).toBeVisible();
+  await expect(
+    card("Already resolved").getByLabel("Approval status acknowledged"),
+  ).toBeVisible();
+  await expect(
+    card("Stay pending").getByLabel("Approval status pending"),
+  ).toBeVisible();
+  await expect(
+    card("Expire me").getByRole("button", { name: "Approve request" }),
+  ).toHaveCount(0);
+  await expect(
+    card("Become unknown").getByRole("button", { name: "Decline request" }),
+  ).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Open AI panel" }).click();
+  await expect(
+    card("Expire me").getByLabel("Approval status Expired"),
+  ).toBeVisible();
+  await expect(
+    card("Become unknown").getByLabel("Approval status Unknown"),
+  ).toBeVisible();
+  await expect(
+    card("Already resolved").getByLabel("Approval status acknowledged"),
+  ).toBeVisible();
+  await expect(
+    card("Stay pending").getByLabel("Approval status pending"),
   ).toBeVisible();
 });

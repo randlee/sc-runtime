@@ -5,6 +5,10 @@ use std::path::PathBuf;
 
 use schema::WidgetRow;
 
+{% if ai %}
+pub type AiStore = sc_runtime_db_sqlite::SharedDb;
+{% endif %}
+
 /// SQLite-only stores. There is no adaptor.
 #[derive(Debug, Clone)]
 pub struct Stores {
@@ -12,6 +16,12 @@ pub struct Stores {
 }
 
 impl Stores {
+    {% if ai %}
+    /// Shares the application's selected database with sc-ai.
+    pub fn ai_store(&self) -> AiStore {
+        self.sqlite.database()
+    }
+    {% endif %}
     /// Shares the application's SQLite database with its scheduler.
     pub fn sqlite_database(&self) -> sc_runtime_db_sqlite::SharedDb {
         self.sqlite.database()

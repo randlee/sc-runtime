@@ -10,10 +10,11 @@ async fn failed_envelope_without_a_class_uses_default_status() {
         body: serde_json::json!({"id": "item"}),
         endpoint: None,
         json: true,
+        follow: false,
     };
     let failure = serde_json::json!({"ok": false, "error": {"message": "failure"}});
     let expected = failure.clone();
-    let (code, text) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure)))
+    let (code, text) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure.clone())))
         .await
         .expect("operation");
     assert_eq!(code, ExitCode::from(1));
@@ -30,9 +31,10 @@ async fn failed_envelope_uses_error_class_status() {
         body: serde_json::json!({"id": "item"}),
         endpoint: None,
         json: true,
+        follow: false,
     };
     let failure = serde_json::json!({"ok": false, "error": {"class": "ARGUMENT"}});
-    let (code, _) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure)))
+    let (code, _) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure.clone())))
         .await
         .expect("operation");
     assert_eq!(code, ExitCode::from(2));
@@ -78,7 +80,7 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
             serde_json::json!({"id":"absent"})
         );
         assert!(json);
-        Ok(Reply::Report(ExitCode::from(1), report))
+        Ok(Reply::Report(ExitCode::from(1), report.clone()))
     })
     .await
     .expect("configured command");

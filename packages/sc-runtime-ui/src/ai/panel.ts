@@ -170,9 +170,7 @@ export const AiPanel = defineComponent({
     function persistSession(): void {
       if (session.value === null) return;
       session.value.last_seq = lastSeq;
-      session.value.pending_approvals = approvals.value.filter(
-        (approval) => approval.state === "pending",
-      );
+      session.value.pending_approvals = [...approvals.value];
       storeSession(session.value);
     }
 
@@ -310,6 +308,15 @@ export const AiPanel = defineComponent({
               run.state = String(
                 data.state ?? "completed",
               ) as AiSessionSnapshot["runs"][number]["state"];
+            if ((data.state ?? "completed") !== "completed") {
+              for (const approval of approvals.value) {
+                if (
+                  approval.run_id === event.run_id &&
+                  approval.state === "pending"
+                )
+                  approval.state = "expired";
+              }
+            }
           }
           append({
             kind: "state",
@@ -324,6 +331,13 @@ export const AiPanel = defineComponent({
               (item) => item.id === event.run_id,
             );
             if (run !== undefined) run.state = "unknown";
+            for (const approval of approvals.value) {
+              if (
+                approval.run_id === event.run_id &&
+                approval.state === "pending"
+              )
+                approval.state = "unknown";
+            }
           }
           append({
             kind: "state",

@@ -15,6 +15,11 @@ pub struct AppConfig {
     /// Reserved cron configuration for the scheduler integration.
     #[serde(default)]
     pub cron: serde_json::Value,
+    {% if ai %}
+    /// AI profiles and checks, layered through sc-config.
+    #[serde(default)]
+    pub ai: serde_json::Value,
+    {% endif %}
 }
 
 /// SQLite file this layout opens.

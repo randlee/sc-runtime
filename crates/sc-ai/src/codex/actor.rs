@@ -112,24 +112,24 @@ impl Actor {
         mut rx: mpsc::Receiver<Command>,
         cancel: CancellationToken,
     ) -> Result<(), Error> {
-        loop {
+        let result = loop {
             let result = tokio::select! {
-                _ = cancel.cancelled() => break,
+                _ = cancel.cancelled() => break Ok(()),
                 command = rx.recv() => match command {
                     Some(command) => self.command(command).await,
-                    None => break,
+                    None => break Ok(()),
                 },
                 value = self.wire.next() => match value {
                     Ok(value) => self.receive(value).await,
-                    Err(_) => break,
+                    Err(error) => Err(error),
                 },
             };
             if result.is_err() {
-                break;
+                break result;
             }
-        }
+        };
         self.finish(RunOutcome::Unknown);
-        self.wire.close().await
+        result.and(self.wire.close().await)
     }
     fn finish(&mut self, outcome: RunOutcome) {
         for (_, mut route) in std::mem::take(&mut self.routes) {
@@ -149,7 +149,7 @@ impl Actor {
     async fn command(&mut self, command: Command) -> Result<(), Error> {
         match command {
             Command::Start(start, sink, reply) => {
-                if self.start_request.is_some() {
+                if self.start_request.is_some() || self.active.is_some() {
                     let _ = reply.send(Err(crate::error::command_conflict()));
                     return Ok(());
                 }

@@ -5,6 +5,10 @@ use std::path::PathBuf;
 
 use schema::WidgetRow;
 
+{% if ai %}
+pub type AiStore = sc_runtime_db_sqlx::{{ db | remove: "sqlite-" | replace: "postgres", "Postgres" | replace: "mysql", "MySql" }}Store;
+{% endif %}
+
 /// SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}. Service depends on the adaptor, not on the store crates.
 ///
 /// Deletion is remote-first without a cross-database transaction. If SQLite
@@ -16,6 +20,12 @@ pub struct Stores {
 }
 
 impl Stores {
+    {% if ai %}
+    /// Shares the application's selected remote database with sc-ai.
+    pub fn ai_store(&self) -> AiStore {
+        self.remote.storage().clone()
+    }
+    {% endif %}
     /// Shares the application's SQLite database with its scheduler.
     pub fn sqlite_database(&self) -> sc_runtime_db_sqlite::SharedDb {
         self.sqlite.database()

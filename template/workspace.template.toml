@@ -23,6 +23,9 @@ sc-script = { version = "0.9.0" }
 sc-config = { version = "0.9.0" }
 sc-transport = { version = "0.9.0" }
 sc-command = { version = "0.9.0" }
+{% if ai %}
+sc-ai = { version = "0.9.0", features = ["ollama"] }
+{% endif %}
 sc-runtime = { version = "0.9.0" }
 sc-storage = { version = "0.9.0" }
 sc-runtime-db-sqlx = { version = "0.9.0", default-features = false }

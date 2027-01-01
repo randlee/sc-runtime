@@ -13,6 +13,9 @@ rust-version.workspace = true
 default = [{% if script_endpoints %}"scripts"{% endif %}]
 scripts = ["api-types/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke", "dep:sc-invoke", "dep:tokio-util", "dep:sc-observability-types"{% endif %}]
 python = [{% if script_endpoints %}"scripts", "sc-script/python"{% endif %}]
+{% if ai %}
+ai = ["dep:sc-ai"]
+{% endif %}
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }
@@ -30,6 +33,14 @@ store-adaptor = { path = "../store-adaptor", version = "0.1.1" }
 {% endif %}
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
 sc-runtime-db-sqlite.workspace = true
+{% endif %}
+{% if ai %}
+sc-ai = { workspace = true, optional = true }
+{% if db == "postgres" or db == "sqlite-postgres" %}
+sc-runtime-db-sqlx = { workspace = true, features = ["postgres"] }
+{% elsif db == "mysql" or db == "sqlite-mysql" %}
+sc-runtime-db-sqlx = { workspace = true, features = ["mysql"] }
+{% endif %}
 {% endif %}
 {% if script_endpoints %}
 sc-script = { workspace = true, optional = true }

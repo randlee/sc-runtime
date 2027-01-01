@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Scripted app-server peer: assertions are wire-contract checks, never inference."""
 
 import json
@@ -62,6 +63,10 @@ def item(method, output="safe output", identifier="native-tool"):
 
 value = request("initialize")
 assert value["params"]["clientInfo"]["name"] == "sc_ai"
+if mode == "bad_initialize":
+    print("{", flush=True)
+    receive()
+    sys.exit(0)
 result(value, {})
 assert receive()["method"] == "initialized"
 value = request("account/read")
@@ -99,6 +104,14 @@ while True:
         continue
     result(value, {"turn": {"id": turn}})
     notice("turn/started", turn={"id": turn})
+    if mode == "malformed":
+        print("{", flush=True)
+        receive()
+        sys.exit(0)
+    if mode == "bad_delta":
+        notice("item/agentMessage/delta", turnId=turn, itemId="text", delta=7)
+        receive()
+        sys.exit(0)
     if mode == "exit_turn":
         sys.exit(0)
     if mode == "env":

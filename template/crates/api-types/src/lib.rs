@@ -4,6 +4,9 @@ use std::fmt;
 
 #[cfg(feature = "scripts")]
 pub mod scripts;
+{% if ai %}
+pub mod ai;
+{% endif %}
 
 mod cron;
 pub use cron::{

@@ -125,6 +125,29 @@ async fn check_probes_authentication_and_launch_defaults_require_an_explicit_wor
     assert!(CodexAdapter.validate_profile(&p).is_err());
 }
 
+#[test]
+fn effective_cwd_prefers_launch_and_falls_back_to_workspace() {
+    let explicit = tempfile::tempdir().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let mut configured = profile("normal", None);
+    configured.workspace = Some(workspace.path().to_string_lossy().into_owned());
+    configured.launch.cwd = Some(explicit.path().to_owned());
+    assert_eq!(configured.effective_cwd(), Some(explicit.path()));
+    assert_eq!(
+        launch(&configured).unwrap().cwd.as_deref(),
+        Some(explicit.path())
+    );
+    configured.launch.cwd = None;
+    assert_eq!(configured.effective_cwd(), Some(workspace.path()));
+    assert_eq!(
+        launch(&configured).unwrap().cwd.as_deref(),
+        Some(workspace.path())
+    );
+    configured.workspace = None;
+    assert!(configured.effective_cwd().is_none());
+    assert!(launch(&configured).is_err());
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn approvals_are_one_time_native_replies_acknowledged_only_on_item_completed() {
@@ -248,7 +271,8 @@ async fn child_exit_mid_turn_or_approval_is_unknown_without_redispatch() {
                     .any(|e| matches!(e, BackendEvent::ApprovalRequested { .. }))
             );
         }
-        session.handle.close().await.unwrap();
+        let error = session.handle.close().await.unwrap_err();
+        assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
         let (sink, _) = event_channel();
         assert!(
             session
@@ -328,18 +352,9 @@ async fn withdrawn_native_request_is_never_answered() {
 #[tokio::test]
 async fn a_profile_without_env_settings_or_arguments_launches_and_is_reaped() {
     let _guard = hexide_testing::HangGuard::new();
-    use std::os::unix::fs::PermissionsExt;
-    let dir = tempfile::tempdir().unwrap();
-    let script = dir.path().join("codex-peer");
-    std::fs::write(
-        &script,
-        format!("#!/usr/bin/python3\n{}", include_str!("child.py")),
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut configured = profile("normal", None);
     configured.launch = sc_invoke::LaunchSpec {
-        program: Some(script.to_string_lossy().into_owned()),
+        program: Some(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/codex/child.py").into()),
         ..Default::default()
     };
     let mut session = CodexAdapter
@@ -361,11 +376,8 @@ async fn a_profile_without_env_settings_or_arguments_launches_and_is_reaped() {
 }
 
 #[tokio::test]
+#[ignore = "requires an authenticated Codex app-server installation"]
 async fn live_codex_two_turns_share_native_thread_and_persist_history() {
-    if std::env::var("REQUIRE_CODEX").as_deref() != Ok("1") {
-        eprintln!("live Codex not requested; set REQUIRE_CODEX=1");
-        return;
-    }
     let _guard = hexide_testing::HangGuard::new();
     let dir = tempfile::tempdir().unwrap();
     let configured = Profile {
@@ -394,7 +406,7 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
             env: sc_invoke::JobEnv::new(env.clone()),
         })
         .await
-        .expect("REQUIRE_CODEX=1 requires a reachable authenticated Codex installation");
+        .expect("live probe requires a reachable authenticated Codex installation");
     let thread = session.native_ref.as_ref().unwrap().clone();
     for id in 1..=2 {
         let mut stream = start(
@@ -419,10 +431,9 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
     }
     // Read the real persisted history through a second supervised app-server.
     let mut inspector =
-        wire::Wire::spawn(&launch(&configured).unwrap(), env, CancellationToken::new())
+        wire::Wire::connect(&launch(&configured).unwrap(), env, CancellationToken::new())
             .await
             .unwrap();
-    inspector.initialize().await.unwrap();
     let history = inspector
         .call(
             "thread/read",
@@ -446,4 +457,88 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
     eprintln!("live Codex thread={thread} turns={}", turns.len());
     inspector.close().await.unwrap();
     session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn actor_returns_first_wire_or_receive_error_after_unknown_and_reaping() {
+    let _guard = hexide_testing::HangGuard::new();
+    for mode in ["malformed", "bad_delta"] {
+        let mut session = opened(mode, None, None).await;
+        let mut stream = start(&mut *session.handle, 1, "hello").await;
+        assert_eq!(terminal(&mut stream).await.1, RunOutcome::Unknown);
+        let error = session.handle.close().await.unwrap_err();
+        assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+        let source = std::error::Error::source(&error);
+        if mode == "malformed" {
+            assert!(source.unwrap().to_string().contains("EOF while parsing"));
+        } else {
+            assert!(source.is_none());
+        }
+    }
+}
+
+#[tokio::test]
+async fn bound_turn_rejects_overlapping_start_and_keeps_original_sink() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("stop", None, None).await;
+    let mut original = start(&mut *session.handle, 1, "hello").await;
+    // The peer emits this only after the turn/start reply and turn/started.
+    assert_eq!(
+        original.recv().await.unwrap(),
+        BackendEvent::TextDelta {
+            text: "partial".into()
+        }
+    );
+    let (sink, mut rejected) = event_channel();
+    let error = session
+        .handle
+        .start_run(
+            RunStart {
+                run_id: RunId(2),
+                history: vec![],
+                input: "overlap".into(),
+            },
+            sink,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), crate::error::COMMAND_CONFLICT);
+    assert!(rejected.recv().await.is_none());
+    session.handle.interrupt(RunId(1)).await.unwrap();
+    assert_eq!(terminal(&mut original).await.1, RunOutcome::Interrupted);
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn check_and_open_keep_the_initialize_error_after_supervised_cleanup() {
+    let _guard = hexide_testing::HangGuard::new();
+    for mode in ["unauth", "bad_initialize"] {
+        let check = CodexAdapter
+            .check(&profile(mode, None), &sc_invoke::Env::new())
+            .await
+            .unwrap_err();
+        let open = CodexAdapter
+            .open(SessionBinding {
+                session_id: SessionId(1),
+                profile: profile(mode, None),
+                native_ref: None,
+                env: sc_invoke::JobEnv::default(),
+            })
+            .await
+            .err()
+            .expect("initialization must fail");
+        for error in [check, open] {
+            if mode == "unauth" {
+                assert_eq!(error.code(), crate::error::CODEX_UNAUTHENTICATED);
+            } else {
+                assert_eq!(error.code(), crate::error::BACKEND_UNAVAILABLE);
+                assert!(
+                    std::error::Error::source(&error)
+                        .unwrap()
+                        .to_string()
+                        .contains("EOF while parsing")
+                );
+            }
+        }
+    }
 }
