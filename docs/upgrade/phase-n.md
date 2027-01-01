@@ -147,8 +147,10 @@ widget-app --json ai create --request-id demo-create-1 --profile local
 ```
 
 Set `SESSION_ID` to the value of `data.session_id` in the successful create
-envelope. Send IDs are unique within a session. Following events polls
-`ai.events_after` until `run_finished` and prints one JSON event per line.
+envelope. Send IDs are unique within a session. With `--follow`, the CLI reads
+the server-sent event stream and prints and flushes one JSON event per line as
+it arrives. It ends on `run_finished` or `outcome_unknown`, including recovered
+Unknown runs, without polling.
 
 ```sh
 widget-app --json ai send --request-id demo-send-1 --session-id "$SESSION_ID" --text "Hello"
