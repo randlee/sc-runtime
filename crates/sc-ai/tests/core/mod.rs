@@ -7,6 +7,7 @@ use sc_runtime_db_sqlite::{
 use sc_storage::{StorageRow, Transactional};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
+mod codex;
 mod ollama;
 
 struct Observer;
@@ -483,8 +484,8 @@ impl AiAdapter for GatedAdapter {
     fn capabilities(&self) -> Capabilities {
         self.fixture.capabilities()
     }
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
-        self.fixture.check(profile).await
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
+        self.fixture.check(profile, env).await
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         let rows =
@@ -865,8 +866,8 @@ impl AiAdapter for FaultAdapter {
     fn capabilities(&self) -> Capabilities {
         self.fixture.capabilities()
     }
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
-        self.fixture.check(profile).await
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
+        self.fixture.check(profile, env).await
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         if self.open_failure {
@@ -1003,8 +1004,8 @@ impl AiAdapter for AckGateAdapter {
     fn capabilities(&self) -> Capabilities {
         self.fixture.capabilities()
     }
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
-        self.fixture.check(profile).await
+    async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
+        self.fixture.check(profile, env).await
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
         let opened = self.fixture.open(binding).await?;

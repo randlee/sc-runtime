@@ -162,10 +162,7 @@ impl<S: AiStore> Ai<S> {
             .profiles
             .get(&request.profile)
             .ok_or_else(|| profile_not_found(&request.profile))?;
-        self.adapters
-            .get(&profile.backend)
-            .ok_or_else(|| backend_unavailable(profile.backend.as_str()))?
-            .validate_profile(profile)?;
+        self.check_profile(profile).await?;
         let template = Session {
             id: SessionId(0),
             request_id: request.request_id.clone(),
@@ -381,6 +378,36 @@ impl<S: AiStore> Ai<S> {
         }
         Ok(response)
     }
+    async fn profile_env(&self, profile: &Profile) -> Result<sc_invoke::Env, Error> {
+        let kind = sc_invoke::JobKind::new("process")?;
+        let caller = sc_invoke::Env::new();
+        let launch = &profile.launch;
+        let cwd = launch
+            .cwd
+            .as_deref()
+            .or_else(|| profile.workspace.as_deref().map(std::path::Path::new));
+        Ok(self
+            .sources
+            .resolve(
+                &kind,
+                cwd,
+                launch.env_source.as_ref(),
+                &launch.env_passthrough,
+                &launch.env,
+                &caller,
+            )
+            .await?
+            .into_owned())
+    }
+    async fn check_profile(&self, profile: &Profile) -> Result<(), Error> {
+        let adapter = self
+            .adapters
+            .get(&profile.backend)
+            .ok_or_else(|| backend_unavailable(profile.backend.as_str()))?;
+        adapter.validate_profile(profile)?;
+        let env = self.profile_env(profile).await?;
+        adapter.check(profile, &env).await
+    }
     async fn open_handle(&self, session: &Session) -> Result<Box<dyn AiSessionHandle>, Error> {
         let mut profile = self
             .profiles
@@ -389,21 +416,7 @@ impl<S: AiStore> Ai<S> {
             .clone();
         profile.backend = session.backend.clone();
         profile.workspace = session.workspace.clone();
-        let kind = sc_invoke::JobKind::new("process")?;
-        let caller = sc_invoke::Env::new();
-        let launch = &profile.launch;
-        let env = self
-            .sources
-            .resolve(
-                &kind,
-                launch.cwd.as_deref(),
-                launch.env_source.as_ref(),
-                &launch.env_passthrough,
-                &launch.env,
-                &caller,
-            )
-            .await?
-            .into_owned();
+        let env = self.profile_env(&profile).await?;
         let adapter = self
             .adapters
             .get(&session.backend)
@@ -696,11 +709,16 @@ impl<S: AiStore> Ai<S> {
                     input,
                 }
             }
-            BackendEvent::ToolFinished { tool_id, ok } => {
+            BackendEvent::ToolFinished {
+                tool_id,
+                ok,
+                output,
+            } => {
                 let next = tools.len() as u64 + 1;
                 EventPayload::ToolFinished {
                     tool_id: *tools.entry(tool_id).or_insert(next),
                     ok,
+                    output,
                 }
             }
             BackendEvent::ApprovalRequested {
@@ -914,10 +932,7 @@ impl<S: AiStore> Doctor for Ai<S> {
         Box::pin(async move {
             let mut findings = Vec::new();
             for (id, profile) in self.profiles.iter() {
-                let result = match self.adapters.get(&profile.backend) {
-                    Some(adapter) => adapter.check(profile).await,
-                    None => Err(backend_unavailable(profile.backend.as_str())),
-                };
+                let result = self.check_profile(profile).await;
                 findings.push(match result {
                     Ok(()) => Finding {
                         level: DoctorLevel::Ok,

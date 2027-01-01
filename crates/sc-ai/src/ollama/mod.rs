@@ -65,7 +65,7 @@ impl AiAdapter for OllamaAdapter {
         }
     }
 
-    async fn check(&self, profile: &Profile) -> Result<(), Error> {
+    async fn check(&self, profile: &Profile, _: &sc_invoke::Env) -> Result<(), Error> {
         let model = model(profile)?;
         let response = self
             .client
@@ -82,7 +82,7 @@ impl AiAdapter for OllamaAdapter {
     }
 
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
-        self.check(&binding.profile).await?;
+        self.check(&binding.profile, binding.env.expose()).await?;
         Ok(Opened {
             native_ref: None,
             handle: Box::new(Handle {

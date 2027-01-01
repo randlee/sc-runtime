@@ -262,7 +262,7 @@ async fn native_errors_are_typed_and_do_not_expose_payloads() {
     assert_eq!(
         missing
             .adapter()
-            .check(&profile())
+            .check(&profile(), &sc_invoke::Env::new())
             .await
             .unwrap_err()
             .code(),
@@ -270,7 +270,12 @@ async fn native_errors_are_typed_and_do_not_expose_payloads() {
     );
     let failed = Stub::new(vec![], 500).await;
     assert_eq!(
-        failed.adapter().check(&profile()).await.unwrap_err().code(),
+        failed
+            .adapter()
+            .check(&profile(), &sc_invoke::Env::new())
+            .await
+            .unwrap_err()
+            .code(),
         crate::error::BACKEND_UNAVAILABLE
     );
     let stub = Stub::new(

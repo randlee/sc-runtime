@@ -396,6 +396,8 @@ pub enum EventPayload {
     ToolFinished {
         tool_id: u64,
         ok: bool,
+        #[serde(default)]
+        output: String,
     },
     ApprovalRequested {
         approval_id: ApprovalId,

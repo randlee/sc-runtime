@@ -82,7 +82,7 @@ impl AiAdapter for FixtureAdapter {
             approvals: true,
         }
     }
-    async fn check(&self, _: &Profile) -> Result<(), Error> {
+    async fn check(&self, _: &Profile, _: &sc_invoke::Env) -> Result<(), Error> {
         if self.unavailable {
             Err(crate::error::backend_unavailable("fixture"))
         } else {
@@ -90,7 +90,7 @@ impl AiAdapter for FixtureAdapter {
         }
     }
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {
-        self.check(&binding.profile).await?;
+        self.check(&binding.profile, binding.env.expose()).await?;
         let native_ref = binding.native_ref.clone();
         let session_id = binding.session_id;
         locked(&self.trace).bindings.push(binding);
