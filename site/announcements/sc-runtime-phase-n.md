@@ -4,7 +4,7 @@
 
 You can add chat to a database-backed application by selecting `ai` in the
 project wizard. Choose a local Ollama model or a Codex profile, then run
-`doctor` to check your setup. The option defaults to off. Projects that leave
+`--json doctor` to check your setup. The option defaults to off. Projects that leave
 it off skip the AI tables, operations and panel dependencies.
 
 A conversation belongs to the application. Its database records messages,

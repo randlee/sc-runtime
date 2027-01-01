@@ -135,21 +135,23 @@ replace the argument vector or one environment value for an existing profile.
 ## Check the running app
 
 With the generated daemon running, use the generated CLI. The example binary
-is `widget-app`. Use a fresh create request ID for each new conversation and
+is `widget-app`. Use `--json` to print operation results.
+Use a fresh create request ID for each new conversation and
 reuse it only to retry that creation.
 
 ```sh
-widget-app doctor
-widget-app ai profiles
-widget-app ai create --request-id demo-create-1 --profile local
+widget-app --json doctor
+widget-app --json ai profiles
+widget-app --json ai create --request-id demo-create-1 --profile local
 ```
 
-Set `SESSION_ID` to the returned session ID. Send IDs are unique within a
-session. Following events polls `ai.events_after` until `run_finished`.
+Set `SESSION_ID` to the value of `data.session_id` in the successful create
+envelope. Send IDs are unique within a session. Following events polls
+`ai.events_after` until `run_finished` and prints one JSON event per line.
 
 ```sh
-widget-app ai send --request-id demo-send-1 --session-id "$SESSION_ID" --text "Hello"
-widget-app ai events-after --session-id "$SESSION_ID" --cursor 0 --follow
+widget-app --json ai send --request-id demo-send-1 --session-id "$SESSION_ID" --text "Hello"
+widget-app --json ai events-after --session-id "$SESSION_ID" --cursor 0 --follow
 ```
 
 Use `ai stop` to interrupt a run. For an approval, `ai decide` needs the
