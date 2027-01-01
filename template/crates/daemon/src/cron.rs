@@ -7,11 +7,11 @@ use api_types::{
 };
 use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
 use sc_error::Error;
-use sc_invoke::{Invoker, Invokers, Job, JobEnv, JobKind};
 #[cfg(test)]
 use sc_error::Error as InvokeError;
 #[cfg(test)]
 use sc_invoke::codes;
+use sc_invoke::{Invoker, Invokers, Job, JobEnv, JobKind};
 use sc_runtime_db_sqlite::SharedDb;
 use serde::Deserialize;
 use serde_json::Value;
@@ -86,12 +86,8 @@ pub fn open(
     ] {
         invokers.register(invoker).map_err(startup_failure)?;
     }
-    let mut cron = Cron::new(
-        database,
-        Arc::new(invokers),
-        Arc::new(App),
-    )
-    .with_log(logger, config.log_level);
+    let mut cron =
+        Cron::new(database, Arc::new(invokers), Arc::new(App)).with_log(logger, config.log_level);
     if let Some(limit) = config.max_schedule_rows.and_then(std::num::NonZeroU64::new) {
         cron = cron.with_max_schedules(limit);
     }
@@ -134,7 +130,10 @@ pub(crate) async fn add(
         .transpose()
         .map_err(|error| api_types::input_error(&error.to_string()))?
         .unwrap_or_default();
-    if env_passthrough.iter().any(|name| !allow_process.contains(name)) {
+    if env_passthrough
+        .iter()
+        .any(|name| !allow_process.contains(name))
+    {
         return Err(api_types::input_error(
             "job env_passthrough contains a name outside cron.environment.allow_process",
         ));
@@ -189,6 +188,13 @@ fn schedule(value: Schedule) -> CronSchedule {
             timeout: job.timeout,
         },
         input: value.input,
+        env_source: value.env_source,
+        env_passthrough: value.env_passthrough,
+        env: value
+            .env
+            .names()
+            .map(|name| (name.to_owned(), "<redacted>".into()))
+            .collect(),
         enabled: value.enabled,
         next_due_at: value.next_due_at.to_string(),
         last_run_at: value.last_run_at.map(|timestamp| timestamp.to_string()),
@@ -223,7 +229,7 @@ mod tests {
     use tower::ServiceExt;
 
     #[derive(Clone, Debug, PartialEq, Eq)]
-    enum Kind {
+    enum Failure {
         InvalidSpec,
         UnknownKind,
         Exited { code: Option<i64> },
@@ -234,22 +240,22 @@ mod tests {
         BadOutput { item: usize },
     }
 
-    fn failure(kind: &Kind) -> InvokeError {
+    fn failure(kind: &Failure) -> InvokeError {
         let detail = "original failure detail";
         match kind {
-            Kind::InvalidSpec => codes::invalid_spec(detail),
-            Kind::UnknownKind => codes::unknown_kind(detail),
-            Kind::Exited { code: Some(code) } => codes::exited(*code, detail),
-            Kind::Exited { code: None } => codes::killed(detail),
-            Kind::TimedOut => codes::timed_out(detail),
-            Kind::Cancelled => codes::cancelled(detail),
-            Kind::Panicked => codes::panicked(detail),
-            Kind::SpawnFailed => codes::spawn_failed(detail),
-            Kind::BadOutput { item } => codes::bad_output(*item, detail),
+            Failure::InvalidSpec => codes::invalid_spec(detail),
+            Failure::UnknownKind => codes::unknown_kind(detail),
+            Failure::Exited { code: Some(code) } => codes::exited(*code, detail),
+            Failure::Exited { code: None } => codes::killed(detail),
+            Failure::TimedOut => codes::timed_out(detail),
+            Failure::Cancelled => codes::cancelled(detail),
+            Failure::Panicked => codes::panicked(detail),
+            Failure::SpawnFailed => codes::spawn_failed(detail),
+            Failure::BadOutput { item } => codes::bad_output(*item, detail),
         }
     }
 
-    struct FailingInvoker(Kind);
+    struct FailingInvoker(Failure);
 
     #[async_trait::async_trait]
     impl sc_invoke::Invoker for FailingInvoker {
@@ -257,7 +263,7 @@ mod tests {
             sc_invoke::JobKind::new("controlled").expect("fixed kind")
         }
         fn validate(&self, _: &Value) -> Result<(), InvokeError> {
-            if self.0 == Kind::InvalidSpec {
+            if self.0 == Failure::InvalidSpec {
                 Err(failure(&self.0))
             } else {
                 Ok(())
@@ -306,7 +312,8 @@ mod tests {
         let mut body = serde_json::to_value(schedule_body("requested")).expect("cron request");
         for forbidden in ["DAEMON_SECRET", "visible", "PATH"] {
             body["job"]["spec"]["env_passthrough"] = json!(["VISIBLE", forbidden]);
-            let (status, response) = post_json(router.clone(), api_types::CRON_ADD, body.clone()).await;
+            let (status, response) =
+                post_json(router.clone(), api_types::CRON_ADD, body.clone()).await;
             assert_eq!(status, 400, "{response}");
             assert_eq!(response["error"]["code"], "INPUT.INVALID");
         }
@@ -362,15 +369,15 @@ mod tests {
             use sc_invoke::Invokers;
             let mut failures = Vec::new();
             for kind in [
-                Kind::InvalidSpec,
-                Kind::UnknownKind,
-                Kind::Exited { code: Some(7) },
-                Kind::Exited { code: None },
-                Kind::TimedOut,
-                Kind::Cancelled,
-                Kind::Panicked,
-                Kind::SpawnFailed,
-                Kind::BadOutput { item: 3 },
+                Failure::InvalidSpec,
+                Failure::UnknownKind,
+                Failure::Exited { code: Some(7) },
+                Failure::Exited { code: None },
+                Failure::TimedOut,
+                Failure::Cancelled,
+                Failure::Panicked,
+                Failure::SpawnFailed,
+                Failure::BadOutput { item: 3 },
             ] {
                 let database = SharedDb::open_in_memory_with_observability(Arc::new(NullSqliteLog))
                     .expect("database");
@@ -381,11 +388,7 @@ mod tests {
                 invokers
                     .register(Box::new(FailingInvoker(kind.clone())))
                     .expect("controlled invoker");
-                let cron = sc_cron::Cron::new(
-                    database,
-                    Arc::new(invokers),
-                    Arc::new(super::App),
-                );
+                let cron = sc_cron::Cron::new(database, Arc::new(invokers), Arc::new(super::App));
                 let mut ops = sc_command::Ops::new();
                 crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron), Vec::new());
                 let (router, _) = ops
@@ -393,8 +396,8 @@ mod tests {
                     .expect("cron registrations")
                     .http
                     .split_for_parts();
-                let validation = matches!(kind, Kind::InvalidSpec | Kind::UnknownKind);
-                let job_kind = if kind == Kind::UnknownKind {
+                let validation = matches!(kind, Failure::InvalidSpec | Failure::UnknownKind);
+                let job_kind = if kind == Failure::UnknownKind {
                     "missing"
                 } else {
                     "controlled"
@@ -424,47 +427,47 @@ mod tests {
                     .await
                 };
                 let (expected_class, expected_code, expected_hint) = match &kind {
-                    Kind::InvalidSpec => (
+                    Failure::InvalidSpec => (
                         "INVALID_INPUT",
                         "INVOKE.INVALID_SPEC",
                         "Correct the job spec.",
                     ),
-                    Kind::UnknownKind => (
+                    Failure::UnknownKind => (
                         "INVALID_INPUT",
                         "INVOKE.UNKNOWN_KIND",
                         "Register an invoker for the kind or use a registered kind.",
                     ),
-                    Kind::Exited { code: Some(_) } => (
+                    Failure::Exited { code: Some(_) } => (
                         "INTERNAL",
                         "INVOKE.EXITED",
                         "Read the message for the child's error output.",
                     ),
-                    Kind::Exited { code: None } => (
+                    Failure::Exited { code: None } => (
                         "UNAVAILABLE",
                         "INVOKE.KILLED",
                         "Run the job again if it is still needed.",
                     ),
-                    Kind::TimedOut => (
+                    Failure::TimedOut => (
                         "UNAVAILABLE",
                         "INVOKE.TIMED_OUT",
                         "Raise the timeout or shorten the job.",
                     ),
-                    Kind::Cancelled => (
+                    Failure::Cancelled => (
                         "UNAVAILABLE",
                         "INVOKE.CANCELLED",
                         "Run the job again if it is still needed.",
                     ),
-                    Kind::Panicked => (
+                    Failure::Panicked => (
                         "INTERNAL",
                         "INVOKE.PANICKED",
                         "Report the failure with its message.",
                     ),
-                    Kind::SpawnFailed => (
+                    Failure::SpawnFailed => (
                         "UNAVAILABLE",
                         "INVOKE.SPAWN_FAILED",
                         "Check the program path and permissions.",
                     ),
-                    Kind::BadOutput { .. } => (
+                    Failure::BadOutput { .. } => (
                         "INTERNAL",
                         "INVOKE.BAD_OUTPUT",
                         "Write one JSON object per standard output line, within MAX_OUTPUT_BYTES.",
@@ -476,21 +479,21 @@ mod tests {
                     _ => 500,
                 };
                 let expected_details = match &kind {
-                    Kind::Exited { code: Some(code) } => json!({"code": code}),
-                    Kind::BadOutput { item } => json!({"item": item}),
+                    Failure::Exited { code: Some(code) } => json!({"code": code}),
+                    Failure::BadOutput { item } => json!({"item": item}),
                     _ => json!({}),
                 };
                 let expected_message = match &kind {
-                    Kind::InvalidSpec => "invalid job spec: original failure detail",
-                    Kind::UnknownKind => "no invoker is registered for kind `missing`",
-                    Kind::Panicked => "script panicked: original failure detail",
-                    Kind::SpawnFailed => {
+                    Failure::InvalidSpec => "invalid job spec: original failure detail",
+                    Failure::UnknownKind => "no invoker is registered for kind `missing`",
+                    Failure::Panicked => "script panicked: original failure detail",
+                    Failure::SpawnFailed => {
                         "the process could not be started: original failure detail"
                     }
-                    Kind::BadOutput { item: 3 } => {
+                    Failure::BadOutput { item: 3 } => {
                         "output line 3 is not usable: original failure detail"
                     }
-                    Kind::BadOutput { .. } => unreachable!("fixture uses item 3"),
+                    Failure::BadOutput { .. } => unreachable!("fixture uses item 3"),
                     _ => "original failure detail",
                 };
                 if status != expected_status
@@ -605,10 +608,7 @@ mod tests {
     #[test]
     fn config_exposes_the_default_passthrough_names() {
         let (_, names) = open_with_config(default_cron_config());
-        assert_eq!(
-            names,
-            vec!["PATH".to_owned(), "HOME".to_owned()]
-        );
+        assert_eq!(names, vec!["PATH".to_owned(), "HOME".to_owned()]);
     }
 
     async fn add(
@@ -775,10 +775,12 @@ mod wire_tests {
                 "id": 1, "name": "wire", "cron": "0 * * * * *",
                 "job": {"kind": "process", "spec": {}, "timeout": {"secs": 1, "nanos": 7}},
                 "input": null, "enabled": true, "next_due_at": "2026-01-01T00:00:00Z",
-                "last_run_at": "2025-12-31T23:59:59Z", "last_error": null
+                "last_run_at": "2025-12-31T23:59:59Z", "last_error": null,
+                "env_source": "project", "env_passthrough": ["PATH"],
+                "env": {"TOKEN": "<redacted>"}
             }))
             .expect("schedule wire");
-            let expected_message = error.message().to_owned();
+            let expected_message = error.message().into_owned();
             value.last_error =
                 Some(serde_json::from_str(&error.to_json()).expect("error document"));
             let live = serde_json::to_value(&value).expect("live wire");
@@ -796,6 +798,16 @@ mod wire_tests {
                 live["job"]
             );
         }
+        let value: Schedule = serde_json::from_value(json!({
+            "id": 1, "name": "wire", "cron": "0 * * * * *",
+            "job": {"kind": "process", "spec": {}, "timeout": {"secs": 1, "nanos": 0}},
+            "input": null, "enabled": true, "next_due_at": "2026-01-01T00:00:00Z",
+            "last_run_at": null, "last_error": null, "env": {"TOKEN": "secret"}
+        }))
+        .expect("schedule wire");
+        let mirror = serde_json::to_value(schedule(value)).expect("mirror wire");
+        assert_eq!(mirror["env"]["TOKEN"], "<redacted>");
+        assert!(!mirror.to_string().contains("secret"));
         let output: sc_invoke::Output = vec![json!({"row": 1}), Value::Null];
         let wire = serde_json::to_value(&output).expect("live output");
         let mirror: CronOutput = serde_json::from_value(wire.clone()).expect("output mirror");

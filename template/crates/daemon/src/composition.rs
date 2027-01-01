@@ -86,7 +86,8 @@ pub async fn run(
             .stores(move || async move {
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
-                let (cron, cron_allow_process) = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
+                let (cron, cron_allow_process) =
+                    crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
                 #[cfg(feature = "scripts")]
                 let scripts =
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
@@ -961,7 +962,6 @@ mod startup_tests {
     fn cron_failure_preserves_the_primary_and_has_recovery() {
         let primary =
             super::startup_error("RUNTIME.BIND_FAILED", "occupied", "choose another endpoint");
-        let worker = "CRON.WORKER_FAILED worker failed — inspect the cron worker failure and restart the daemon";
         let combined =
             super::finish_cron(Err(primary.clone()), Some("worker failed".into())).unwrap_err();
         assert_eq!(combined.code().wire(), primary.code().wire());
@@ -969,7 +969,21 @@ mod startup_tests {
         assert!(combined.to_json().contains("worker failed"));
         let worker_error = super::finish_cron(Ok(()), Some("worker failed".into())).unwrap_err();
         assert_eq!(worker_error.code().wire(), "DAEMON.STARTUP_FAILED");
-        assert!(worker_error.to_json().contains(worker));
+        let fields = worker_error.fields();
+        assert_eq!(fields.message, "worker failed");
+        assert!(fields.details.iter().any(|(name, value)| {
+            *name == "original_code" && value.to_json() == "\"CRON.WORKER_FAILED\""
+        }));
+        assert!(
+            fields.details.iter().any(|(name, value)| {
+                *name == "cause" && value.to_json() == "\"worker failed\""
+            })
+        );
+        assert!(
+            fields
+                .hints
+                .contains(&"inspect the cron worker failure and restart the daemon".to_owned())
+        );
         assert_eq!(
             super::finish_cron(Err(primary.clone()), None)
                 .unwrap_err()
