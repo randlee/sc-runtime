@@ -28,3 +28,110 @@ h = "runs"
 x = "apyr"
 
 # Budgets (reduce): set at the wave cut from the design's line estimates.
+
+# ---------------------------------------------------------------------------
+# Skeleton (plan-skeleton, pyr). By crate, lowest layer first. Evidence at
+# origin/develop c600f85 (2027-01-01).
+# ---------------------------------------------------------------------------
+
+# Wave 1.
+[[tracks]]
+id = "invoke-grandchild"
+wave = 1
+module = "sc-invoke"
+paths = ["crates/sc-invoke/tests/**", "crates/sc-invoke/src/spec.rs (tests module only)"]
+items = ["run-mpd7: 68480c8 proves execute_with forwards Job.timeout to a recording Supervisor (spec.rs:235); missing: proof that invoke() (invoker.rs:47, spec.rs:109) reaches execute_with, and an end-to-end kill of a live grandchild process group on Job.timeout. Deterministic: the grandchild writes its pid to a file and blocks; the test asserts the pid is gone after the timeout result, with no paused clock around real process I/O and no sleeps as synchronisation"]
+records = ["REQ-INV-0015", "ANC-009"]
+depends = []
+
+[[tracks]]
+id = "ai-flush"
+wave = 1
+module = "sc-ai"
+paths = ["crates/sc-ai/src/adapter.rs"]
+items = ["EventSink batches text until TEXT_BATCH_BYTES = 4096 or a non-text event (adapter.rs:129-190); no time-based flush exists, so a reply under 4 KB is stored and streamed only at run end", "EventStream shares SinkState with EventSink and, in recv, selects between the channel and a deadline 100 ms after the first unflushed text; on the deadline it takes the pending text and yields it as TextDelta (ANC-008)", "tests on a paused Tokio clock: text under 4 KB is yielded after advancing 100 ms and not at 99 ms; 4 KB and non-text flush unchanged; MAX_TEXT_BYTES and AI.BACKPRESSURE unchanged"]
+records = ["ANC-008", "NFR-AI-0001", "REQ-AI (new: time flush)"]
+depends = []
+
+[[tracks]]
+id = "ai-session-core"
+wave = 1
+module = "sc-ai"
+paths = ["crates/sc-ai/src/profile.rs", "crates/sc-ai/src/session_id.rs", "crates/sc-ai/src/lib.rs", "crates/sc-ai/Cargo.toml", "docs/api/sc-ai.txt", "boundaries/sc-ai/**"]
+items = ["Profile (profile.rs:5-14) has backend, model, launch, workspace; no permission setting exists, and Codex thread/start sends no approval policy (codex/mod.rs:80-84), so Codex always asks", "Profile gains permission: PermissionMode with serde default Ask; PermissionMode = Ask | Auto, plus any CLI-matching modes the records name; profiles come from sc-config (template config/default.json:30 \"profiles\"), so the mode is a per-harness config variable applied to new and resumed sessions (ANC-004)", "native session id helper: a new ULID's 16 bytes as a UUID string; the first 48 bits are the start time in ms (ANC-003); dependency with a minimum version only", "public-API snapshot and boundaries manifest updated"]
+records = ["ANC-003", "ANC-004", "REQ-AI (new: permission mode, session id)"]
+depends = []
+
+[[tracks]]
+id = "gen-path"
+wave = 1
+module = "generation"
+paths = ["Justfile", "scripts/run_generation_tests.py"]
+items = ["run-l75e: `just test-generation` runs scripts/run_generation_tests.py with the plain interpreter (Justfile:58-59); its child `just new` fails with GEN.TOOL_MISSING jsonschema unless .sc-lint/venv/bin is first on PATH; the recipe puts .sc-lint/venv/bin first on PATH for the child so a plain `just test-generation` works from any shell"]
+records = ["ANC-009"]
+depends = []
+
+[[tracks]]
+id = "gen-cron-fixture"
+wave = 1
+module = "wizard"
+paths = ["wizard/fixtures/sqlite-cron.json"]
+items = ["run-np31: no wizard/fixtures/*.json sets cron true (14 fixtures, all cron false), so the generated cron tests (template/crates/daemon/src/cron.rs, 6 tests) never run in the generation gate; add a fixture with cron true and a database, picked up by the existing fixture loop"]
+records = ["ANC-009"]
+depends = []
+
+[[tracks]]
+id = "error-conformance"
+wave = 1
+module = "template"
+paths = ["template/crates/**/tests/error_conformance*", "template/python/**/test_error_conformance*"]
+items = ["run-tj2y: sc-error 0.2.4 ships conformance::full_failure() (every field variant, ordered hints, Other -> Error -> ENOENT causes); nothing in this repository calls it (git grep sc_error::conformance: none); add one generated-project example that raises full_failure and asserts the same failure through the library, CLI JSON, Python and HTTP; sc-error minimum raised to >=0.2.4 where used"]
+records = ["ANC-009", "ADR-0001 s5 (sc-error)", "run-tj2y title"]
+depends = []
+
+# Wave 2.
+[[tracks]]
+id = "ai-claude"
+wave = 2
+module = "sc-ai"
+paths = ["crates/sc-ai/src/claude/**", "crates/sc-ai/tests/claude/**"]
+items = ["ClaudeAdapter implementing AiAdapter (adapter.rs: validate_profile, capabilities, check, open) like CodexAdapter (codex/mod.rs), over sc-invoke session mode", "spawn: claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages, --session-id <ulid-uuid> for new and --resume <stored id> for resumed sessions; model, tool lists and MCP config re-passed on every spawn", "map stream_event text_delta to TextDelta, tool_use start and tool_result to tool events, result to Finished; is_error results and api_retry authentication_failed to the typed sign-in error", "permission mode: Auto maps to the CLI's permission mode or allowed-tools setting; Ask routes approvals through --permission-prompt-tool to the existing ApprovalRequested/decide flow; no control_request (ANC-002)", "check(): claude auth status exit 1 = typed AI error, no run started (ANC-005)", "stop: SIGINT ends the turn, SIGTERM the process; behaviour after SIGINT verified on the pinned minimum version", "minimum claude CLI version constant, no upper bound; recorded stream-json transcripts replayed by a fake child (ANC-006)"]
+records = ["ANC-001", "ANC-002", "ANC-003", "ANC-004", "ANC-005", "ANC-006", "REQ-AI-0017", "REQ-AI (new: Claude backend)"]
+depends = ["ai-session-core: PermissionMode on Profile and the session id helper", "ai-flush: EventSink time flush (adapter tests assert live text)"]
+
+[[tracks]]
+id = "ai-pi"
+wave = 2
+module = "sc-ai"
+paths = ["crates/sc-ai/src/pi/**", "crates/sc-ai/tests/pi/**"]
+items = ["PiAdapter implementing AiAdapter over pi --mode rpc through sc-invoke session mode; no Cargo dependency on pi_agent_rust (ANC-007)", "commands prompt, abort, get-state; events text delta, tool start and end, run end mapped to BackendEvent; exact wire shapes taken from the pinned pi_agent_rust version's RPC docs and recorded transcripts", "sessions: new with the ULID-derived id or session file as the RPC surface allows; resume with the stored reference (ANC-003)", "approval mode from the profile: Auto = pi's yolo approval mode; Ask routes pi's approval prompt to ApprovalRequested if its RPC mode exposes one, else Ask is refused at validate_profile with a typed error", "minimum pi version constant; transcript-replay tests with a fake child (ANC-006)"]
+records = ["ANC-003", "ANC-004", "ANC-006", "ANC-007", "REQ-AI (new: pi backend)"]
+depends = ["ai-session-core: PermissionMode on Profile and the session id helper"]
+
+[[tracks]]
+id = "ai-codex-mode"
+wave = 2
+module = "sc-ai"
+paths = ["crates/sc-ai/src/codex/**", "crates/sc-ai/tests/codex/**"]
+items = ["thread/start and thread/resume send the approval policy mapped from Profile.permission (codex/mod.rs:80-84); Auto = no approval requests reach the panel", "use a ULID-derived client thread id if the Codex app-server accepts one; otherwise keep Codex's id and record the decision on the bead (ANC-003)"]
+records = ["ANC-003", "ANC-004", "REQ-AI-0017..0021"]
+depends = ["ai-session-core: PermissionMode on Profile and the session id helper"]
+
+# Wave 3.
+[[tracks]]
+id = "template-ai-backends"
+wave = 3
+module = "template"
+paths = ["template/crates/daemon/src/ai.rs", "template/config/**", "template/README.md"]
+items = ["register ClaudeAdapter and PiAdapter beside CodexAdapter and OllamaAdapter in the daemon AdapterRegistry (template/crates/daemon/src/ai.rs:12); profile config keys for backend claude and pi and the permission field in config/default.json profiles; README lines for each backend, sign-in choice and auto-approve"]
+records = ["ANC-001", "ANC-004", "ANC-007", "REQ-RUN (template ai option records)"]
+depends = ["ai-claude: ClaudeAdapter", "ai-pi: PiAdapter", "ai-codex-mode: permission mode on Codex"]
+
+[[tracks]]
+id = "docs-upgrade-o"
+wave = 3
+module = "docs"
+paths = ["docs/upgrade/**"]
+items = ["upgrade guide: new backends, permission field and default, EventSink flush timing, sc-error minimum", "live-run evidence: one manual run per new backend, recorded outside CI (ANC-006)"]
+records = ["REQ-RUN-0715", "ANC-006"]
+depends = ["template-ai-backends: final config surface"]
