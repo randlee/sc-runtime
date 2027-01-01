@@ -249,7 +249,8 @@ async fn exercise() {
     {
         let mut listed = names;
         listed.sort();
-        let expected = vec!["widget_create", "widget_get"];
+        // REQ-CMD-0028 requires system.doctor on MCP, including without AI.
+        let expected = vec!["system_doctor", "widget_create", "widget_get"];
         #[cfg(feature = "scripts")]
         let expected = [
             "script_monty_example",

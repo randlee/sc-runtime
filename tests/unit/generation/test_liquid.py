@@ -54,7 +54,7 @@ class LiquidTests(unittest.TestCase):
         self.assertEqual(
             bodies,
             [
-                'pub mod ai;',
+                "pub mod ai;",
                 '#[cfg(feature = "ai")] mod ai;',
                 '#[cfg(feature = "ai")] let extensions = ai::extend(extensions);',
                 '#[cfg(feature = "mcp")] pub mod mcp;',
