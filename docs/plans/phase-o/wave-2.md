@@ -65,7 +65,7 @@ headless docs.
 Minimum version evidence (CHANGELOG at `raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md`):
 `claude auth status` 2.1.41, `--include-partial-messages` 1.0.109, `--permission-mode auto` without
 permissive fallback 2.1.323, `--permission-prompt-tool` fixes 2.1.206 and 2.1.285.
-Only 2.1.358 was run. `MIN_CLAUDE_VERSION = 2.1.323` is changelog-derived (see open choice C6).
+Only 2.1.358 was run. `MIN_CLAUDE_VERSION` is 2.1.358 (D31 C6 ruling; 2.1.323 was changelog-derived and is superseded).
 
 ### 1.2 pi / pi_agent_rust: the binary is NOT installed
 
@@ -187,7 +187,7 @@ UNAUTHENTICATED), prototyped. This file is in the ai-claude paths or must be add
 
 ```rust
 /// Lowest Claude Code release this adapter supports (REQ-AI-0041).
-pub const MIN_CLAUDE_VERSION: (u32, u32, u32) = (2, 1, 323);
+pub const MIN_CLAUDE_VERSION: (u32, u32, u32) = (2, 1, 358); // D31 C6
 
 /// Claude Code backend adapter (REQ-AI-0038).
 pub struct ClaudeAdapter;
