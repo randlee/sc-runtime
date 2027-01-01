@@ -475,7 +475,9 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         let rendered = serde_json::to_string(&stored).unwrap();
         assert!(rendered.contains("TOKEN"));
         assert!(!rendered.contains("private-alpha"));
-        assert_eq!(stored.env.expose()["TOKEN"], "<redacted>");
+        assert_eq!(stored.env_names, ["OVERRIDE", "TOKEN"]);
+        assert!(!rendered.contains("<redacted>"));
+        assert!(serde_json::to_value(&stored).unwrap().get("env").is_none());
         use sc_storage::Reader;
         let row = c
             .storage
@@ -486,7 +488,9 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         for key in ["env", "env_source", "env_passthrough"] {
             assert!(row.job.spec.get(key).is_none());
         }
-        assert!(!format!("{row:?}").contains("private-alpha"));
+        let debug = format!("{row:?}");
+        assert!(debug.contains("TOKEN"));
+        assert!(!debug.contains("private-alpha"));
         let json = serde_json::to_value(&row).unwrap();
         assert_eq!(json["env"]["TOKEN"], "private-alpha");
         let restored: Schedule = serde_json::from_value(json.clone()).unwrap();
@@ -540,6 +544,30 @@ async fn schedules_without_a_source_bypass_the_kind_default() {
     })
     .await;
 }
+#[tokio::test]
+async fn readding_a_listed_schedule_cannot_store_redaction_placeholders() {
+    let r = rig();
+    let cron = memory(&r);
+    let mut original = new("original", "ok");
+    original.env = JobEnv::new(Env::from([("TOKEN".into(), "private-token".into())]));
+    cron.add(original).await.unwrap();
+    // A legacy job spec may still carry a second copy.
+    let mut legacy = cron.rows().await.unwrap().remove(0);
+    legacy.job.spec["env"] = serde_json::json!(legacy.env);
+    cron.storage.upsert(&legacy).await.unwrap();
+    let view = cron.list().await.unwrap().remove(0);
+    assert!(view.job.spec.get("env").is_none());
+    assert_eq!(view.env_names, ["TOKEN"]);
+    let mut copy: NewSchedule =
+        serde_json::from_value(serde_json::to_value(view).unwrap()).unwrap();
+    copy.name = "copy".into();
+    let id = cron.add(copy).await.unwrap();
+    let rows = cron.rows().await.unwrap();
+    assert_eq!(rows[0].id, id);
+    assert!(rows[0].env.expose().is_empty());
+    assert_eq!(rows[1].env.expose()["TOKEN"], "private-token");
+}
+
 #[tokio::test]
 async fn conflicting_nested_environment_is_rejected_before_storage() {
     let cron = memory(&rig());
@@ -747,7 +775,7 @@ async fn new_schedule_and_legacy_schedule_default_environment_fields() {
     let r = rig();
     let cron = memory(&r);
     let id = cron.add(new_schedule).await.unwrap();
-    let row = cron.list().await.unwrap().remove(0);
+    let row = cron.rows().await.unwrap().remove(0);
     let mut public_json = serde_json::to_value(&row).unwrap();
     public_json.as_object_mut().unwrap().remove("env");
     public_json.as_object_mut().unwrap().remove("env_source");
@@ -1146,7 +1174,7 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
             assert_eq!(event.fields["output"], expected);
             assert!(!serde_json::to_string(&event).unwrap().contains("SCHEDULE"));
         }
-        let row = cron.list().await.unwrap().remove(0);
+        let row = cron.rows().await.unwrap().remove(0);
         assert!(!format!("{:?}", row.encode().unwrap()).contains("hook_line"));
         log.clear();
         let errors = cron.clone().with_log(log.clone(), LogLevel::Errors);
