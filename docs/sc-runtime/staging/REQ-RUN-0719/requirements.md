@@ -19,6 +19,7 @@
 - A generated project with the `ai` option true MUST serve the sc-ai operations from its daemon.
 - A generated project with the `ai` option true MUST serve the AI panel from its daemon.
 - Template CI MUST record the tested Nuxt UI version with the generation evidence.
+- When the generated daemon cannot encode an AI event for its event stream, it MUST yield the internal error `AI.STREAM_SERIALIZE` (`AI event could not be encoded`) in place of that event.
 
 ### Rationale
 
