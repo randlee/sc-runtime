@@ -25,6 +25,10 @@ sc_error::error_codes! {
     OPS_DUPLICATE_NAME(name) wire "OPS.DUPLICATE_NAME"
         => INVALID_INPUT, Error, "operation name `{name}` is registered twice",
            "Register each operation name once.";
+
+    OPS_SCHEMA_COMPONENT_COLLISION(name) wire "OPS.SCHEMA_COMPONENT_COLLISION"
+        => CONFLICT, Error, "OpenAPI schema component `{name}` has conflicting definitions",
+           "Give each schema type a unique component name.";
 }
 
 #[cfg(test)]

@@ -267,13 +267,58 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
     ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
         use utoipa::openapi::schema::{OneOfBuilder, Ref};
         OneOfBuilder::new()
-            .item(Ref::from_schema_name(format!(
-                "EnvelopeSuccess_{}",
-                T::name()
-            )))
+            .item(Ref::from_schema_name(envelope_success_schema_name::<T>()))
             .item(Ref::from_schema_name("EnvelopeFailure"))
             .into()
     }
+}
+
+#[cfg(feature = "schema")]
+fn envelope_payload_schema_name<T: utoipa::ToSchema>() -> String {
+    let name = T::name();
+    if name != "Vec" {
+        return name.into_owned();
+    }
+
+    let item_name = vec_item_schema_name::<T>().unwrap_or_else(|| name.into_owned());
+    format!("Vec_{item_name}")
+}
+
+#[cfg(feature = "schema")]
+fn vec_item_schema_name<T: utoipa::ToSchema>() -> Option<String> {
+    use utoipa::openapi::{
+        RefOr,
+        schema::{ArrayItems, Schema},
+    };
+
+    if let RefOr::T(Schema::Array(array)) = T::schema()
+        && let ArrayItems::RefOrSchema(item) = array.items
+        && let RefOr::Ref(reference) = *item
+        && let Some(name) = reference.ref_location.rsplit('/').next()
+    {
+        return Some(name.to_owned());
+    }
+
+    let full_type_name = std::any::type_name::<T>();
+    let (container, item) = full_type_name.split_once('<')?;
+    if !container.ends_with("::Vec") {
+        return None;
+    }
+    let item = item.strip_suffix('>')?;
+    let mut name = String::with_capacity(item.len());
+    for character in item.chars() {
+        if character.is_ascii_alphanumeric() || character == '_' {
+            name.push(character);
+        } else if !name.ends_with('_') {
+            name.push('_');
+        }
+    }
+    Some(name.trim_matches('_').to_owned())
+}
+
+#[cfg(feature = "schema")]
+fn envelope_success_schema_name<T: utoipa::ToSchema>() -> String {
+    format!("EnvelopeSuccess_{}", envelope_payload_schema_name::<T>())
 }
 
 #[cfg(feature = "schema")]
@@ -285,7 +330,7 @@ pub(crate) fn openapi_object(schema: serde_json::Value) -> utoipa::openapi::sche
 #[cfg(feature = "schema")]
 impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
     fn name() -> std::borrow::Cow<'static, str> {
-        format!("Envelope_{}", T::name()).into()
+        format!("Envelope_{}", envelope_payload_schema_name::<T>()).into()
     }
 
     fn schemas(
@@ -304,8 +349,8 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
         // Keep arbitrary payload components as their native utoipa types.
         success.properties.insert("data".into(), T::schema());
         schemas.extend([
-            (T::name().into_owned(), T::schema()),
-            (format!("EnvelopeSuccess_{}", T::name()), success.into()),
+            (envelope_payload_schema_name::<T>(), T::schema()),
+            (envelope_success_schema_name::<T>(), success.into()),
             ("EnvelopeFailure".into(), failure.into()),
             ("ScError".into(), crate::sc_error_schema::ScError::schema()),
         ]);

@@ -206,6 +206,81 @@ fn build_rejects_tool_name_collision() {
     assert_duplicate("a.b_c", "a_b.c");
 }
 
+#[derive(Serialize, JsonSchema, ToSchema)]
+struct ProfileView {
+    name: String,
+}
+
+#[derive(Serialize, JsonSchema, ToSchema)]
+struct FindingView {
+    message: String,
+}
+
+#[test]
+fn build_uses_item_type_in_vec_success_components() {
+    let mut ops = Ops::<Server>::new();
+    ops.add(
+        OpName::new("ai.profiles").expect("valid name"),
+        Surfaces::ALL.without_mcp(),
+        |(): ()| async { Ok::<Vec<ProfileView>, sc_error::Error>(Vec::new()) },
+    );
+    ops.add(
+        OpName::new("system.doctor").expect("valid name"),
+        Surfaces::ALL.without_mcp(),
+        |(): ()| async { Ok::<Vec<FindingView>, sc_error::Error>(Vec::new()) },
+    );
+
+    let built = ops.build().expect("distinct vector item schemas");
+    let document = serde_json::to_value(built.http.get_openapi()).expect("OpenAPI");
+    let schemas = &document["components"]["schemas"];
+    assert_eq!(
+        document["paths"]["/ops/ai.profiles"]["post"]["responses"]["200"]["content"]["application/json"]
+            ["schema"]["$ref"],
+        "#/components/schemas/Envelope_Vec_ops_ProfileView"
+    );
+    assert_eq!(
+        document["paths"]["/ops/system.doctor"]["post"]["responses"]["200"]["content"]["application/json"]
+            ["schema"]["$ref"],
+        "#/components/schemas/Envelope_Vec_ops_FindingView"
+    );
+    assert_eq!(
+        schemas["EnvelopeSuccess_Vec_ops_ProfileView"]["properties"]["data"]["items"]["properties"]
+            ["name"]["type"],
+        "string"
+    );
+    assert_eq!(
+        schemas["EnvelopeSuccess_Vec_ops_FindingView"]["properties"]["data"]["items"]["properties"]
+            ["message"]["type"],
+        "string"
+    );
+}
+
+#[derive(Deserialize, JsonSchema, ToSchema)]
+#[schema(as = EnvelopeFailure)]
+struct CollidingRequest {
+    value: String,
+}
+
+#[test]
+fn build_returns_typed_error_for_conflicting_schema_component() {
+    let mut ops = Ops::<Server>::new();
+    ops.add(
+        OpName::new("test.collision").expect("valid name"),
+        Surfaces::ALL.without_mcp(),
+        |request: CollidingRequest| async move {
+            let _ = request.value;
+            Ok::<String, sc_error::Error>(String::new())
+        },
+    );
+
+    let Err(error) = ops.build() else {
+        panic!("different schemas sharing a component name must fail")
+    };
+    assert_eq!(error.code().wire(), "OPS.SCHEMA_COMPONENT_COLLISION");
+    assert_eq!(error.class().name(), "CONFLICT");
+    assert!(error.to_string().contains("EnvelopeFailure"));
+}
+
 fn published(mode: Option<AccessMode>, surfaces: Surfaces) -> (Value, Vec<rmcp::model::Tool>) {
     let mut ops = Ops::<Server>::new();
     match mode {

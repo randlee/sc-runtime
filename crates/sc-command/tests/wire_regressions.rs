@@ -27,6 +27,10 @@ fn generated_codes_expose_the_stable_wire_names() {
         "OPS.DUPLICATE_NAME"
     );
     assert_eq!(
+        codes::ops_schema_component_collision("x").code().wire(),
+        "OPS.SCHEMA_COMPONENT_COLLISION"
+    );
+    assert_eq!(
         codes::envelope_discriminant("bad").code().wire(),
         "ENVELOPE.DISCRIMINANT"
     );
