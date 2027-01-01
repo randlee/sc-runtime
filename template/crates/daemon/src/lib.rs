@@ -29,9 +29,7 @@ pub use extensions::extension_args;
 /// Build the application's registered consumer extensions.
 #[must_use]
 pub fn extensions() -> Vec<extensions::Extension> {
-    let extensions = Vec::new();
-    {% if ai %}#[cfg(feature = "ai")] let extensions = ai::extend(extensions);{% endif %}
-    extensions
+    {% if ai %}#[cfg(feature = "ai")] { ai::extend(Vec::new()) } #[cfg(not(feature = "ai"))] { Vec::new() }{% else %}Vec::new(){% endif %}
 }
 pub mod observability;
 pub mod ops;

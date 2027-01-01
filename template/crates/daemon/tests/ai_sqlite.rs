@@ -1,5 +1,4 @@
-#![cfg(feature = "ai")]
-
+#[cfg(feature = "ai")]
 #[tokio::test]
 async fn extension_registers_profile_count_and_actual_config_directory() {
     let root = tempfile::tempdir().expect("project directory");

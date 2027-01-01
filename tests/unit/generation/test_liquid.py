@@ -58,7 +58,7 @@ class LiquidTests(unittest.TestCase):
                 '#[cfg(feature = "ai")] mod ai;',
                 '#[cfg(feature = "ai")] let extensions = ai::extend(extensions);',
                 '#[cfg(feature = "mcp")] pub mod mcp;',
-                '#[cfg(feature = "ai")] let extensions = ai::extend(extensions);',
+                '#[cfg(feature = "ai")] { ai::extend(Vec::new()) } #[cfg(not(feature = "ai"))] { Vec::new() }Vec::new()',
                 '#[cfg(feature = "mcp-app")] pub mod view;',
                 '#[cfg(feature = "ai")] pub mod ai;',
             ],
