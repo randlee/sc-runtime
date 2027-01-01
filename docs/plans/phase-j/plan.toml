@@ -97,7 +97,8 @@ crate = "sc-invoke"
 baseline = 476
 # pyr ruling (2026-12-31): phase-n 1.1 env sources + 1.2 session mode = 1025; hex-arch-1 reviewed (reuses spawn_tree/drain/feed/reap_killed/Capped, no copies; root cause: phase-n growth with no target set)
 # pyr ruling D36.1 (2026-12-31): +11 .26 kill-after-exit bug fix (select ordering + ESRCH classification), class a, hex-arch-1 approved
-target = 1036
+# pyr ruling D36.2 (2027-01-01): +13 .68 Session owns stdin (send_line, cancel, error mapping) replacing take_stdin, so no tokio ChildStdin leaks into sc-ai (ruthless-boundary finding, REQ-AI-0017); class a
+target = 1049
 frozen = true
 
 [[reduce]]
