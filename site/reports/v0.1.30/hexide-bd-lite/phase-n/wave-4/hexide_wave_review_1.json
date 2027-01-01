@@ -1,0 +1,125 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "diff c85f68c..2202445 (phase-n wave 4)"
+  ],
+  "frozen_head": "22024454d64306a24e4e5c0da1859537ebcf4cc0",
+  "crates": [],
+  "net_line_delta": 0,
+  "summary": "14 findings at 2202445 (3 high, 6 medium, 5 low by reviewer severity). Builds and tests not run by the reviewer; line budgets not checked. Outcomes as of report time; open items are on wave/phase-n-4-fixes.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "template/crates/daemon/src/ai.rs:63",
+      "summary": "SSE route has no D17 F5 generated-project HTTP acceptance.",
+      "net_line_delta": 0,
+      "outcome": "open (.40)"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "template/crates/daemon/src/ai.rs:96",
+      "summary": "same_origin compares Origin to the caller's Host; SSE-only second guard policy.",
+      "net_line_delta": 0,
+      "outcome": "open (.40)"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "template/crates/daemon/src/composition.rs:125",
+      "summary": "Cron doctor never registered (D17 F6).",
+      "net_line_delta": 0,
+      "outcome": "fixed 369214c (.41)"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "template/crates/cli/tests/widget.rs:186",
+      "summary": "AI open plus doctor wiring copied four times.",
+      "net_line_delta": 0,
+      "outcome": "fixed 369214c (.41)"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/composition.rs:123",
+      "summary": "Profiles parsed twice for ProfileCheck.",
+      "net_line_delta": 0,
+      "outcome": "fixed 369214c (.41)"
+    },
+    {
+      "id": "F6",
+      "severity": "important",
+      "location": "template/crates/daemon/src/composition.rs:128",
+      "summary": "ConfigDoctor reads cwd-relative config, not the loaded config_dir.",
+      "net_line_delta": 0,
+      "outcome": "fixed 369214c (.41)"
+    },
+    {
+      "id": "F7",
+      "severity": "important",
+      "location": "template/crates/cli/src/lib.rs:513",
+      "summary": "--follow sleep-poll loop, unbounded on Unknown.",
+      "net_line_delta": 0,
+      "outcome": "open (.42)"
+    },
+    {
+      "id": "F8",
+      "severity": "important",
+      "location": "template/crates/cli/src/lib.rs:503",
+      "summary": "--follow buffers events until run_finished.",
+      "net_line_delta": 0,
+      "outcome": "open (.42)"
+    },
+    {
+      "id": "F9",
+      "severity": "important",
+      "location": "template/crates/daemon/src/ai.rs:237",
+      "summary": "Doctor checks, error code and log event absent from records.",
+      "net_line_delta": 0,
+      "outcome": "open (records, pyr)"
+    },
+    {
+      "id": "F10",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/ai.rs:46",
+      "summary": "Public items without docs.",
+      "net_line_delta": 0,
+      "outcome": "fixed 369214c (.41)"
+    },
+    {
+      "id": "F11",
+      "severity": "minor",
+      "location": "template/cargo-generate.toml:61",
+      "summary": "Ignore list names three nonexistent files.",
+      "net_line_delta": 0,
+      "outcome": "fixed 369214c (.41)"
+    },
+    {
+      "id": "F12",
+      "severity": "minor",
+      "location": "template/crates/cli/src/lib.rs:154",
+      "summary": "Dead inner Liquid else branches.",
+      "net_line_delta": 0,
+      "outcome": "open (.42/.50)"
+    },
+    {
+      "id": "F13",
+      "severity": "minor",
+      "location": "docs/upgrade/phase-n.md:150",
+      "summary": "Guide omits Origin 403 and Last-Event-ID precedence.",
+      "net_line_delta": 0,
+      "outcome": "open (.40)"
+    },
+    {
+      "id": "F14",
+      "severity": "minor",
+      "location": "template/ui/package.json:17",
+      "summary": "vue/vite/playwright bumps for all apps, undocumented.",
+      "net_line_delta": 0,
+      "outcome": "open (.40)"
+    }
+  ]
+}

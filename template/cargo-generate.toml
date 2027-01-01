@@ -9,7 +9,6 @@ exclude = [
     "CLAUDE.md.j2",
     "crates/desktop/icons/icon.png",
     "crates/desktop/icons/icon.ico",
-    "ui/vite.config.ts",
     "ui/vite.view.config.ts",
     "ui/vitest.config.ts",
     "ui/parity.json",

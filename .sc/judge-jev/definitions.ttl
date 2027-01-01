@@ -228,3 +228,35 @@ a:req-run-0384-generated-workspace-r384 a jj:Attachment ; jj:record <urn:raptor:
 d:req-run-0384-answers-object a jj:Definition ; jj:term "answers object" ; jj:text "The JSON object of wizard answers, such as a file in `wizard/fixtures/`, validated by `wizard/answers.schema.json`." ;
     jj:source "wizard/answers.schema.json" ; jj:attachedTo a:req-run-0384-answers-object-r384 .
 a:req-run-0384-answers-object-r384 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0384> .
+
+# REQ-RUN-0727
+d:req-run-0727-generated-project a jj:Definition ; jj:term "generated project" ; jj:text "A Rust workspace that `cargo-generate` renders from this repository's `template/` directory." ;
+    jj:source "template/cargo-generate.toml" ; jj:attachedTo a:req-run-0727-generated-project-r727 .
+a:req-run-0727-generated-project-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-option-ai a jj:Definition ; jj:term "option `ai`" ; jj:text "The true-or-false template answer that decides whether a generated project includes the optional AI code." ;
+    jj:source "template/cargo-generate.toml" ; jj:attachedTo a:req-run-0727-option-ai-r727 .
+a:req-run-0727-option-ai-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-extend-step a jj:Definition ; jj:term "`extend` step" ; jj:text "The function named `extend` in the generated daemon's composition code, which the consumer edits to add operations, doctor checks and routes." ;
+    jj:source "docs/sc-runtime/staging/REQ-RUN-0727/requirements.md" ; jj:attachedTo a:req-run-0727-extend-step-r727 .
+a:req-run-0727-extend-step-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-registry a jj:Definition ; jj:term "command `Registry`" ; jj:text "The `sc-command` registry of the operations the daemon serves." ;
+    jj:source "crates/sc-command/src" ; jj:attachedTo a:req-run-0727-registry-r727 .
+a:req-run-0727-registry-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-doctors a jj:Definition ; jj:term "`Doctors` registry" ; jj:text "The `sc-command` registry of the doctor checks the daemon runs." ;
+    jj:source "crates/sc-command/src/doctor.rs" ; jj:attachedTo a:req-run-0727-doctors-r727 .
+a:req-run-0727-doctors-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-drain-token a jj:Definition ; jj:term "drain token" ; jj:text "The cancellation token the daemon cancels when it begins shutting down." ;
+    jj:source "template/crates/daemon/src/routes.rs" ; jj:attachedTo a:req-run-0727-drain-token-r727 .
+a:req-run-0727-drain-token-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-openapirouters a jj:Definition ; jj:term "`OpenApiRouters`" ; jj:text "Values of the `utoipa_axum` `OpenApiRouter` type: HTTP routes together with their OpenAPI description." ;
+    jj:source "template/crates/daemon/src/routes.rs" ; jj:attachedTo a:req-run-0727-openapirouters-r727 .
+a:req-run-0727-openapirouters-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0727-upgrade-guide a jj:Definition ; jj:term "upgrade guide" ; jj:text "The Markdown file under `docs/upgrade/` named for the release that first ships the change, which tells consumers what changed and how to upgrade." ;
+    jj:source "docs/upgrade/0.9.0.md" ; jj:attachedTo a:req-run-0727-upgrade-guide-r727 .
+a:req-run-0727-upgrade-guide-r727 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0727> .
+d:req-run-0356-db-backed-layout a jj:Definition ; jj:term "DB-backed layout" ; jj:text "A store layout of the generated project in which `Stores` holds a database connection pool." ;
+    jj:source "template/crates/service/src" ; jj:attachedTo a:req-run-0356-db-backed-layout-r356 .
+a:req-run-0356-db-backed-layout-r356 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0356> .
+d:req-run-0356-shared-database-handle a jj:Definition ; jj:term "shared database handle" ; jj:text "The one database connection pool that a `Stores` value already holds and that its service functions use." ;
+    jj:source "template/crates/service/src" ; jj:attachedTo a:req-run-0356-shared-database-handle-r356 .
+a:req-run-0356-shared-database-handle-r356 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0356> .
