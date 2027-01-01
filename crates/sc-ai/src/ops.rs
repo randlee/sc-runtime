@@ -953,7 +953,14 @@ impl<S: AiStore> Doctor for Ai<S> {
                         let fields = error.fields();
                         Finding {
                             level: DoctorLevel::Error,
-                            message: fields.message.into_owned(),
+                            message: if error.code() == crate::error::BACKEND_UNAVAILABLE {
+                                format!(
+                                    "Profile {id}: backend {} not reachable",
+                                    profile.backend.as_str()
+                                )
+                            } else {
+                                format!("Profile {id}: {}", fields.message)
+                            },
                             hint: fields.hints.join("\n"),
                         }
                     }

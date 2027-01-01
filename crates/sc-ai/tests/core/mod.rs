@@ -726,7 +726,10 @@ async fn doctor_and_profile_list_use_registered_backend_capabilities() {
         .unwrap();
     let expected_error = crate::error::backend_unavailable("fixture");
     let expected = expected_error.fields();
-    assert_eq!(failed.message, expected.message);
+    assert_eq!(
+        failed.message,
+        "Profile down: backend unreachable not reachable"
+    );
     assert_eq!(failed.hint, expected.hints.join("\n"));
     assert_eq!(
         findings
