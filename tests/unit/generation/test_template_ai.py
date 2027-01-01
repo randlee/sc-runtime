@@ -269,6 +269,11 @@ class TemplateAiGenerationTests(unittest.TestCase):
                         base | {"db": database, "ai": enabled},
                     )
                     self.render(answers)
+                    store = self.app / "crates/daemon/src/ai_store"
+                    self.assertEqual(
+                        {path.name for path in store.glob("*.rs")},
+                        {f"{database}.rs"} if enabled else set(),
+                    )
                     snapshots = self.app / "schema/widgets"
                     for engine in ("sqlite", "postgres", "mysql"):
                         actual = snapshots / f"{engine}.tbls.json"
