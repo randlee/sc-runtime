@@ -853,16 +853,21 @@ mod tests {
         .await;
 
         let events = logger.events();
-        assert_eq!(events.len(), 2);
-        assert!(
-            events
-                .iter()
-                .all(|event| event.target.as_str() == "cron.run"
-                    && event.action.as_str() == "invoke")
-        );
-        assert_eq!(events[0].fields["outcome_kind"], "INVOKE.SPAWN_FAILED");
-        assert_eq!(events[0].fields["output"], json!([]));
-        assert_eq!(events[1].fields["output"], monty);
+        // REQ-RUN-0722 / wave 4.1 adds the failure callback before the run log.
+        assert_eq!(events.len(), 3);
+        let [failure, failed_run, monty_run] = events.as_slice() else { unreachable!() };
+        assert_eq!(failure.target.as_str(), "cron");
+        assert_eq!(failure.action.as_str(), "schedule_failure");
+        assert_eq!(failure.level, sc_observability_types::Level::Error);
+        assert_eq!(failure.diagnostic.as_ref().expect("failure diagnostic").code.as_str(), "CRON.SCHEDULE_FAILED");
+        assert!(failure.message.as_deref().expect("failure message").contains("cron schedule `process` failed"));
+        for event in [failed_run, monty_run] {
+            assert_eq!(event.target.as_str(), "cron.run");
+            assert_eq!(event.action.as_str(), "invoke");
+        }
+        assert_eq!(failed_run.fields["outcome_kind"], "INVOKE.SPAWN_FAILED");
+        assert_eq!(failed_run.fields["output"], json!([]));
+        assert_eq!(monty_run.fields["output"], monty);
         assert_eq!(monty, json!([{"line": "monty-one"}, {"line": "monty-two"}]));
 
         let schedules =
