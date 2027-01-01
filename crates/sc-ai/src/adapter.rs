@@ -231,3 +231,15 @@ pub trait AiSessionHandle: Send {
     /// Releases the backend's resources.
     async fn close(&mut self) -> Result<(), Error>;
 }
+
+pub(crate) fn bounded(text: &str) -> String {
+    const MARKER: &str = "\n[truncated]";
+    if text.len() <= MAX_TEXT_BYTES {
+        return text.into();
+    }
+    let mut end = MAX_TEXT_BYTES - MARKER.len();
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{MARKER}", &text[..end])
+}

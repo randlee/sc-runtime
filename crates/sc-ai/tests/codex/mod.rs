@@ -1,0 +1,358 @@
+use super::*;
+use crate::{
+    AiSessionHandle, ApprovalResolution, BackendEvent, BackendName, Decision, EventStream, RunId,
+    RunOutcome, RunStart, SessionId, event_channel,
+};
+
+fn profile(mode: &str, argument: Option<&str>) -> Profile {
+    let mut args = vec![
+        "-u".into(),
+        "-c".into(),
+        include_str!("child.py").into(),
+        mode.into(),
+    ];
+    args.extend(argument.map(str::to_owned));
+    Profile {
+        backend: BackendName::new("codex"),
+        model: None,
+        workspace: Some(
+            std::env::current_dir()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        launch: sc_invoke::LaunchSpec {
+            program: Some(if cfg!(windows) { "python" } else { "python3" }.into()),
+            args,
+            ..Default::default()
+        },
+    }
+}
+async fn opened(mode: &str, argument: Option<&str>, native_ref: Option<String>) -> Opened {
+    CodexAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile: profile(mode, argument),
+            native_ref,
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap()
+}
+async fn start(handle: &mut dyn AiSessionHandle, id: i64, input: &str) -> EventStream {
+    let (sink, stream) = event_channel();
+    handle
+        .start_run(
+            RunStart {
+                run_id: RunId(id),
+                history: vec![],
+                input: input.into(),
+            },
+            sink,
+        )
+        .await
+        .unwrap();
+    stream
+}
+async fn terminal(stream: &mut EventStream) -> (Vec<BackendEvent>, RunOutcome) {
+    let mut events = vec![];
+    loop {
+        let event = stream.recv().await.unwrap();
+        if let BackendEvent::Finished(outcome) = event {
+            return (events, outcome);
+        }
+        events.push(event);
+    }
+}
+
+#[tokio::test]
+async fn native_thread_is_reused_and_resumed_with_allocated_request_ids_and_bounded_tools() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("bounded", None, None).await;
+    assert_eq!(session.native_ref.as_deref(), Some("native-thread"));
+    for id in 1..=2 {
+        let mut stream = start(&mut *session.handle, id, "hello").await;
+        let (events, outcome) = terminal(&mut stream).await;
+        assert_eq!(outcome, RunOutcome::Completed);
+        assert_eq!(
+            events[0],
+            BackendEvent::TextDelta {
+                text: "hello".into()
+            }
+        );
+        let BackendEvent::ToolFinished { output, ok, .. } = &events[2] else {
+            panic!("tool output missing")
+        };
+        assert!(*ok);
+        assert!(output.len() <= crate::MAX_TEXT_BYTES);
+        assert_eq!(output, &"é".repeat(2000));
+        assert_eq!(events.len(), 3);
+    }
+    session.handle.close().await.unwrap();
+    let mut resumed = opened("normal", None, session.native_ref).await;
+    assert_eq!(
+        terminal(&mut start(&mut *resumed.handle, 3, "later").await)
+            .await
+            .1,
+        RunOutcome::Completed
+    );
+    resumed.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn check_probes_authentication_and_launch_defaults_require_an_explicit_workspace() {
+    let _guard = hexide_testing::HangGuard::new();
+    CodexAdapter
+        .check(&profile("normal", None), &sc_invoke::Env::new())
+        .await
+        .unwrap();
+    let error = CodexAdapter
+        .check(&profile("unauth", None), &sc_invoke::Env::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), crate::error::CODEX_UNAUTHENTICATED);
+    let mut p = profile("normal", None);
+    p.launch = Default::default();
+    let spec = launch(&p).unwrap();
+    assert_eq!(spec.program.as_deref(), Some("codex"));
+    assert_eq!(spec.args, ["app-server"]);
+    p.workspace = None;
+    assert!(CodexAdapter.validate_profile(&p).is_err());
+    p.workspace = Some("relative".into());
+    assert!(CodexAdapter.validate_profile(&p).is_err());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn approvals_are_one_time_native_replies_acknowledged_only_on_item_completed() {
+    let _guard = hexide_testing::HangGuard::new();
+    for decision in [Decision::Approve, Decision::Decline] {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("control");
+        let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+        let mut session = opened("approval", socket.to_str(), None).await;
+        let mut stream = start(&mut *session.handle, 1, "approval").await;
+        assert!(matches!(
+            stream.recv().await.unwrap(),
+            BackendEvent::ToolStarted { .. }
+        ));
+        let BackendEvent::ApprovalRequested { native_request, .. } = stream.recv().await.unwrap()
+        else {
+            panic!("approval missing")
+        };
+        let resolution = ApprovalResolution {
+            native_request,
+            decision,
+        };
+        let repeated = resolution.clone();
+        let task = tokio::spawn(async move {
+            let result = session.handle.decide(resolution).await;
+            (session, result)
+        });
+        let (mut control, _) = listener.accept().await.unwrap();
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut evidence = [0; 8];
+        control.read_exact(&mut evidence).await.unwrap();
+        assert_eq!(&evidence, b"resolved");
+        assert!(
+            !task.is_finished(),
+            "resolved is not item/completed acknowledgement"
+        );
+        control.write_all(b"!").await.unwrap();
+        let (mut session, result) = task.await.unwrap();
+        result.unwrap();
+        assert!(session.handle.decide(repeated.clone()).await.is_err());
+        let (events, outcome) = terminal(&mut stream).await;
+        assert_eq!(outcome, RunOutcome::Completed);
+        assert_eq!(events.len(), 1); // unsupported request made no card
+        assert!(matches!(events[0], BackendEvent::ToolFinished { .. }));
+        session.handle.close().await.unwrap();
+        let mut next_generation = opened("approval", socket.to_str(), session.native_ref).await;
+        let mut fresh = start(&mut *next_generation.handle, 2, "fresh").await;
+        assert!(matches!(
+            fresh.recv().await.unwrap(),
+            BackendEvent::ToolStarted { .. }
+        ));
+        let BackendEvent::ApprovalRequested { native_request, .. } = fresh.recv().await.unwrap()
+        else {
+            panic!("fresh approval missing")
+        };
+        assert_ne!(native_request, repeated.native_request);
+        assert!(next_generation.handle.decide(repeated).await.is_err());
+        let task = tokio::spawn(async move {
+            let result = next_generation
+                .handle
+                .decide(ApprovalResolution {
+                    native_request,
+                    decision,
+                })
+                .await;
+            (next_generation, result)
+        });
+        let (mut control, _) = listener.accept().await.unwrap();
+        control.read_exact(&mut evidence).await.unwrap();
+        control.write_all(b"!").await.unwrap();
+        let (mut next_generation, result) = task.await.unwrap();
+        result.unwrap();
+        assert_eq!(terminal(&mut fresh).await.1, RunOutcome::Completed);
+        next_generation.handle.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn native_stop_preserves_partial_events_and_known_rejection_allows_a_later_turn() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("stop", None, None).await;
+    let mut stream = start(&mut *session.handle, 1, "hello").await;
+    assert_eq!(
+        stream.recv().await.unwrap(),
+        BackendEvent::TextDelta {
+            text: "partial".into()
+        }
+    );
+    session.handle.interrupt(RunId(1)).await.unwrap();
+    assert_eq!(terminal(&mut stream).await.1, RunOutcome::Interrupted);
+    session.handle.close().await.unwrap();
+    let mut session = opened("normal", None, None).await;
+    assert_eq!(
+        terminal(&mut start(&mut *session.handle, 2, "reject").await)
+            .await
+            .1,
+        RunOutcome::Failed {
+            code: crate::error::BACKEND_UNAVAILABLE
+        }
+    );
+    assert_eq!(
+        terminal(&mut start(&mut *session.handle, 3, "accepted").await)
+            .await
+            .1,
+        RunOutcome::Completed
+    );
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn child_exit_mid_turn_or_approval_is_unknown_without_redispatch() {
+    let _guard = hexide_testing::HangGuard::new();
+    for mode in ["exit_turn", "exit_approval"] {
+        let mut session = opened(mode, None, None).await;
+        let (events, outcome) = terminal(&mut start(&mut *session.handle, 1, "hello").await).await;
+        assert_eq!(outcome, RunOutcome::Unknown);
+        if mode == "exit_approval" {
+            assert!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, BackendEvent::ApprovalRequested { .. }))
+            );
+        }
+        session.handle.close().await.unwrap();
+        let (sink, _) = event_channel();
+        assert!(
+            session
+                .handle
+                .start_run(
+                    RunStart {
+                        run_id: RunId(2),
+                        history: vec![],
+                        input: "no resend".into()
+                    },
+                    sink
+                )
+                .await
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn output_truncation_preserves_utf8_and_marks_the_bound() {
+    let output = crate::adapter::bounded(&"é".repeat(crate::MAX_TEXT_BYTES));
+    assert!(output.len() <= crate::MAX_TEXT_BYTES);
+    assert!(output.ends_with("\n[truncated]"));
+}
+
+#[tokio::test]
+async fn turn_started_before_response_releases_native_interrupt() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("early", None, None).await;
+    let mut stream = start(&mut *session.handle, 1, "hello").await;
+    assert_eq!(
+        stream.recv().await.unwrap(),
+        BackendEvent::TextDelta {
+            text: "partial".into()
+        }
+    );
+    session.handle.interrupt(RunId(1)).await.unwrap();
+    assert_eq!(terminal(&mut stream).await.1, RunOutcome::Interrupted);
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn withdrawn_native_request_is_never_answered() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("clear", None, None).await;
+    let mut stream = start(&mut *session.handle, 1, "hello").await;
+    assert!(matches!(
+        stream.recv().await.unwrap(),
+        BackendEvent::ToolStarted { .. }
+    ));
+    let BackendEvent::ApprovalRequested { native_request, .. } = stream.recv().await.unwrap()
+    else {
+        panic!("approval missing")
+    };
+    assert_eq!(
+        stream.recv().await.unwrap(),
+        BackendEvent::TextDelta {
+            text: "cleared".into()
+        }
+    );
+    assert!(
+        session
+            .handle
+            .decide(ApprovalResolution {
+                native_request,
+                decision: Decision::Approve
+            })
+            .await
+            .is_err()
+    );
+    session.handle.interrupt(RunId(1)).await.unwrap();
+    assert_eq!(terminal(&mut stream).await.1, RunOutcome::Interrupted);
+    session.handle.close().await.unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_profile_without_env_settings_or_arguments_launches_and_is_reaped() {
+    let _guard = hexide_testing::HangGuard::new();
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("codex-peer");
+    std::fs::write(
+        &script,
+        format!("#!/usr/bin/python3\n{}", include_str!("child.py")),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut configured = profile("normal", None);
+    configured.launch = sc_invoke::LaunchSpec {
+        program: Some(script.to_string_lossy().into_owned()),
+        ..Default::default()
+    };
+    let mut session = CodexAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile: configured,
+            native_ref: None,
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        terminal(&mut start(&mut *session.handle, 1, "hello").await)
+            .await
+            .1,
+        RunOutcome::Completed
+    );
+    session.handle.close().await.unwrap();
+}
