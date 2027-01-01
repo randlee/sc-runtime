@@ -86,9 +86,7 @@ pub async fn run(
             .stores(move || async move {
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
-                let cron_allow_process = crate::cron::allowed_environment(&cron_config)?;
-                #[cfg(feature = "cron")]
-                let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
+                let (cron, cron_allow_process) = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
                 #[cfg(feature = "scripts")]
                 let scripts =
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
@@ -96,7 +94,7 @@ pub async fn run(
                         .map(std::sync::Arc::new)?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
-                let state = RuntimeStores::new_with_cron_environment(
+                let state = RuntimeStores::new(
                     stores,
                     #[cfg(feature = "scripts")]
                     scripts,
@@ -412,23 +410,9 @@ impl RuntimeStores {
     pub fn new(
         stores: service::Stores,
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
-        #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
-    ) -> Result<Self, sc_error::Error> {
-        Self::new_with_cron_environment(
-            stores,
-            #[cfg(feature = "scripts")]
-            scripts,
-            #[cfg(feature = "cron")]
-            cron.map(|scheduler| (scheduler, Vec::new())),
-        )
-    }
-
-    pub(crate) fn new_with_cron_environment(
-        stores: service::Stores,
-        #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
     ) -> Result<Self, sc_error::Error> {
-        let built = crate::ops::build_with_cron_environment(
+        let built = crate::ops::build_with_scripts(
             stores.clone(),
             #[cfg(feature = "scripts")]
             scripts,
@@ -606,7 +590,7 @@ mod startup_tests {
             std::sync::Arc::new(SqliteLog),
         )
         .expect("application database");
-        let cron = crate::cron::open(
+        let (cron, _) = crate::cron::open(
             &serde_json::Value::Null,
             database,
             std::sync::Arc::new(
