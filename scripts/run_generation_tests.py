@@ -27,7 +27,32 @@ SUITES = (
 )
 
 
+def path_with_venv(root: Path, path: str) -> str:
+    """Prepend the existing virtualenv executable directory, once."""
+    directory = root / ".sc-lint" / "venv" / ("Scripts" if os.name == "nt" else "bin")
+    if not directory.is_dir():
+        return path
+    prefix = str(directory)
+    entries = [entry for entry in path.split(os.pathsep) if entry != prefix]
+    return os.pathsep.join([prefix, *entries])
+
+
+def venv_python(root: Path, prefix: str) -> str | None:
+    """Select the installed test interpreter unless it is already active."""
+    venv = root / ".sc-lint" / "venv"
+    executable = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not executable.is_file():
+        raise SystemExit(
+            "GEN.TOOL_MISSING virtualenv Python is not installed — run just setup; "
+            "generation tests do not run"
+        )
+    if os.path.realpath(prefix) == os.path.realpath(venv):
+        return None
+    return str(executable)
+
+
 def main() -> None:
+    os.environ["PATH"] = path_with_venv(ROOT, os.environ.get("PATH", ""))
     # CI may choose its private cache; local runs reuse a prunable worktree target.
     os.environ.update(generated_environment(os.environ))
     loader = unittest.TestLoader()
@@ -50,4 +75,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if executable := venv_python(ROOT, sys.prefix):
+        os.execv(executable, [executable, *sys.argv])
     main()
