@@ -1,9 +1,9 @@
 ## ADR-RT-0001: `DaemonBuilder` `run()` is assembly only, in a fixed order
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2027-01-01
 **Owner:** Rand Lee  
 **Decision Date:** 2026-09-19  
 
@@ -25,8 +25,8 @@ cleanup is future work.
 
 2026-12-19 Phase J amendment: per PRD-UI-01 §7.1 and REQ-RT-0009, `shutdown_on`
 joins the `DaemonBuilder` surface as an optional setter on all three states
-that returns the same state, like `logger`; the builder has eight public
-methods.
+that returns the same state, like `logger`; the builder's public methods
+are those listed by NFR-RT-0001.
 
 ### Context
 
@@ -45,8 +45,8 @@ sc-transport, or an explicitly supplied path; its default location is
 undecided ([REQ-TRN-0002](../../../sc-transport/requirements.md)).
 The same crate owns the one endpoint resolver that the daemon and the CLI
 share ([ADR-TRN-0002](../../../sc-transport/architecture.md)), so some component of
-the daemon has to call it, and the builder has only eight methods through
-which inputs could arrive.
+the daemon has to call it, and inputs can arrive only through the builder
+methods listed by NFR-RT-0001.
 
 ### Decision
 
@@ -156,8 +156,9 @@ by [REQ-RT-0001](../REQ-RT-0001/requirements.md); the explicit-instance-root and
 endpoint-override tests of [REQ-RT-0008](../REQ-RT-0008/requirements.md), and its check that
 `grep -rn "daemon\.sock\|127\.0\.0\.1" crates/sc-runtime/src` prints no
 line outside test code; `arch-qa` architecture review of the public surface
-of `DaemonBuilder` (exactly `stores`, `routes`, `mcp`, `logger`, `shutdown_on`, `run`,
-`run_with_cleanup`, `run_with_cleanup_and_bound`; terminal runs are Ready-only).
+of `DaemonBuilder` (exactly the methods listed by NFR-RT-0001: `stores`, `routes`,
+`mcp`, `logger`, `shutdown_on`, `doctors`, `mcp_sessions`, `run`, `run_with_cleanup`,
+`run_with_cleanup_and_bound`; terminal runs are Ready-only).
 
 ### Related Documents
 
