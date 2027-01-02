@@ -1,0 +1,37 @@
+name: Benchmark harnesses
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/benchmark-harnesses.yml'
+      - 'scripts/benchmark/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-harnesses-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  harnesses:
+    name: Compile benchmark harnesses
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust 1.100.1
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Fetch hook harness dependencies
+        run: cargo +1.100.1 fetch --locked
+        working-directory: scripts/benchmark/hook/harness
+      - name: Build hook harness
+        run: cargo +1.100.1 build --locked --offline
+        working-directory: scripts/benchmark/hook/harness
+      - name: Fetch SQLite harness dependencies
+        run: cargo +1.100.1 fetch --locked
+        working-directory: scripts/benchmark/sqlite/runtime
+      - name: Build SQLite harness
+        run: cargo +1.100.1 build --locked --offline
+        working-directory: scripts/benchmark/sqlite/runtime

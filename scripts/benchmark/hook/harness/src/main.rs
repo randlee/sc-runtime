@@ -1,6 +1,6 @@
 use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
 use sc_error::Error;
-use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, Output, ProcessInvoker, PythonInvoker};
+use sc_invoke::{Invoker, Invokers, Job, JobKind, JobEnv, Output, ProcessInvoker, PythonInvoker};
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
 use serde_json::json;
 use std::{
@@ -17,9 +17,6 @@ impl SqliteObservability for Observer {
 struct App;
 #[async_trait::async_trait]
 impl CronApp for App {
-    fn env(&self, _: &Schedule) -> Result<Env, Error> {
-        Ok(Env::new())
-    }
     async fn on_result(&self, _: &Schedule, _: &Result<Output, Error>) {}
 }
 fn cron(db: &SharedDb, kind: &str) -> Cron<SharedDb> {
@@ -83,6 +80,9 @@ async fn main() {
                     timeout: Duration::from_secs(30),
                 },
                 input: json!({"n":41}),
+                env: JobEnv::default(),
+                env_source: None,
+                env_passthrough: Vec::new(),
             })
             .await
             .expect("add schedule");
