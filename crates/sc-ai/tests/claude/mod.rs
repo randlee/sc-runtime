@@ -1,4 +1,5 @@
-//! Replays recorded Claude Code transcripts through the pure mapper. No child, no timing.
+//! Replays recorded Claude CLI transcripts through the adapter and fake child; synthetic edge
+//! cases exercise the mapper and child deterministically.
 use crate::claude::argv::{SessionFlag, spawn_args};
 use crate::claude::{
     MIN_CLAUDE_VERSION,
@@ -20,6 +21,7 @@ const AUTH_FAILURE: &str = include_str!("fixtures/auth-failure.jsonl");
 // are omitted. Raw captures remain in the local Claude project logs for provenance.
 const AUTO_NEW: &str = include_str!("fixtures/auto-new.jsonl");
 const AUTO_RESUME: &str = include_str!("fixtures/auto-resume.jsonl");
+const AUTO_TWO_TURN: &str = include_str!("fixtures/auto-two-turn.jsonl");
 
 fn replay(mapper: &mut Mapper, transcript: &str) -> Vec<Step> {
     transcript.lines().flat_map(|l| mapper.line(l)).collect()
@@ -642,6 +644,55 @@ async fn recorded_transcripts_replay_through_the_fake_child_and_adapter() {
         );
         auto.handle.close().await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn a_real_two_turn_auto_process_reports_init_and_completes_each_run() {
+    let _guard = hexide_testing::HangGuard::new();
+    let frames: Vec<Value> = AUTO_TWO_TURN.lines().map(parse).collect();
+    let inits: Vec<_> = frames
+        .iter()
+        .filter(|frame| frame["type"] == "system" && frame["subtype"] == "init")
+        .collect();
+    assert_eq!(inits.len(), 2);
+    assert!(inits.iter().all(|frame| {
+        frame["permissionMode"] == "bypassPermissions" && frame["claude_code_version"] == "2.1.358"
+    }));
+    assert_eq!(
+        frames
+            .iter()
+            .filter(|frame| frame["type"] == "result")
+            .count(),
+        2
+    );
+    assert!(
+        !frames
+            .iter()
+            .any(|frame| frame["type"] == "control_request")
+    );
+
+    let mut session = opened_recording("auto-two-turn.jsonl", PermissionMode::Auto, None).await;
+    for run_id in [21, 22] {
+        let mut events = start(&mut *session.handle, run_id).await;
+        let (observed, outcome) = terminal(&mut events).await;
+        assert_eq!(outcome, RunOutcome::Completed, "run {run_id}");
+        assert!(
+            observed
+                .iter()
+                .any(|event| matches!(event, BackendEvent::ToolStarted { .. }))
+        );
+        assert!(
+            observed
+                .iter()
+                .any(|event| matches!(event, BackendEvent::ToolFinished { ok: true, .. }))
+        );
+        assert!(
+            !observed
+                .iter()
+                .any(|event| matches!(event, BackendEvent::ApprovalRequested { .. }))
+        );
+    }
+    session.handle.close().await.unwrap();
 }
 
 #[tokio::test]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic stream-json peer for Claude adapter process tests."""
+"""Replay real Claude captures or synthesize deterministic edge-case frames."""
 
 import json
 import signal
@@ -74,13 +74,17 @@ if mode == "ignore_term":
 message = read()
 assert message["type"] == "user", message
 if recording is not None:
-    for line in Path(recording).read_text().splitlines():
+    lines = Path(recording).read_text().splitlines()
+    for index, line in enumerate(lines):
         frame = json.loads(line)
         emit(frame)
         if frame.get("type") == "control_request":
             reply = read()
             assert reply["type"] == "control_response", reply
             assert reply["response"]["request_id"] == frame["request_id"]
+        if frame.get("type") == "result" and index + 1 < len(lines):
+            next_message = read()
+            assert next_message["type"] == "user", next_message
     sys.exit(0)
 
 version = (
