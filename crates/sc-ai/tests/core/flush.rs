@@ -14,9 +14,11 @@ fn text(text: &str) -> BackendEvent {
     BackendEvent::TextDelta { text: text.into() }
 }
 
-#[test]
-fn the_flush_delay_is_100_ms() {
-    assert_eq!(TEXT_FLUSH_DELAY, MS(100));
+async fn assert_idle(stream: &mut EventStream) {
+    let mut recv = pin!(stream.recv());
+    assert!(poll!(recv.as_mut()).is_pending());
+    tokio::time::advance(MS(1000)).await;
+    assert!(poll!(recv.as_mut()).is_pending());
 }
 
 #[tokio::test(start_paused = true)]
@@ -70,10 +72,7 @@ async fn four_kib_flushes_at_once_and_leaves_no_stray_timer() {
     let block = "x".repeat(4096);
     sink.send(text(&block)).unwrap();
     assert_eq!(stream.recv().now_or_never(), Some(Some(text(&block))));
-    let mut recv = pin!(stream.recv());
-    assert!(poll!(recv.as_mut()).is_pending());
-    tokio::time::advance(MS(1000)).await;
-    assert!(poll!(recv.as_mut()).is_pending());
+    assert_idle(&mut stream).await;
 }
 
 #[tokio::test(start_paused = true)]
@@ -88,10 +87,7 @@ async fn text_precedes_a_non_text_event_with_no_time_passing() {
         Some(Some(BackendEvent::Finished(RunOutcome::Completed)))
     );
     // The flush left no pending text for the deadline to deliver.
-    let mut recv = pin!(stream.recv());
-    assert!(poll!(recv.as_mut()).is_pending());
-    tokio::time::advance(MS(1000)).await;
-    assert!(poll!(recv.as_mut()).is_pending());
+    assert_idle(&mut stream).await;
 }
 
 #[tokio::test(start_paused = true)]
@@ -120,10 +116,12 @@ async fn the_stream_ends_when_every_sink_is_dropped_even_with_a_deadline_armed()
 // a paused clock that meets an idle runtime (any database await) auto-advances
 // past it and fails the call. The clock is therefore paused only across the
 // steps that never park the runtime (emit, advance, poll) and resumed before the
-// first database await. Presence is observed through the `Notify` the run loop
-// signals after each commit, then read back with `events_after`. Absence before
-// 100 ms cannot be observed here (no commit can finish while the clock is paused
-// and the runtime never parks), so the stream tests above own that assertion.
+// first database await. The existing wait helper rechecks the committed cursor
+// after each notification, so an older run-start notification cannot satisfy
+// the text commit predicate. The exact row is then read with events_after.
+// Absence before 100 ms cannot be observed here (no commit can finish while
+// the clock is paused and the runtime never parks), so the stream tests above
+// own that assertion.
 #[tokio::test]
 async fn run_loop_commits_short_text_once_the_clock_reaches_100_ms() {
     let _guard = hexide_testing::HangGuard::new();
@@ -132,16 +130,12 @@ async fn run_loop_commits_short_text_once_the_clock_reaches_100_ms() {
     let ai = service(db, fixture.clone()).await;
     let id = create(&ai).await.session_id;
     ai.send(send(id, "r1", "question")).await.unwrap();
-    let changed = ai.slot(id).lock().await.changed.clone();
-    // Consume any permit stored before the text exists.
-    changed.notified().now_or_never();
-    let mut committed = pin!(changed.notified());
-    committed.as_mut().enable();
+    let before_text = ai.snapshot(id).await.unwrap().last_seq;
     tokio::time::pause();
     fixture.emit(text("short reply")).unwrap();
     tokio::time::advance(TEXT_FLUSH_DELAY).await;
     tokio::time::resume();
-    committed.await;
+    wait(&ai, id, |snapshot| snapshot.last_seq > before_text).await;
     let rows = events(&ai, id).await;
     assert!(rows.iter().any(|row| matches!(
         &row.payload,

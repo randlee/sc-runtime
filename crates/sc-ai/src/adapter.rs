@@ -160,6 +160,7 @@ pub struct EventStream {
     armed: Arc<Notify>,
 }
 
+/// Creates a bounded backend event channel with first-text flush deadlines.
 pub fn event_channel() -> (EventSink, EventStream) {
     let (tx, rx) = mpsc::channel(EVENT_CAPACITY);
     let armed = Arc::new(Notify::new());
