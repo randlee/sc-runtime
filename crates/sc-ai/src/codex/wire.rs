@@ -1,7 +1,21 @@
-use super::unavailable;
+use super::{MIN_CODEX_VERSION, unavailable};
 use sc_error::Error;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
+
+fn parse_version(user_agent: Option<&str>) -> Option<(&str, (u32, u32, u32))> {
+    let version = user_agent?.rsplit_once('/')?.1.split_whitespace().next()?;
+    let mut parts = version.split('.');
+    let parsed = (
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    );
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((version, parsed))
+}
 
 pub(super) struct Wire {
     session: sc_invoke::Session,
@@ -60,7 +74,17 @@ impl Wire {
         }
     }
     async fn initialize(&mut self) -> Result<(), Error> {
-        self.call("initialize", json!({"clientInfo":{"name":"sc_ai","title":"sc-ai","version":env!("CARGO_PKG_VERSION")}})).await?;
+        let initialized = self
+            .call("initialize", json!({"clientInfo":{"name":"sc_ai","title":"sc-ai","version":env!("CARGO_PKG_VERSION")}}))
+            .await?;
+        let (found, version) = parse_version(initialized["userAgent"].as_str())
+            .map(|(found, parsed)| (found.to_owned(), parsed))
+            .unwrap_or_else(|| ("unknown".into(), (0, 0, 0)));
+        if version < MIN_CODEX_VERSION {
+            return Err(crate::error::backend_version_unsupported(
+                "codex", "0.180.0", found,
+            ));
+        }
         self.send(json!({"method":"initialized"})).await?;
         let account = self
             .call("account/read", json!({"refreshToken":false}))
