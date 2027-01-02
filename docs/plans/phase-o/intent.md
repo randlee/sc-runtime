@@ -2,7 +2,7 @@
 
 Add two more sc-ai backends, each driven as a child process through sc-invoke session mode, the way the Codex adapter is:
 
-- **Claude Code** (ANC-001, ANC-002, ANC-005): `claude -p` with stream-json input and output. Only documented interfaces are used: no control_request protocol.
+- **Claude Code** (ANC-001, ANC-002, ANC-005): `claude -p` with stream-json input and output. Only documented interfaces are used; the one control exchange is the can_use_tool control_request answered by its control_response (ANC-002 v2, D28); no other control message is sent or handled.
 - **pi_agent_rust** (ANC-007): `pi --mode rpc`, streaming over stdin and stdout, with no Cargo dependency on it. TypeScript pi comes later, after this adapter is tested.
 
 Across backends:

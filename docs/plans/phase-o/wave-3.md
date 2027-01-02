@@ -415,8 +415,7 @@ differ from the user's own sandbox setting. (b) `auto` approves every tool call 
 commands and file writes; use it in a workspace you trust. (c) The mode applies to new and resumed
 sessions and is read at daemon start, so restart after editing. (d) The override
 `--ai-profile-permission PROFILE=ask|auto` for one run of the daemon, with an example command, and the
-error for a bad value. Include the same JSON example as `template/README.md` 2.3 (byte-identical
-block; reviewers diff it).
+error for a bad value. Show a profile JSON example with the `permission` field (the README 2.3 example may differ in surrounding keys).
 
 **5. Add the Claude Code and pi backends.** For an existing generated app: re-generate the ai sibling
 as phase-n.md does and port `crates/daemon/src/ai.rs` changes: the `adapters()` function and the
@@ -488,8 +487,6 @@ for b in re.findall(r"```json\n(.*?)```", t, re.S): json.loads(b)
 PY
 ```
 
-The README and guide profile blocks are byte-identical; the dev confirms with a one-line diff of the
-two extracted blocks and pastes the result on the bead.
 
 ## 4. Live-run evidence (o-12, template-ai-backends)
 
@@ -521,8 +518,8 @@ A failing row leaves o-12 open and pyr files a fix bead against o-8 or o-9.
 | W3-C6 | `compose` splits into `compose` and `compose_with(adapters)`; `adapters()`, `load_ai_config` and `collect_overrides` are separate functions so tests need no process, network or environment |
 | W3-C7 | The child-launch observation is `FixtureAdapter::bindings()` in the sqlite test, synchronized by `send` returning |
 | W3-C8 | ai=false checks scan generated text files for an exact token list; existing lock-file and key checks stay |
-| W3-C9 | Guide: 8 sections, fixed headings, breaking items first; minimum versions stated only there; profile JSON block byte-identical to the README's |
-| W3-C10 | Live evidence is one markdown record with scenarios L1-L13, not a script or CI lane |
+| W3-C9 | Guide: 8 sections, fixed headings, breaking items first; minimum versions stated only there; profile JSON example shows the permission field |
+| W3-C10 | Live evidence is one markdown record with the 8 rows of section 4 (D47), not a script or CI lane |
 | W3-C11 | `ProfileView` gains no `permission` field; the panel is untouched |
 | W3-C12 | No Cargo, workspace.template.toml, or CI matrix change in wave 3 |
 

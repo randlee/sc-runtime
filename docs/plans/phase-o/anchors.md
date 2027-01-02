@@ -46,7 +46,7 @@ Summary: documented Claude interfaces plus the can_use_tool approval exchange
 
 Scope: beads touching crates/sc-ai/src/claude/**
 
-Deterministic check to pair with the development gate: grep -rn 'control_request\|control_response' crates/sc-ai/src returns nothing
+Deterministic check to pair with the development gate: `grep -rn 'can_use_tool' crates/sc-ai/src/claude` matches, and `grep -rnE '"subtype": *"(interrupt|initialize|set_permission_mode|set_model|mcp_message)"' crates/sc-ai/src` returns nothing (no other control request is sent or handled).
 
 ## ANC-003
 

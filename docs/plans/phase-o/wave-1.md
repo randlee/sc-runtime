@@ -1,7 +1,7 @@
 # Phase O, wave 1 design
 
 Status: draft for the wave-1 cut. Inputs: `plan.toml` (wave 1 tracks),
-`decisions.md` (D1-D30), `anchors.md`, the records each track lists, and the code
+`decisions.md` (D1-D48), `anchors.md`, the records each track lists, and the code
 at `origin/develop` c600f85.
 
 Conventions: `[REQ-...]` names the records an item satisfies; `Dn` names a
