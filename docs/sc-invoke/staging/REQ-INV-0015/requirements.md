@@ -1,9 +1,9 @@
 # Requirement: Session termination and reaping
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-31
-**Last Updated:** 2026-12-31
+**Last Updated:** 2027-01-01
 **Owner:** sc-runtime maintainers
 
 ---
@@ -15,7 +15,7 @@
 ### Requirement Statement
 
 **MUST statements:**
-- The `Session` supervisor MUST select its next event from cancellation, child exit, and the drop-notify channel without polling.
+- The `Session` supervisor MUST select its next event from cancellation, an explicit `Session::terminate` call, child exit, and the drop-notify channel without polling.
 - On cancellation or drop of a `Session`, its termination path MUST kill its Unix process group or Windows job object, including when drop occurs without an async runtime.
 - After that kill step, the `Session` termination path MUST reap its child within 5 seconds, using a bounded blocking wait when drop occurs without an async runtime.
 
@@ -25,7 +25,7 @@
 
 ### Rationale
 
-Long-lived sessions end through explicit cancellation, child exit, or ownership release. An event-driven supervisor owns the process-tree cleanup so releasing the handle does not leave a running child behind. This record concerns the concrete Session API; REQ-INV-0007 governs one-shot invocation.
+Long-lived sessions end through explicit cancellation, an explicit `Session::terminate` call, child exit, or ownership release. `Session::terminate` sends SIGTERM to the session's process group on Unix, or CTRL_BREAK_EVENT to it on Windows, and never a hard kill; the session then ends the way it does on child exit. An event-driven supervisor owns the process-tree cleanup so releasing the handle does not leave a running child behind. This record concerns the concrete Session API; REQ-INV-0007 governs one-shot invocation.
 
 ### Success Criteria
 
@@ -33,3 +33,8 @@ Long-lived sessions end through explicit cancellation, child exit, or ownership 
 - Drive supervisor events with controlled inputs and confirm the child-exit path completes without polling.
 - Exercise drop outside an async runtime: start_kill initiates termination and the bounded blocking wait reaps the child within the 5-second grace.
 - Advance a controlled clock while a session awaits input; no implicit deadline ends the child.
+- Call `Session::terminate` on a session whose child traps SIGTERM, writes a marker and exits; confirm the session reads the marker to end of file.
+
+### Related Documents
+
+- Amendment 0.2.0 (2027-01-01): added `Session::terminate` as a session end path, per phase-o decisions D22 and D27 (REQ-AI-0038 allows only SIGINT/SIGTERM to stop claude).

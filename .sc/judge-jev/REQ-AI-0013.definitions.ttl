@@ -1,0 +1,9 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# REQ-AI-0013 (phase-o architect decision D5)
+d:req-ai-0013-ai-error-catalog a jj:Definition ; jj:term "AI error catalog" ;
+    jj:text "The eight sc-ai error codes this record requires (other records add further sc-ai codes): `AI.BACKEND_UNAVAILABLE`, `AI.MODEL_MISSING`, `AI.CODEX_UNAUTHENTICATED`, `AI.CLAUDE_UNAUTHENTICATED`, `AI.WORKSPACE_REFUSED`, `AI.OUTCOME_UNKNOWN`, `AI.BACKPRESSURE` and `AI.CONFLICT`." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0013/requirements.md" ; jj:attachedTo a:req-ai-0013-ai-error-catalog-1 .
+a:req-ai-0013-ai-error-catalog-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0013> .

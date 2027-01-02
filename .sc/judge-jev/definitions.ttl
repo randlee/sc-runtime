@@ -260,3 +260,33 @@ a:req-run-0356-db-backed-layout-r356 a jj:Attachment ; jj:record <urn:raptor:rep
 d:req-run-0356-shared-database-handle a jj:Definition ; jj:term "shared database handle" ; jj:text "The one database connection pool that a `Stores` value already holds and that its service functions use." ;
     jj:source "template/crates/service/src" ; jj:attachedTo a:req-run-0356-shared-database-handle-r356 .
 a:req-run-0356-shared-database-handle-r356 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0356> .
+
+# REQ-AI-0037
+d:req-ai-0037-native-session-id a jj:Definition ; jj:term "native session id" ; jj:text "The session or thread identifier a backend (Claude, pi_agent_rust or Codex) uses for an sc-ai session; sc-ai stores it as `native_ref` on the session." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0037/requirements.md" ; jj:attachedTo a:req-ai-0037-native-session-id-ai37 .
+a:req-ai-0037-native-session-id-ai37 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0037> .
+
+# REQ-AI-0039
+d:req-ai-0039-sc-invoke-session-mode a jj:Definition ; jj:term "`sc-invoke` session mode" ; jj:text "The sc-invoke mode that launches a long-running child process, keeps its stdin and stdout open for the caller, and cancels and reaps it." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0017/requirements.md" ; jj:attachedTo a:req-ai-0039-sc-invoke-session-mode-ai39 .
+a:req-ai-0039-sc-invoke-session-mode-ai39 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0039> .
+d:req-ai-0039-backend-adapter a jj:Definition ; jj:term "backend adapter" ; jj:text "The sc-ai component that connects sc-ai sessions to one agent backend, such as Claude, Codex or pi_agent_rust." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0017/requirements.md" ; jj:attachedTo a:req-ai-0039-backend-adapter-ai39 .
+a:req-ai-0039-backend-adapter-ai39 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0039> .
+d:req-ai-0039-pi-mode-rpc a jj:Definition ; jj:term "`pi --mode rpc`" ; jj:text "The pi_agent_rust command-line program run in RPC mode, in which it reads JSON requests on stdin and streams JSON responses and events on stdout." ;
+    jj:source "ANC-007" ; jj:attachedTo a:req-ai-0039-pi-mode-rpc-ai39 .
+a:req-ai-0039-pi-mode-rpc-ai39 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0039> .
+
+# REQ-AI-0040
+d:req-ai-0040-claude-code-run a jj:Definition ; jj:term "Claude Code run" ; jj:text "One execution of the `claude` command-line program that sc-ai starts through its Claude Code adapter to carry out an AI request." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0040/requirements.md" ; jj:attachedTo a:req-ai-0040-claude-code-run-ai40 .
+a:req-ai-0040-claude-code-run-ai40 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0040> .
+d:req-ai-0040-typed-ai-error a jj:Definition ; jj:term "typed AI error" ; jj:text "An sc-ai error value declared with the sc-error `error_codes!` macro, carrying a distinct wire code that begins with `AI.`." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0040/requirements.md" ; jj:attachedTo a:req-ai-0040-typed-ai-error-ai40 .
+a:req-ai-0040-typed-ai-error-ai40 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0040> .
+d:req-ai-0040-api-key-authentication a jj:Definition ; jj:term "API-key authentication" ; jj:text "Claude Code signed in by an Anthropic API key rather than by a Claude account login." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0040/requirements.md" ; jj:attachedTo a:req-ai-0040-api-key-authentication-ai40 .
+a:req-ai-0040-api-key-authentication-ai40 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0040> .
+d:req-ai-0040-login-authentication a jj:Definition ; jj:term "login authentication" ; jj:text "Claude Code signed in by logging in to a Claude account rather than by an API key." ;
+    jj:source "docs/sc-ai/staging/REQ-AI-0040/requirements.md" ; jj:attachedTo a:req-ai-0040-login-authentication-ai40 .
+a:req-ai-0040-login-authentication-ai40 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0040> .

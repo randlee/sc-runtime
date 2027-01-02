@@ -1,0 +1,93 @@
+formula = "hexide-wave-end"
+description = "Review, triage and report a frozen wave; the next wave's devs never wait on it."
+version = 4
+type = "workflow"
+
+[[steps]]
+id = "hexide_wave_review_1"
+title = "hexide-wave-review"
+description = """
+Assignee: run-lead (phase lead). Mode: conservative.
+Use scope and reduction targets from the pour; preserve the selected mode.Base commit: c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b. Report bead: quality_wave_review.
+"""
+assignee = "run-lead"
+labels = ["stage:review", "phase-o"]
+[steps.metadata]
+phase = "o"
+branch = "integrate/phase-o"
+template = "references/review-assignment.xml.j2"
+dev_beads = ["run-phase-o.waves-wave_3.1", "run-phase-o.waves-wave_3.2", "run-phase-o.waves-wave_3.3"]
+phase_lead = "run-lead"
+report = "wave-3/hexide_wave_review_1.json"
+mode = "conservative"
+scope = ["sc-ai", "template", "docs"]
+reduce = []
+hexide_root = "/Users/randlee/github/sc-runtime"
+records_root = "/Users/randlee/github/sc-runtime/docs"
+base_commit = "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b"
+frozen_commit = ""
+report_bead = "quality_wave_review"
+
+[[steps]]
+id = "quality_wave_review"
+title = "quality-wave-review"
+description = """
+Assignee: run-qa. Wave: 3. Mode: conservative.
+Base commit: c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b. Frozen commit: . Report bead: quality_wave_review.
+"""
+assignee = "run-qa"
+labels = ["stage:qa", "phase-o"]
+[steps.metadata]
+phase = "o"
+branch = "integrate/phase-o"
+template = "references/quality-wave-review-assignment.xml.j2"
+dev_beads = ["run-phase-o.waves-wave_3.1", "run-phase-o.waves-wave_3.2", "run-phase-o.waves-wave_3.3"]
+phase_lead = "run-lead"
+reviewers = []
+report = "wave-3/quality_wave_review.json"
+wave_end_role = "quality-wave-review"
+wave = "3"
+mode = "conservative"
+base_commit = "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b"
+frozen_commit = ""
+report_bead = "quality_wave_review"
+
+[[steps]]
+id = "hexide_wave_triage"
+title = "hexide-wave-triage"
+description = """
+Assignee: hex-arch-3 (hexide-bd-architect).
+Base commit: c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b. Frozen commit: . Report bead: quality_wave_review.
+"""
+assignee = "hex-arch-3"
+labels = ["stage:triage", "phase-o"]
+needs = ["hexide_wave_review_1", "quality_wave_review"]
+[steps.metadata]
+phase = "o"
+branch = "integrate/phase-o"
+template = "references/architect-triage-assignment.xml.j2"
+dev_beads = ["run-phase-o.waves-wave_3.1", "run-phase-o.waves-wave_3.2", "run-phase-o.waves-wave_3.3"]
+phase_lead = "run-lead"
+report = "wave-3/architect.json"
+report_requires = ["triage", "overages", "limit_changes", "summary"]
+wave_end_role = "triage"
+mode = "conservative"
+base_commit = "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b"
+frozen_commit = ""
+report_bead = "quality_wave_review"
+
+[[steps]]
+id = "hexide_wave_report"
+title = "hexide-wave-report"
+description = """
+Assignee: run-lead (phase lead). Render, commit and PR the phase-o wave 3 hexide-review report per references/land-assignment.xml.j2.
+"""
+assignee = "run-lead"
+labels = ["stage:land", "phase-o"]
+needs = ["hexide_wave_triage"]
+[steps.metadata]
+phase = "o"
+branch = "integrate/phase-o"
+template = "references/land-assignment.xml.j2"
+wave = "3"
+report_pr = ["wave-3/hexide_wave_review_1.json", "wave-3/quality_wave_review.json", "wave-3/architect.json", "hexide-wave-3-report.html"]

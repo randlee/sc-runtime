@@ -1,0 +1,123 @@
+formula = "hexide-phase-end"
+description = "Phase landing, reviews and stop for o."
+version = 2
+type = "workflow"
+
+[[steps]]
+id = "land_stack"
+title = "Land stack"
+assignee = "run-lead"
+labels = ["stage:land", "phase-o"]
+[steps.metadata]
+phase = "o"
+template = "references/land-assignment.xml.j2"
+branch = "integrate/phase-o"
+final_wave_beads = ["run-phase-o.waves-wave_3.wave_end-hexide_wave_report"]
+
+[[steps]]
+id = "create_pr"
+title = "Open phase PR"
+assignee = "run-lead"
+labels = ["stage:land", "phase-o"]
+needs = ["land_stack"]
+[steps.metadata]
+phase = "o"
+template = "references/land-assignment.xml.j2"
+branch = "integrate/phase-o"
+base = "develop"
+
+[[steps]]
+id = "phase_review"
+title = "Phase-end review"
+assignee = "run-qa"
+labels = ["stage:qa", "phase-o"]
+needs = ["create_pr"]
+[steps.metadata]
+phase = "o"
+template = "references/quality-wave-review-assignment.xml.j2"
+base_commit = "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b"
+branch = "integrate/phase-o"
+report_bead = ""
+reviewers = []
+phase_lead = "run-lead"
+
+[[steps]]
+id = "findings_audit"
+title = "Findings audit"
+assignee = "run-qa"
+labels = ["stage:findings-audit", "phase-o"]
+needs = ["create_pr"]
+[steps.metadata]
+phase = "o"
+template = "references/findings-audit-assignment.xml.j2"
+phase_lead = "run-lead"
+integration_branch = "integrate/phase-o"
+
+[[steps]]
+id = "architect_final_review"
+title = "Architect final review"
+assignee = "hex-arch-3"
+labels = ["stage:triage", "phase-o"]
+needs = ["create_pr"]
+[steps.metadata]
+phase = "o"
+template = "references/architect-final-review-assignment.xml.j2"
+base_commit = "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b"
+branch = "integrate/phase-o"
+report_bead = ""
+phase_lead = "run-lead"
+
+[[steps]]
+id = "fixes_re_review"
+title = "Re-review integration fixes"
+assignee = "run-qa"
+labels = ["stage:qa", "phase-o"]
+needs = ["phase_review", "findings_audit", "architect_final_review"]
+[steps.metadata]
+phase = "o"
+template = "references/quality-wave-review-assignment.xml.j2"
+base_commit = "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b"
+branch = "integrate/phase-o"
+report_bead = ""
+reviewers = []
+phase_lead = "run-lead"
+
+[[steps]]
+id = "hexide_retrospective"
+title = "Hexide retrospective"
+assignee = "hex-arch-3"
+labels = ["stage:review", "phase-o"]
+needs = ["phase_review", "findings_audit", "architect_final_review"]
+[steps.metadata]
+phase = "o"
+template = "references/hexide-retrospective-assignment.xml.j2"
+action = "phase_report"
+phase_lead = "run-lead"
+hexide_bd_repo = ""
+report = "retrospective.json"
+report_requires = ["retrospective", "summary"]
+report_files = ["wave-1/architect.json", "wave-2/architect.json", "wave-3/architect.json"]
+report_pr = ["retrospective.json", "index.html"]
+
+[[steps]]
+id = "complete_pr"
+title = "Complete PR to base"
+assignee = "run-lead"
+labels = ["stage:land", "phase-o"]
+needs = ["fixes_re_review", "hexide_retrospective"]
+[steps.metadata]
+phase = "o"
+template = "references/land-assignment.xml.j2"
+branch = "integrate/phase-o"
+base = "develop"
+
+[[steps]]
+id = "stop_phase"
+title = "Stop phase"
+assignee = "run-lead"
+labels = ["stage:land", "phase-o"]
+needs = ["complete_pr"]
+[steps.metadata]
+phase = "o"
+template = "references/land-assignment.xml.j2"
+branch = "integrate/phase-o"

@@ -1,0 +1,15 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:req-ai-0036-backend-harness> a jj:Definition ; jj:term "backend harness" ; jj:text "One of the agent programs a profile can name as its backend: Codex, Claude Code or pi_agent_rust." ; jj:source "docs/plans/phase-o (ANC-004)" ; jj:attachedTo <urn:judge-jev:attachment:req-ai-0036-backend-harness> .
+<urn:judge-jev:attachment:req-ai-0036-backend-harness> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:definition:req-ai-0036-permission-mode> a jj:Definition ; jj:term "permission mode" ; jj:text "The setting that decides whether a backend harness asks a human before running a tool call." ; jj:source "docs/plans/phase-o (ANC-004)" ; jj:attachedTo <urn:judge-jev:attachment:req-ai-0036-permission-mode> .
+<urn:judge-jev:attachment:req-ai-0036-permission-mode> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:definition:req-ai-0036-sc-config-variable> a jj:Definition ; jj:term "sc-config variable" ; jj:text "A named configuration value loaded through sc-config that persists across sessions." ; jj:source "docs/plans/phase-o (ANC-004)" ; jj:attachedTo <urn:judge-jev:attachment:req-ai-0036-sc-config-variable> .
+<urn:judge-jev:attachment:req-ai-0036-sc-config-variable> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:definition:req-ai-0036-ask-mode> a jj:Definition ; jj:term "ask mode" ; jj:text "The permission mode in which each tool call waits for a human decision given through an approval." ; jj:source "docs/plans/phase-o (ANC-004)" ; jj:attachedTo <urn:judge-jev:attachment:req-ai-0036-ask-mode> .
+<urn:judge-jev:attachment:req-ai-0036-ask-mode> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:definition:req-ai-0036-auto-approve-mode> a jj:Definition ; jj:term "auto-approve mode" ; jj:text "The permission mode in which no tool call waits for a human decision." ; jj:source "docs/plans/phase-o (ANC-004)" ; jj:attachedTo <urn:judge-jev:attachment:req-ai-0036-auto-approve-mode> .
+<urn:judge-jev:attachment:req-ai-0036-auto-approve-mode> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:attachment:req-ai-0036-session> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n-ai-144> ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:attachment:req-ai-0036-sc-config> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n-ai-138> ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .
+<urn:judge-jev:attachment:req-ai-0036-approval> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n-ai-63> ; jj:record <urn:raptor:repo:sc-runtime#REQ-AI-0036> .

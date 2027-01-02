@@ -1,9 +1,9 @@
 # Requirement: Standard crates, used the documented way
 
 **Status:** Active  
-**Version:** 1.6.0
+**Version:** 1.7.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-31
+**Last Updated:** 2027-01-01
 **Owner:** Rand Lee  
 
 ---
@@ -21,6 +21,8 @@ Amended 2026-12-27 (phase-m, architect decision D47): a row is added for JSON pa
 Amended 2026-12-27 (phase-m P6, architect decision D56): a row is added for JSON Schema validation in sc-error-ts tests (`ajv` 8, a development dependency only).
 
 Amended 2026-12-31 (phase-n D14, D1, D3): rows are added for the AI panel (`@nuxt/ui` `>=4.7.0` with Tailwind and `vue-router`, loaded only by the `./ai` entry point of `@synaptic-canvas/runtime-ui`) and for `.env` parsing in `sc-config` (`dotenvy`, minimum version only).
+
+Amended 2027-01-01 (phase-o architect decision D3 (pyr)): a row is added for ULID generation for sc-ai native session ids (REQ-AI-0037) (`ulid`, minimum version only).
 
 The chosen crates are:
 
@@ -43,6 +45,7 @@ The chosen crates are:
 | JSON Schema validation in sc-error-ts tests (dev only) | `ajv` 8 |
 | AI panel UI components | `@nuxt/ui` `>=4.7.0`, with Tailwind and `vue-router` |
 | `.env` parsing in `sc-config` | `dotenvy` |
+| ULID generation for sc-ai native session ids (REQ-AI-0037) | `ulid` |
 
 **MUST statements:**
 
