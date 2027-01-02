@@ -1,7 +1,7 @@
 # Requirement: Standard crates, used the documented way
 
 **Status:** Active  
-**Version:** 1.7.0
+**Version:** 1.8.0
 **Created:** 2026-09-19  
 **Last Updated:** 2027-01-01
 **Owner:** Rand Lee  
@@ -23,6 +23,8 @@ Amended 2026-12-27 (phase-m P6, architect decision D56): a row is added for JSON
 Amended 2026-12-31 (phase-n D14, D1, D3): rows are added for the AI panel (`@nuxt/ui` `>=4.7.0` with Tailwind and `vue-router`, loaded only by the `./ai` entry point of `@synaptic-canvas/runtime-ui`) and for `.env` parsing in `sc-config` (`dotenvy`, minimum version only).
 
 Amended 2027-01-01 (phase-o architect decision D3 (pyr)): a row is added for ULID generation for sc-ai native session ids (REQ-AI-0037) (`ulid`, minimum version only).
+
+Amended 2027-01-01 (phase-o sprint o-2, architect decision D39: Windows process group only for session spawns): a row is added for Windows process groups in `sc-invoke` (`windows` `>=0.62`, target `cfg(windows)` only, minimum version only).
 
 The chosen crates are:
 
@@ -46,6 +48,7 @@ The chosen crates are:
 | AI panel UI components | `@nuxt/ui` `>=4.7.0`, with Tailwind and `vue-router` |
 | `.env` parsing in `sc-config` | `dotenvy` |
 | ULID generation for sc-ai native session ids (REQ-AI-0037) | `ulid` |
+| Windows process groups for session spawns in `sc-invoke` (target `cfg(windows)` only) | `windows` `>=0.62` (features `Win32_System_Console`, `Win32_System_Threading`) |
 
 **MUST statements:**
 
