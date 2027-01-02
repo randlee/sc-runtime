@@ -5,7 +5,8 @@ Status: incomplete. o-12 remains open. These are author observations by
 
 Run date: 2027-01-02 UTC. Code revision:
 `23981097914a57ec94f80b02de5816ed59494f6f`.
-Wave base: `b42dbae05ebe5868df08dfc992a136df43de2e67`.
+Candidate parent: `58b822b73758f651186783941d6793147bfc30d6`.
+Containing wave merge: `b42dbae05ebe5868df08dfc992a136df43de2e67`.
 The local `origin/integrate/phase-o` ref at the run was
 `2aef765e4d08bb58c049ae66cc313fdb572b570a`.
 Host: macOS 27.2.1 (26B131), arm64. Fixture: `sqlite-ai`, rendered from
@@ -85,3 +86,10 @@ CLI /Users/randlee/github/sc-runtime-worktrees/runs-phase-o-gen-path/target/gene
 {"session_id":1,"seq":11,"run_id":3,"at_ms":1798862130869,"kind":"outcome_unknown"}
 DAEMON EXIT 0
 ```
+
+Independent implementation verification by `apyr@run` passed at clean detached
+`b42dbae05ebe5868df08dfc992a136df43de2e67`, which contains the implementation
+commit `2398109`: daemon AI units 14/14, SQLite integration 3/3, AI-on/off
+renders 2/2, UI units 17/17, and Tool-label browser test 1/1 (37/37 total).
+The README block matched the plan verbatim. This verification included no
+live provider runs; the live-row statuses above remain unchanged.
