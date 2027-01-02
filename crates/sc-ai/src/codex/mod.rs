@@ -2,7 +2,10 @@
 mod actor;
 mod wire;
 
-use crate::{AiAdapter, Capabilities, Opened, Profile, SessionBinding};
+/// Lowest Codex app-server version supported by this adapter.
+pub const MIN_CODEX_VERSION: (u32, u32, u32) = (0, 180, 0);
+
+use crate::{AiAdapter, Capabilities, Opened, PermissionMode, Profile, SessionBinding};
 use async_trait::async_trait;
 use sc_error::Error;
 use tokio_util::sync::CancellationToken;
@@ -70,6 +73,13 @@ async fn open_with_close(
     if let Some(model) = binding.profile.model {
         params["model"] = model.into();
     }
+    match binding.profile.permission {
+        PermissionMode::Ask => params["approvalPolicy"] = "on-request".into(),
+        PermissionMode::Auto => {
+            params["approvalPolicy"] = "never".into();
+            params["sandbox"] = "workspace-write".into();
+        }
+    }
     let result = wire.call(method, params).await.and_then(|response| {
         response["thread"]["id"]
             .as_str()
@@ -79,7 +89,12 @@ async fn open_with_close(
     match result {
         Ok(thread) => Ok(Opened {
             native_ref: Some(thread.clone()),
-            handle: Box::new(actor::spawn(wire, thread, cancel)),
+            handle: Box::new(actor::spawn(
+                wire,
+                thread,
+                cancel,
+                binding.profile.permission,
+            )),
         }),
         Err(error) => Err(match close(&mut wire).await {
             Ok(()) => error,

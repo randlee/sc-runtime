@@ -1,8 +1,8 @@
 use super::{unavailable, wire::Wire};
 use crate::adapter::bounded;
 use crate::{
-    AiSessionHandle, ApprovalKind, ApprovalResolution, BackendEvent, Decision, EventSink, RunId,
-    RunOutcome, RunStart,
+    AiSessionHandle, ApprovalKind, ApprovalResolution, BackendEvent, Decision, EventSink,
+    PermissionMode, RunId, RunOutcome, RunStart,
 };
 use async_trait::async_trait;
 use sc_error::Error;
@@ -28,12 +28,18 @@ struct Handle {
     cancel: CancellationToken,
     task: Option<JoinHandle<Result<(), Error>>>,
 }
-pub(super) fn spawn(wire: Wire, thread: String, cancel: CancellationToken) -> impl AiSessionHandle {
+pub(super) fn spawn(
+    wire: Wire,
+    thread: String,
+    cancel: CancellationToken,
+    permission: PermissionMode,
+) -> impl AiSessionHandle {
     static GENERATION: AtomicU64 = AtomicU64::new(0);
     let (tx, rx) = mpsc::channel(16);
     let actor = Actor {
         wire,
         thread,
+        permission,
         generation: GENERATION.fetch_add(1, Ordering::Relaxed),
         route_id: 0,
         active: None,
@@ -99,6 +105,7 @@ struct Route {
 struct Actor {
     wire: Wire,
     thread: String,
+    permission: PermissionMode,
     generation: u64,
     route_id: u64,
     active: Option<Active>,
@@ -302,22 +309,31 @@ impl Actor {
             "item/fileChange/requestApproval" => ApprovalKind::FileChange,
             _ => return self.wire.reject(id).await,
         };
-        let active = self.active.as_mut().filter(|a| {
+        let active_is_current = self.active.as_ref().is_some_and(|a| {
             params["threadId"] == self.thread
                 && a.turn
                     .as_deref()
                     .is_some_and(|turn| params["turnId"] == turn)
         });
-        let Some(active) = active else {
+        if !active_is_current {
             return self.wire.reject(id).await;
-        };
+        }
         let Some(item) = params["itemId"].as_str() else {
             return self.wire.reject(id).await;
         };
-        if active.finished_tools.contains(item)
+        if self
+            .active
+            .as_ref()
+            .is_some_and(|active| active.finished_tools.contains(item))
             || self.routes.values().any(|route| route.request == id)
         {
             return Ok(());
+        }
+        if self.permission == PermissionMode::Auto {
+            return self
+                .wire
+                .send(json!({"id":id,"result":{"decision":"accept"}}))
+                .await;
         }
         self.route_id += 1;
         let token = format!("{}:{}", self.generation, self.route_id);
@@ -325,6 +341,9 @@ impl Actor {
             .as_str()
             .or_else(|| params["reason"].as_str())
             .unwrap_or("Codex requests approval");
+        let Some(active) = &self.active else {
+            return self.wire.reject(id).await;
+        };
         active.sink.send(BackendEvent::ApprovalRequested {
             native_request: token.clone(),
             kind,
