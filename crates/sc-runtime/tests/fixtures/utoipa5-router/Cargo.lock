@@ -955,6 +955,7 @@ dependencies = [
  "sc-error",
  "sc-observability-types",
  "sc-transport",
+ "schemars",
  "serde",
  "tokio",
  "tokio-util",
