@@ -285,123 +285,61 @@ async fn spawn_and_pre_cancel_fail_without_successful_output() {
         codes::CANCELLED
     );
 }
-// The child points its stdout and stderr at FIFOs the test reads, then forks;
-// the grandchild inherits both. Each stream reaches EOF only once every holder
-// has exited. Both processes then block reading a FIFO the test holds open.
 #[cfg(unix)]
-struct Tree {
-    task: tokio::task::JoinHandle<Result<Vec<Value>, sc_error::Error>>,
-    child: u32,
-    streams: [std::thread::JoinHandle<()>; 2],
-    _hold: std::fs::File,
-    _dir: tempfile::TempDir,
-}
+#[path = "support/tree.rs"]
+mod tree;
+
 #[cfg(unix)]
-async fn running_tree(timeout: Duration, cancel: CancellationToken) -> Tree {
-    use std::io::{BufRead, Read};
-    let dir = tempfile::tempdir().unwrap();
-    let fifo = |name: &str| {
-        let path = dir.path().join(name);
-        let environment = hexide_testing::declared_env(&["PATH"]);
-        let mut command = hexide_testing::child("mkfifo", &environment);
-        command.arg(&path);
-        assert!(
-            hexide_testing::output_guarded(command, &"create FIFO")
-                .status
-                .success()
-        );
-        path
-    };
-    let (out, err, hold) = (fifo("out"), fifo("err"), fifo("hold"));
-    // Read-write open never blocks, so the test is a writer before the child reads.
-    let hold_file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(&hold)
-        .unwrap();
-    let mut j = job(
-        "import os,sys\nfor fd,path in ((1,sys.argv[1]),(2,sys.argv[2])):\n f=os.open(path,os.O_WRONLY); os.dup2(f,fd); os.close(f)\nh=os.open(sys.argv[3],os.O_RDONLY)\nr,w=os.pipe()\npid=os.fork()\nif pid == 0:\n os.close(r); os.write(w,b'R'); os.close(w); os.read(h,1)\nelse:\n os.close(w); assert os.read(r,1)==b'R'; os.close(r); os.write(1,f'{os.getpid()} {pid}\\n'.encode()); os.read(h,1)",
-    );
-    for path in [&out, &err, &hold] {
-        j.spec["argv"].as_array_mut().unwrap().push(json!(path));
-    }
-    j.timeout = timeout;
-    let task = tokio::spawn(async move {
-        ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), cancel)
-            .await
-    });
-    // Opening a FIFO for reading blocks until the child opens it for writing.
-    let (ids, ready) = tokio::sync::oneshot::channel();
-    let stdout = std::thread::spawn(move || {
-        let mut reader = std::io::BufReader::new(std::fs::File::open(out).unwrap());
-        let mut line = String::new();
-        reader.read_line(&mut line).unwrap();
-        ids.send(line).unwrap();
-        let mut rest = Vec::new();
-        reader.read_to_end(&mut rest).unwrap();
-        assert!(rest.is_empty());
-    });
-    let stderr = std::thread::spawn(move || {
-        let mut rest = Vec::new();
-        std::fs::File::open(err)
-            .unwrap()
-            .read_to_end(&mut rest)
-            .unwrap();
-    });
-    let line = ready.await.unwrap();
-    let pids: Vec<u32> = line
-        .split_whitespace()
-        .map(|p| p.parse().unwrap())
-        .collect();
-    assert!(pids.len() == 2 && pids[0] > 0 && pids[1] > 0 && pids[0] != pids[1]);
-    assert!(exists(pids[0]));
-    Tree {
-        task,
-        child: pids[0],
-        streams: [stdout, stderr],
-        _hold: hold_file,
-        _dir: dir,
-    }
-}
-#[cfg(unix)]
-fn exists(pid: u32) -> bool {
-    let environment = hexide_testing::declared_env(&["PATH"]);
-    let mut command = hexide_testing::child("kill", &environment);
-    command.args(["-0", &pid.to_string()]);
-    hexide_testing::output_guarded(command, &"process existence")
-        .status
-        .success()
-}
-// Both inherited streams reach EOF: the grandchild and the child have exited.
-#[cfg(unix)]
-async fn streams_closed(streams: [std::thread::JoinHandle<()>; 2]) {
-    tokio::task::spawn_blocking(move || {
-        for stream in streams {
-            stream.join().unwrap();
-        }
+async fn running_tree(cancel: CancellationToken) -> tree::Tree {
+    tree::start(hexide_testing::HANG_GUARD, |job| {
+        tokio::spawn(async move {
+            ProcessInvoker
+                .invoke(&job, &Value::Null, &Env::new(), cancel)
+                .await
+        })
     })
     .await
-    .unwrap();
 }
+
+#[tokio::test]
+async fn registry_process_invocation_enforces_job_timeout() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut registry = Invokers::new();
+    registry.register(Box::new(ProcessInvoker)).unwrap();
+    // Both ends stay open with no sender. Even expiry before Python starts
+    // is valid here: the controlled supervisor test covers a ready tree.
+    let mut blocked = job("import socket; reader, writer = socket.socketpair(); reader.recv(1)");
+    blocked.timeout = Duration::from_millis(1);
+    let error = registry
+        .invoke(
+            &blocked,
+            &Value::Null,
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), codes::TIMED_OUT);
+}
+
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
     let _guard = hexide_testing::HangGuard::new();
     let cancel = CancellationToken::new();
-    let tree = running_tree(hexide_testing::HANG_GUARD, cancel.clone()).await;
+    let tree = running_tree(cancel.clone()).await;
     cancel.cancel();
     assert_eq!(
         tree.task.await.unwrap().unwrap_err().code(),
         codes::CANCELLED
     );
-    streams_closed(tree.streams).await;
-    assert!(!exists(tree.child));
+    tree::streams_closed(tree.streams).await;
+    assert!(!tree::exists(tree.child));
 
-    let tree = running_tree(hexide_testing::HANG_GUARD, CancellationToken::new()).await;
+    let tree = running_tree(CancellationToken::new()).await;
     tree.task.abort();
     assert!(tree.task.await.unwrap_err().is_cancelled());
-    streams_closed(tree.streams).await;
+    tree::streams_closed(tree.streams).await;
 }
 #[cfg(unix)]
 #[tokio::test]
