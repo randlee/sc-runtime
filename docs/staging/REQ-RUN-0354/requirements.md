@@ -1,9 +1,9 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
 **Status:** Active  
-**Version:** 1.9.0
+**Version:** 1.10.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2027-01-01
 **Owner:** Rand Lee  
 
 ---
@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of the rendered workspace. Amended 2026-12-27 (owner, phase-m, ANC-003, ANC-005): service functions return `sc_error::Error`, so `service` depends on `sc-error` directly; sc-runtime does not re-export it. Amended 2026-12-27 (architect ruling pyr under ANC-005, REQ-RUN-0713): every generated crate that defines an error type or has a fallible public function lists `sc-error` directly: `api-types`, `schema`, each store, the adaptor, `service`, `daemon` and `cli`; `desktop` has neither and does not. Amended 2026-12-27 (phase-m, ANC-010, REQ-RUN-0709): `cli` also lists the extension module `sc-error-cli`, through which it maps a failure to its exit code and stderr output. Amended 2026-12-27 (phase-m pass 4, decision D38): `service` keeps its `sc-command` edge only when `script_endpoints` is true, because only its script code uses an `sc-command` item other than `OpError`. The dependency table:
+This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of the rendered workspace. Amended 2026-12-27 (owner, phase-m, ANC-003, ANC-005): service functions return `sc_error::Error`, so `service` depends on `sc-error` directly; sc-runtime does not re-export it. Amended 2026-12-27 (architect ruling pyr under ANC-005, REQ-RUN-0713): every generated crate that defines an error type or has a fallible public function lists `sc-error` directly: `api-types`, `schema`, each store, the adaptor, `service`, `daemon` and `cli`; `desktop` has neither and does not. Amended 2026-12-27 (phase-m, ANC-010, REQ-RUN-0709): `cli` also lists the extension module `sc-error-cli`, through which it maps a failure to its exit code and stderr output. Amended 2026-12-27 (phase-m pass 4, decision D38): `service` keeps its `sc-command` edge only when `script_endpoints` is true, because only its script code uses an `sc-command` item other than `OpError`. Amended 2027-01-01 (bead run-phase-o.2, records follow the template): when `ai` is true, `daemon` declares `sc-ai` as an optional dependency enabled by its `ai` feature. The dependency table:
 
 | Crate | Required dependencies | Why it is a separate crate |
 |---|---|---|
@@ -23,7 +23,7 @@ This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of 
 | each `<project>-store-*` the layout renders | `store-sqlite`: `sc-runtime-db-sqlite` and `sc-storage`; `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` and `sqlx` with that engine's feature, and `sc-storage`; each also `sc-error` (ANC-005) | one crate per engine, each bound through one `sc-storage` adapter (ADR-RUN-0301 point 1, amended 2026-12-07) |
 | `<project>-store-adaptor`, on a two-store layout | `<project>-schema`, the store crates whose rows it moves, and `sc-error` (ANC-005) | moves rows between those stores |
 | `<project>-service` | `<project>-api-types`; the adaptor on a two-store layout, or that one store on a one-store layout; `sc-error` (ANC-005), for `sc_error::Error` and its own `sc_error::error_codes!`; `sc-script`, `sc-command` with its default features, `sc-config` and `sc-observability-types`, when `script_endpoints` is true | the code path to SQL of the Rust operations, called by REST handlers and MCP tools; Python scripts also open their own SQLite connection (ADR-RUN-0303) |
-| `<project>-daemon` | `<project>-service`, `<project>-api-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, `sc-observability-types` and `sc-error` (ANC-005); `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron`; `sc-script`, when `script_endpoints` is true | owns the wiring and the full-observability composition root; optional cron is embedding policy |
+| `<project>-daemon` | `<project>-service`, `<project>-api-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, `sc-observability-types` and `sc-error` (ANC-005); `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron`; optional `sc-ai` behind generated feature `ai`, when `ai` is true; `sc-script`, when `script_endpoints` is true | owns the wiring and the full-observability composition root; optional cron is embedding policy |
 | `<project>-cli` | `<project>-api-types`, `sc-transport`, `sc-command`, `sc-config`, `sc-error` (ANC-005), `sc-error-cli` (ANC-010) | thin HTTP client |
 | `<project>-desktop`, when `ui` is `web-desktop` | the `<project>-daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`; `tauri-build` as a build dependency | desktop shell that runs the same application assembly as the daemon (ADR-RUN-0303 point 1, amended 2026-12-19) |
 | `<project>-pyext`, when `python_wheel` is true (deferred, not in phase l) | `pyo3` | the wheel crate that maturin builds and Python script endpoints import (REQ-RUN-0386); deferred |
@@ -50,6 +50,7 @@ The sc-runtime design's dependency table omits three of these edges. They follow
 - [ ] A two-store layout's adaptor depends on those stores. A one-store layout's `service` depends on that store.
 - [ ] With `script_endpoints` true, the rendered `service` and `daemon` manifests name `sc-script`.
 - [ ] With `script_endpoints` true, the rendered `service` manifest names `sc-config` and `sc-observability-types`.
+- [ ] With `ai` true, the rendered `daemon` manifest names `sc-ai` as an optional dependency and its `ai` feature enables `dep:sc-ai`.
 
 ### Dependencies
 

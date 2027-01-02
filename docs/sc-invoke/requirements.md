@@ -194,9 +194,9 @@ A failed run is a normal result with an error kind and message (phase-h PRD sect
 ## REQ-INV-0007: Timeout and cancel stop the whole process tree
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.3.1
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2027-01-01
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -227,12 +227,14 @@ A stopped job leaves no process behind, including processes its child started. A
 
 Amended 2026-12-07 (owner ruling, option (a)): the grandchild's exit is shown by end of file on its inherited stdout and stderr; the child's absence is checked by its process id.
 
+Amended 2027-01-01 (run-phase-o.1): the timeout criterion drives the timeout through a controlled input, because a 1 ms wall-clock timeout is timing-dependent and the project bans flaky tests.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A helper starts a grandchild that inherits the helper's stdout and stderr, prints both process ids and then blocks on a pipe the test holds; after the printed ids arrive the test fires `cancel`, `invoke` returns `Cancelled`, the grandchild's inherited stdout and stderr reach end of file, and the helper's process id no longer exists.
-- [ ] The same helper with a 1 ms timeout returns `TimedOut`, the grandchild's inherited stdout and stderr reach end of file, and the helper's process id no longer exists.
+- [ ] The same helper is run with its timeout driven by a controlled input instead of wall-clock time: after the printed ids arrive, the test resolves the stop-reason future passed to `supervise` in `crates/sc-invoke/src/process.rs` with `StopReason::TimedOut` (or advances a paused Tokio clock past `timeout`); the result is `TimedOut`, the grandchild's inherited stdout and stderr reach end of file, and the helper's process id no longer exists.
 
 ## REQ-INV-0008: Python runs through the process path
 
