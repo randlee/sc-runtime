@@ -61,6 +61,7 @@ async fn permission_override_reaches_new_and_resumed_adapter_bindings() {
 #[cfg(feature = "ai")]
 #[tokio::test]
 async fn claude_and_pi_profile_count_honours_doctor_skip() {
+    let _guard = hexide_testing::HangGuard::new();
     let root = tempfile::tempdir().unwrap();
     let directory = root.path().join("config");
     std::fs::create_dir_all(&directory).unwrap();
