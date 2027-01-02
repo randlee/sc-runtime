@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 BENCH = Path(__file__).resolve().parent.parent
 ROOT = BENCH.parents[1]
 sys.path.insert(0, str(BENCH))
+from host_window import make_window, snapshot  # noqa: E402
 from panel_data import make_vars  # noqa: E402
 from source_state import (
     GateHostError,
@@ -164,6 +165,7 @@ def run_campaign() -> dict:
     try:
         interpreters = python_interpreters()
         payload["hook_pythons"] = interpreters
+        window_start = snapshot()
         result = subprocess.run(
             [
                 "cargo",
@@ -186,6 +188,7 @@ def run_campaign() -> dict:
                 },
             },
         )
+        payload["host_window"] = make_window(window_start, snapshot())
         if result.returncode:
             raise CampaignError(
                 f"hook probe failed ({result.returncode}): {result.stderr}"

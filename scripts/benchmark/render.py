@@ -2,6 +2,7 @@
 """Render measured benchmark panels using the shared sc-compose pack."""
 
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -57,10 +58,51 @@ def body(path):
     return text.split("<main>", 1)[1].split("</main>", 1)[0]
 
 
+def has_host_window(window):
+    """Require actual measurements, not just a window-shaped placeholder."""
+    if not isinstance(window, dict) or "competing_cpu_max_of_endpoints" not in window:
+        return False
+    for boundary in ("start", "end"):
+        sample = window.get(boundary)
+        if not isinstance(sample, dict):
+            return False
+        load = sample.get("load1")
+        cpus = sample.get("logical_cpus")
+        rustc = sample.get("rustc_count")
+        if (
+            type(load) not in (int, float)
+            or not math.isfinite(load)
+            or load < 0
+            or type(cpus) is not int
+            or cpus <= 0
+            or type(rustc) is not int
+            or rustc < 0
+            or "top_competing_process" not in sample
+        ):
+            return False
+        process = sample["top_competing_process"]
+        if process is not None and (
+            not isinstance(process, dict)
+            or type(process.get("pid")) is not int
+            or not isinstance(process.get("command"), str)
+            or type(process.get("cpu_percent")) not in (int, float)
+            or not math.isfinite(process["cpu_percent"])
+        ):
+            return False
+    maximum = window["competing_cpu_max_of_endpoints"]
+    return maximum is None or (
+        type(maximum) in (int, float) and math.isfinite(maximum) and maximum >= 0
+    )
+
+
 def apply_history(runs):
-    """Fill missing prior averages from earlier recorded panel values."""
+    """Compare only runs whose host windows were recorded."""
     history = {}
     for run in sorted(runs, key=lambda item: (item["time"], item["run"]["title"])):
+        complete = has_host_window(run.get("host_window"))
+        for row in run["run"]["rows"]:
+            if len(row["cells"]) >= 11:
+                row["cells"][9:11] = ["unavailable", "unavailable"]
         for chart in run["charts"]:
             for point in chart["data"]["points"]:
                 key = (run["kind"], point["series"])
@@ -73,7 +115,7 @@ def apply_history(runs):
                     ),
                     None,
                 )
-                if row and previous and row["cells"][9] == "unavailable":
+                if complete and row and previous:
                     average = statistics.mean(previous)
                     row["cells"][9] = (
                         f"{average:,.0f}"
@@ -85,7 +127,8 @@ def apply_history(runs):
                         if average
                         else "unavailable"
                     )
-                history.setdefault(key, []).append(point["median"])
+                if complete:
+                    history.setdefault(key, []).append(point["median"])
 
 
 def apply_hook_thresholds(runs):

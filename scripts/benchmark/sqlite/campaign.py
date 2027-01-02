@@ -15,6 +15,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
 from source_state import benchmark_tag, on_controlled_host, require_clean_source  # noqa: E402
+from host_window import make_window, snapshot  # noqa: E402
 from panel_data import make_vars  # noqa: E402
 from thresholds import load_thresholds  # noqa: E402
 
@@ -71,9 +72,11 @@ def run_campaign() -> Path:
             "--output",
             str(output / "campaign.json"),
         ]
+        window_start = snapshot()
         result = subprocess.run(
             cmd, cwd=ROOT, text=True, capture_output=True, check=False
         )
+        window_end = snapshot()
         campaign_file = output / "campaign.json"
         try:
             campaign = (
@@ -83,6 +86,7 @@ def run_campaign() -> Path:
             campaign = {}
         if not isinstance(campaign, dict):
             campaign = {}
+        campaign["host_window"] = make_window(window_start, window_end)
         campaign["git_sha"] = git(ROOT, "rev-parse", "HEAD")
         campaign["branch"] = git(ROOT, "branch", "--show-current") or "unavailable"
         campaign["cargo_profile"] = "release"
