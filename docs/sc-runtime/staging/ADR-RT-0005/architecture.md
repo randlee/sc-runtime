@@ -1,9 +1,9 @@
 # Decision: Await application cleanup before releasing runtime ownership
 
 **Status:** Active  
-**Version:** 1.5.0
+**Version:** 1.5.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2027-01-01
 **Owner:** Rand Lee  
 **Decision Date:** 2026-10-30  
 
@@ -85,7 +85,7 @@ logger shutdown are application policy that the SDK must not own.
    operations cannot be forcibly preempted. Ownership must be joined before
    claiming cleanup completion, even when a cooperative deadline was missed.
 
-7. NFR-RT-0001's exact eight-method surface includes this existing cleanup
+7. NFR-RT-0001's closed list of `DaemonBuilder` methods includes this existing cleanup
    terminal method and the bound-receipt alternative alongside run. All three
    are Ready-only alternatives through the same runner, as reconciled in
    ADR-RT-0001; no extra setter, registry, wrapper or callback engine is added.
