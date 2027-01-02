@@ -57,21 +57,18 @@ impl Mapper {
         }
     }
 
-    /// Maps one stdout line. Unparseable and unknown lines yield nothing.
-    pub(crate) fn line(&mut self, raw: &str) -> Vec<Step> {
-        let Ok(v) = serde_json::from_str::<Value>(raw) else {
-            return Vec::new();
-        };
+    /// Maps one parsed stdout frame. Unknown frames yield nothing.
+    pub(crate) fn line(&mut self, v: &Value) -> Vec<Step> {
         if !v["parent_tool_use_id"].is_null() {
             return Vec::new();
         }
         match v["type"].as_str() {
-            Some("system") => self.system(&v),
-            Some("stream_event") => text_delta(&v),
-            Some("assistant") => self.assistant(&v),
-            Some("user") => tool_results(&v),
-            Some("control_request") => self.control(&v),
-            Some("result") => self.result(&v),
+            Some("system") => self.system(v),
+            Some("stream_event") => text_delta(v),
+            Some("assistant") => self.assistant(v),
+            Some("user") => tool_results(v),
+            Some("control_request") => self.control(v),
+            Some("result") => self.result(v),
             _ => Vec::new(),
         }
     }

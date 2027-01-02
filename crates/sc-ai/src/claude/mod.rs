@@ -6,11 +6,10 @@ mod child;
 pub(crate) mod map;
 
 use crate::{AiAdapter, Capabilities, Opened, Profile, SessionBinding};
+use actor::ClaudeHandle;
 use async_trait::async_trait;
 use sc_error::Error;
 use std::time::{SystemTime, UNIX_EPOCH};
-
-pub use actor::ClaudeHandle;
 
 /// Lowest supported Claude Code CLI release (REQ-AI-0041, D31 C6).
 pub const MIN_CLAUDE_VERSION: (u32, u32, u32) = (2, 1, 358);

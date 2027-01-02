@@ -30,14 +30,12 @@ impl Child {
     }
 
     pub(super) async fn next(&mut self) -> Result<Option<Value>, Error> {
-        self.session
-            .next_line()
-            .await?
-            .map(|line| {
-                serde_json::from_str(&line)
-                    .map_err(|error| crate::error::backend_unavailable("claude").with_source(error))
-            })
-            .transpose()
+        while let Some(line) = self.session.next_line().await? {
+            if let Ok(value) = serde_json::from_str(&line) {
+                return Ok(Some(value));
+            }
+        }
+        Ok(None)
     }
 
     pub(super) async fn terminate(&mut self) -> Result<(), Error> {
