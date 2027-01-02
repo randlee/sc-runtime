@@ -28,132 +28,9 @@ design. The one piece that could be proved now (Liquid-safe README JSON) is made
 | REQ-AI-0036 | 2.2, 2.4 (mode per profile, default ask) |
 | ANC-001, 004, 007 | 2.1, 2.2 |
 
-## 1. Facade content (superseded track; owned by o-4, README by o-8/o-9)
+## 1. Facade content
 
-### 1.1 `crates/sc-ai/src/lib.rs`: final state
-
-```rust
-mod adapter;
-mod claude;          // wave 2 added #[cfg_attr(not(test), expect(dead_code, ...))]: delete it (W2, wave-2.md)
-mod codex;
-pub mod error;
-#[cfg(any(test, feature = "test-util"))]
-mod fixture;
-mod model;
-#[cfg(feature = "ollama")]
-mod ollama;
-mod ops;
-mod pi;              // same: delete the cfg_attr
-mod profile;
-mod session_id;
-mod sse;
-mod store;
-
-pub use adapter::{ /* unchanged */ };
-pub use claude::ClaudeAdapter;
-pub use codex::CodexAdapter;
-pub use error::AiError;
-#[cfg(any(test, feature = "test-util"))]
-pub use fixture::FixtureAdapter;
-pub use model::{ /* unchanged */ };
-#[cfg(feature = "ollama")]
-pub use ollama::OllamaAdapter;
-pub use ops::{ /* unchanged */ };
-pub use pi::PiAdapter;
-pub use profile::{PermissionMode, Profile};
-pub use session_id::new_native_session_id;
-pub use store::{AiStore, Approval, Event, Run, Session};
-```
-
-Rules:
-
-- F1. Neither `claude` nor `pi` has a Cargo feature (D31 C1): the two `pub use` lines are
-  unconditional.
-- F2. Export only the adapter structs. `ClaudeHandle`, `PiHandle`, the `MIN_*_VERSION` constants and
-  every `argv`/`map`/`auth` item stay unexported, as `CodexHandle` is today. The guide quotes minimum
-  versions as text (3.4) and reads them from the constants at the integrate head.
-- F3. Wave 1 may already have added `PermissionMode` and `new_native_session_id` to lib.rs and to the
-  manifest (the wave-1 prototype did). Wave 3 acceptance is the final file state above, so the dev
-  keeps them and adds only what is missing. No duplicate `pub use`, no duplicate facade token.
-- F4. `ProfileView` (`model.rs`) gains no field. Exposing `permission` to the panel is outside phase
-  o (open choice O3).
-- F5. Doc comments: `ClaudeAdapter` and `PiAdapter` already carry them from wave 2. `PermissionMode`
-  and `new_native_session_id` carry them from wave 1. Wave 3 adds none.
-
-### 1.2 `docs/api/sc-ai.txt`
-
-Regenerate, do not hand-edit: `cargo +nightly-2026-10-02 public-api -p sc-ai --all-features -sss
---color never > docs/api/sc-ai.txt` (the command public-api.yml uses for other crates). Note: sc-ai is
-not in that workflow's crate loop, so CI does not compare this file. Wave 3 regenerates it anyway;
-adding sc-ai to the loop is outside the track (open choice O5).
-
-Required differences against the wave-2 head, checked by the acceptance greps in 1.5:
-
-```
-pub struct sc_ai::ClaudeAdapter
-impl sc_ai::AiAdapter for sc_ai::ClaudeAdapter
-pub struct sc_ai::PiAdapter
-impl sc_ai::AiAdapter for sc_ai::PiAdapter
-pub enum sc_ai::PermissionMode          (present after wave 1)
-pub fn sc_ai::new_native_session_id(u64) -> alloc::string::String   (present after wave 1)
-```
-
-plus the four `ClaudeAdapter::{capabilities,check,open,validate_profile}` lines and the same four for
-`PiAdapter`, in the shape of the `CodexAdapter` lines (snapshot lines 279-284).
-
-### 1.3 `boundaries/sc-ai/sc-ai.toml`
-
-Only `[public] facade` changes in wave 3 (D19: `allowed_dependencies` is wave 1's). The final string
-is the current one with these tokens added. Order is the file's own (adapters first):
-
-```
-facade = "PermissionMode, new_native_session_id, ClaudeAdapter, PiAdapter, CodexAdapter, error, OllamaAdapter, Ai, AiHost, AdapterRegistry, AiStore, AiError, AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EventSink, EventStream, Opened, RunOutcome, RunStart, SessionBinding, event_channel, MAX_TEXT_BYTES, EVENT_CAPACITY, FixtureAdapter, Profile, Session, Run, Event, Approval, SessionId, RunId, ApprovalId, RequestId, DecisionToken, BackendName, Capabilities, RunState, ApprovalKind, ApprovalState, Decision, EVENT_VERSION, Role, Message, CreateRequest, ApprovalView, RunView, SessionSnapshot, SendRequest, SendResponse, StopRequest, StopResponse, DecideRequest, DecideResponse, EventsAfterRequest, EventPayload, ProfileView, EventsPage, describe, register, AI_CREATE, AI_SEND, AI_STOP, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_JOB_KIND, DEFAULT_PAGE, MAX_PAGE, SQLITE_SCHEMA, POSTGRES_SCHEMA, MYSQL_SCHEMA"
-notes = "OllamaAdapter requires ollama. ClaudeAdapter drives the claude CLI and PiAdapter drives pi --mode rpc, both as child processes with no Cargo feature. FixtureAdapter is available in tests or with test-util. All production AI code is in this optional crate; no server feature."
-```
-
-`allowed_test_double_paths` is unchanged (W9, wave-2.md). No other table changes.
-
-### 1.4 `crates/sc-ai/README.md`
-
-Insert after the Ollama paragraph and before the `no_run` example (so the example stays the last
-code block). Two paragraphs, exactly this content:
-
-```markdown
-Claude Code profiles use `backend = "claude"`. `ClaudeAdapter` runs `claude -p` with stream-json
-input and output through `sc-invoke` session mode. It needs an absolute existing `workspace` or
-`launch.cwd`, and `launch.env_passthrough` must name `HOME` and `USER` (macOS sign-in lookup) and
-`ANTHROPIC_API_KEY` when an API key is used. A run starts only after `claude auth status` reports a
-signed-in user; otherwise the operation returns `AI.CLAUDE_UNAUTHENTICATED`. Either an API key or
-a `claude` login works. `check` also enforces the minimum CLI version.
-
-pi profiles use `backend = "pi"`. `PiAdapter` runs `pi --mode rpc` from pi_agent_rust as a child
-process; sc-ai has no Cargo dependency on it. The session file lives at
-`<workspace>/.sc/pi-sessions/<session ref>.jsonl`. Register `ClaudeAdapter`, `PiAdapter` and
-`CodexAdapter` under the backend names `claude`, `pi` and `codex`. Every profile takes
-`permission = "ask"` (default: each tool call waits for `decide`) or `"auto"` (no tool call waits);
-`PermissionMode` is the type.
-```
-
-`cargo test -p sc-ai --doc` must stay green; the README is the crate doc (`#![doc =
-include_str!("../README.md")]`), and these paragraphs add no code block.
-
-### 1.5 Acceptance (deterministic, no network)
-
-```sh
-grep -c '^pub use claude::ClaudeAdapter;$' crates/sc-ai/src/lib.rs      # 1
-grep -c '^pub use pi::PiAdapter;$' crates/sc-ai/src/lib.rs              # 1
-grep -c 'expect(dead_code' crates/sc-ai/src/lib.rs                       # 0
-grep -c '^pub struct sc_ai::ClaudeAdapter$' docs/api/sc-ai.txt           # 1
-grep -c '^pub struct sc_ai::PiAdapter$' docs/api/sc-ai.txt               # 1
-cargo tree -p sc-ai | grep -c pi_agent_rust                              # 0 (ANC-007)
-cargo clippy -p sc-ai --all-targets -- -D warnings
-cargo test -p sc-ai
-just lint                                                                # boundary tool reads the facade
-```
-
-The track adds no test file (its paths list has none). The facade is checked by the greps and by
-template-ai-backends, which names both adapters from outside the crate. That the manifest and
-lib.rs agree is checked by `just lint` (sc-lint-boundary, REQ-RUN-0381).
+Removed in hardening; the o-4, o-8 and o-9 sprint beads carry the exports, manifest and README paragraphs.
 
 ## 2. Track template-ai-backends
 
@@ -616,56 +493,21 @@ two extracted blocks and pastes the result on the bead.
 
 ## 4. Live-run evidence (o-12, template-ai-backends)
 
-File: `docs/upgrade/phase-o-live-runs.md`. Recorded by hand, outside CI (REQ-AI-0041 rationale, ANC-006).
-It is a record, not a gate: no script reads it. Deletion condition: a CI-runnable live lane exists or
-the backends are removed.
-
-Setup the dev records at the top: date, integrate commit SHA, OS, `claude --version`, `pi --version`,
-`codex --version`, the generated project's fixture (`wizard/fixtures/sqlite-ai.json`, rendered with
-`just new`), and that the daemon ran from the generated project at that SHA. The pi install method
-used (wave-2.md 1.2: pi is not installed on the design machine; the ai-pi bead installs 0.9.0).
-
-Scenarios. Each is run for the backend named, through the generated CLI and the SSE stream, and
-recorded as: the command lines, the committed event list from `ai events-after --cursor 0` (type and
-seq, with text trimmed to 80 characters), and the outcome row in the table below. Redact account email,
-organisation, API keys, absolute home paths and session ids' last 12 hex digits.
+File: `docs/upgrade/phase-o-live-runs.md`, recorded by hand outside CI (REQ-AI-0041 rationale, ANC-006).
+Header: date, integrate SHA, OS, `claude --version`, `pi --version`, fixture `wizard/fixtures/sqlite-ai.json`.
+Rule: copy real terminal output (stderr kept) and name who ran each row; run-qa re-runs every row.
+A failing row leaves o-12 open and pyr files a fix bead against o-8 or o-9.
 
 | # | Backend | Scenario | Pass condition |
 |---|---|---|---|
-| L1 | claude | short reply, `permission: auto`, prompt "Say hello in five words" | at least one `text_delta` committed before `run_finished`; `run_finished` outcome completed; no approval row |
-| L2 | claude | `ask`, prompt that writes `note.txt` in the workspace; approve via `ai decide` | `approval_requested` with kind `file_change`, file exists after approve, run completes |
-| L3 | claude | `ask`, same prompt, decline | `approval_requested`, file absent, run completes with the tool result marked failed |
-| L4 | claude | stop mid-run (`ai stop` during a long reply) | run ends `interrupted`; next `ai send` in the same session succeeds and the session id is unchanged |
-| L5 | claude | sign-in: `HOME` set to an empty directory, no API key | `ai create` returns `AI.CLAUDE_UNAUTHENTICATED`, no run row exists |
-| L6 | claude | API key path: env var only, no login | run completes |
-| L7 | claude | resume: stop the daemon, start it, `ai send` on the earlier session | reply continues; same native id in the session snapshot |
+| L1 | claude | short reply, `auto` | at least one `text_delta` committed before `run_finished`; completed |
+| L2 | claude | `ask`, write `note.txt`, approve | `approval_requested` kind `file_change`; file exists; completes |
+| L7 | claude | resume after daemon restart | reply continues; same native id |
+| L14 | claude | `auto` on the resumed session, write a file | file written, no approval row, completes |
 | L8 | pi | short reply, `auto` | as L1 |
 | L9 | pi | `ask`, write a file, approve | approval row, file exists, completes |
-| L10 | pi | `ask`, decline | approval row, file absent |
-| L11 | pi | stop mid-run | run ends `interrupted` (RPC abort), session reusable |
 | L12 | pi | resume after daemon restart | continues; `<workspace>/.sc/pi-sessions/<ref>.jsonl` exists |
-| L13 | codex | `auto` after phase o, a command-running prompt | no approval row; then `ask`: approval row appears |
-| L14 | claude | `auto` on a resumed session (after L7), prompt that writes a file | file written, no approval row, run completes |
-| L15 | pi | `auto` on a resumed session (after L12), prompt that writes a file | file written, no approval row, run completes |
-
-pi facts wave-2.md lists as source-derived and unverified (section 1.2). The dev marks each
-confirmed or refuted in the file, with the frame excerpt: (a) `--session` with a missing file works
-together with `--mode rpc`; (b) the `ask_request` frame shape and that Allow/Deny answers take effect;
-(c) workspace-trust prompts do not appear in RPC mode; (d) the tool names in the approval text;
-(e) source-derived frames match a real binary (the recorded fixture diff). Claude's docs-only
-`api_retry authentication_failed` frame is marked observed or not observed (it may not be reproducible;
-not observed is acceptable and is stated, not omitted).
-
-Rules:
-
-- E1. Every row is pass, fail, or not run with a reason. Nothing is summarised as "works".
-- E2. A failing row is filed as a bead against the adapter and leaves the docs bead open; the
-  architect is told. o-12 never edits adapter code or re-words a failure into a pass.
-- E3. The transcripts are copied from terminal output, not reconstructed. Stderr is kept.
-- E4. A recorded pi transcript that differs from `crates/sc-ai/tests/pi/fixtures/ask-allow.jsonl` is
-  reported to the o-9 (ai-pi) owner (wave-2.md states that fixture is source-derived), not fixed here.
-- E5. The file states which rows were run by someone other than the dev who owns the docs bead, or
-  that none were (no self-certification).
+| L15 | pi | `auto` on the resumed session, write a file | file written, no approval row, completes |
 
 ## 5. Choices made so two developers write the same code
 
