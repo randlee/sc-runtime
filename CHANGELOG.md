@@ -7,6 +7,29 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.10.0] - 2027-01-01
+
+### Added
+
+- Optional AI/chat generation option: the new `sc-ai` crate, selectable when
+  generating an application, with a fixture adapter and an Ollama adapter.
+  Without the option a generated app gains only a few shared types.
+- `sc-invoke` named environment sources (`map`, `dotenv`, `config`) with
+  per-job `env_source`, `env_passthrough` and `env` selection, and a
+  long-lived session mode (`LaunchSpec`, `spawn_session`) for agent and CLI
+  children. `sc-cron` jobs drop `CronApp::env` in favour of per-job
+  environment selection.
+- Session commands as `sc-command` operations over HTTP, CLI and MCP, with
+  paged `events_after` replay and an SSE tail on HTTP.
+
+### Changed
+
+- **Breaking:** types used in `Envelope<T>` must derive
+  `schemars::JsonSchema` as well as `utoipa::ToSchema`. See
+  `docs/upgrade/phase-n.md` for the scheduled-job and invocation migration.
+- Advance Rust SDK, Python binding, template and npm UI package versions to
+  0.10.0 (`@synaptic-canvas/runtime-ui` 0.10.0).
+
 ## [0.9.0] - 2026-12-28
 
 ### Changed
