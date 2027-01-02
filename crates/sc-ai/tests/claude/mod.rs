@@ -22,7 +22,6 @@ const AUTH_FAILURE: &str = include_str!("fixtures/auth-failure.jsonl");
 const AUTO_NEW: &str = include_str!("fixtures/auto-new.jsonl");
 const AUTO_RESUME: &str = include_str!("fixtures/auto-resume.jsonl");
 const AUTO_TWO_TURN: &str = include_str!("fixtures/auto-two-turn.jsonl");
-const RESUMED_ASK_TWO_TURN: &str = include_str!("fixtures/resumed-ask-two-turn.jsonl");
 
 fn replay(mapper: &mut Mapper, transcript: &str) -> Vec<Step> {
     transcript
@@ -350,29 +349,19 @@ fn profile(mode: &str, permission: PermissionMode) -> Profile {
     }
 }
 
-async fn opened(mode: &str, permission: PermissionMode, native_ref: Option<&str>) -> crate::Opened {
-    crate::ClaudeAdapter
-        .open(SessionBinding {
-            session_id: SessionId(1),
-            profile: profile(mode, permission),
-            native_ref: native_ref.map(str::to_owned),
-            env: sc_invoke::JobEnv::default(),
-        })
-        .await
-        .unwrap()
-}
-
-async fn opened_with_invocation_log(
+async fn opened(
     mode: &str,
     permission: PermissionMode,
     native_ref: Option<&str>,
-    path: &std::path::Path,
+    invocation_log: Option<&std::path::Path>,
 ) -> crate::Opened {
     let mut profile = profile(mode, permission);
-    profile
-        .launch
-        .args
-        .push(path.to_string_lossy().into_owned());
+    if let Some(path) = invocation_log {
+        profile
+            .launch
+            .args
+            .push(path.to_string_lossy().into_owned());
+    }
     crate::ClaudeAdapter
         .open(SessionBinding {
             session_id: SessionId(1),
@@ -382,6 +371,14 @@ async fn opened_with_invocation_log(
         })
         .await
         .unwrap()
+}
+
+fn read_invocations(path: &std::path::Path) -> Vec<Vec<String>> {
+    std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
 }
 
 async fn opened_recording(
@@ -447,7 +444,7 @@ async fn check_uses_only_auth_status_and_accepts_both_auth_paths() {
             .check(&profile(mode, PermissionMode::Ask), &sc_invoke::Env::new())
             .await
             .unwrap();
-        let mut session = opened(mode, PermissionMode::Auto, None).await;
+        let mut session = opened(mode, PermissionMode::Auto, None, None).await;
         let (_, outcome) = terminal(&mut start(&mut *session.handle, 5).await).await;
         assert_eq!(outcome, RunOutcome::Completed, "{mode}");
         session.handle.close().await.unwrap();
@@ -488,7 +485,7 @@ async fn check_uses_only_auth_status_and_accepts_both_auth_paths() {
 #[tokio::test]
 async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut ask = opened("ask_allow", PermissionMode::Ask, None).await;
+    let mut ask = opened("ask_allow", PermissionMode::Ask, None, None).await;
     assert!(ask.native_ref.as_deref().is_some_and(|id| id.len() == 36));
     let mut events = start(&mut *ask.handle, 1).await;
     assert!(matches!(
@@ -514,7 +511,7 @@ async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
     assert_eq!(terminal(&mut events).await.1, RunOutcome::Completed);
     ask.handle.close().await.unwrap();
 
-    let mut auto = opened("auto", PermissionMode::Auto, None).await;
+    let mut auto = opened("auto", PermissionMode::Auto, None, None).await;
     let mut events = start(&mut *auto.handle, 2).await;
     let (events_seen, outcome) = terminal(&mut events).await;
     assert_eq!(outcome, RunOutcome::Completed);
@@ -535,7 +532,7 @@ async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
     );
     auto.handle.close().await.unwrap();
 
-    let mut deny = opened("ask_deny", PermissionMode::Ask, None).await;
+    let mut deny = opened("ask_deny", PermissionMode::Ask, None, None).await;
     let mut events = start(&mut *deny.handle, 4).await;
     assert!(matches!(
         events.recv().await.unwrap(),
@@ -571,7 +568,7 @@ async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
 #[tokio::test]
 async fn malformed_child_stdout_is_skipped_and_run_completes() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut session = opened("malformed_stdout", PermissionMode::Ask, None).await;
+    let mut session = opened("malformed_stdout", PermissionMode::Ask, None, None).await;
     let mut events = start(&mut *session.handle, 17).await;
     let (observed, outcome) = terminal(&mut events).await;
     assert_eq!(outcome, RunOutcome::Completed);
@@ -582,7 +579,7 @@ async fn malformed_child_stdout_is_skipped_and_run_completes() {
 #[tokio::test]
 async fn child_read_error_finishes_active_run_and_reaps_child() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut session = opened("oversized_stdout", PermissionMode::Ask, None).await;
+    let mut session = opened("oversized_stdout", PermissionMode::Ask, None, None).await;
     let (result, mut events) = start_result(&mut *session.handle, 18).await;
     assert!(result.is_err());
     assert_eq!(
@@ -751,7 +748,7 @@ async fn a_real_two_turn_auto_process_reports_init_and_completes_each_run() {
 #[tokio::test]
 async fn unauthenticated_run_does_not_start_the_stream_session() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut session = opened("auth_signed_out", PermissionMode::Ask, None).await;
+    let mut session = opened("auth_signed_out", PermissionMode::Ask, None, None).await;
     let (sink, _stream) = event_channel();
     let error = session
         .handle
@@ -802,21 +799,17 @@ async fn signed_out_start_records_auth_probe_without_spawning_run_child() {
     let _guard = hexide_testing::HangGuard::new();
     let dir = tempfile::tempdir().unwrap();
     let invocation_log = dir.path().join("invocations.jsonl");
-    let mut session = opened_with_invocation_log(
+    let mut session = opened(
         "record_signed_out",
         PermissionMode::Ask,
         None,
-        &invocation_log,
+        Some(&invocation_log),
     )
     .await;
 
     let (result, _) = start_result(&mut *session.handle, 1).await;
     assert_eq!(result.unwrap_err().code(), error::CLAUDE_UNAUTHENTICATED);
-    let calls: Vec<Vec<String>> = std::fs::read_to_string(&invocation_log)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
+    let calls = read_invocations(&invocation_log);
     assert_eq!(calls, [vec!["auth".to_owned(), "status".to_owned()]]);
     session.handle.close().await.unwrap();
 }
@@ -826,9 +819,13 @@ async fn api_retry_auth_failure_reaps_child_before_next_run() {
     let _guard = hexide_testing::HangGuard::new();
     let dir = tempfile::tempdir().unwrap();
     let invocation_log = dir.path().join("invocations.jsonl");
-    let mut session =
-        opened_with_invocation_log("api_retry_wait", PermissionMode::Ask, None, &invocation_log)
-            .await;
+    let mut session = opened(
+        "api_retry_wait",
+        PermissionMode::Ask,
+        None,
+        Some(&invocation_log),
+    )
+    .await;
 
     let mut first = start(&mut *session.handle, 1).await;
     assert_eq!(
@@ -846,11 +843,7 @@ async fn api_retry_auth_failure_reaps_child_before_next_run() {
         BackendEvent::TextDelta { text } if text == "fresh child"
     )));
 
-    let calls: Vec<Vec<String>> = std::fs::read_to_string(&invocation_log)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
+    let calls = read_invocations(&invocation_log);
     assert_eq!(
         calls
             .iter()
@@ -866,7 +859,7 @@ async fn api_retry_auth_failure_reaps_child_before_next_run() {
 async fn old_or_missing_init_version_fails_and_newer_version_runs() {
     let _guard = hexide_testing::HangGuard::new();
     for mode in ["version_below", "version_missing", "version_malformed"] {
-        let mut session = opened(mode, PermissionMode::Ask, None).await;
+        let mut session = opened(mode, PermissionMode::Ask, None, None).await;
         let (result, _events) = start_result(&mut *session.handle, 1).await;
         let error = result.unwrap_err();
         assert_eq!(error.code(), error::BACKEND_VERSION_UNSUPPORTED);
@@ -893,6 +886,7 @@ async fn old_or_missing_init_version_fails_and_newer_version_runs() {
         "version_above",
         PermissionMode::Ask,
         Some("stored-native-id"),
+        None,
     )
     .await;
     let mut events = start(&mut *session.handle, 3).await;
@@ -919,7 +913,13 @@ async fn old_or_missing_init_version_fails_and_newer_version_runs() {
 #[tokio::test]
 async fn missing_resume_retries_once_as_new_with_the_stored_id() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut session = opened("resume_missing", PermissionMode::Ask, Some("stored-id")).await;
+    let mut session = opened(
+        "resume_missing",
+        PermissionMode::Ask,
+        Some("stored-id"),
+        None,
+    )
+    .await;
     let mut events = start(&mut *session.handle, 1).await;
     let (events, outcome) = terminal(&mut events).await;
     assert_eq!(outcome, RunOutcome::Completed);
@@ -940,23 +940,6 @@ async fn resumed_ask_process_accepts_write_approval_on_its_second_turn() {
     // Captured from real Claude Code 2.1.358. A first process created the session;
     // this transcript is the second process, launched with --resume, completing a
     // read-only turn and then requesting a Write approval in the same process.
-    let frames: Vec<Value> = RESUMED_ASK_TWO_TURN.lines().map(parse).collect();
-    let inits: Vec<_> = frames
-        .iter()
-        .filter(|frame| frame["type"] == "system" && frame["subtype"] == "init")
-        .collect();
-    assert_eq!(inits.len(), 2);
-    assert!(inits.iter().all(|frame| {
-        frame["session_id"] == NATIVE_REF
-            && frame["permissionMode"] == "default"
-            && frame["claude_code_version"] == "2.1.358"
-    }));
-    assert!(frames.iter().any(|frame| {
-        frame["type"] == "control_request"
-            && frame["request"]["subtype"] == "can_use_tool"
-            && frame["request"]["tool_name"] == "Write"
-    }));
-
     let mut session = opened_recording(
         "resumed-ask-two-turn.jsonl",
         PermissionMode::Ask,
@@ -1009,7 +992,7 @@ async fn resumed_ask_process_accepts_write_approval_on_its_second_turn() {
 #[tokio::test]
 async fn interrupt_terminates_once_and_rejects_a_new_run_while_the_child_lives() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut session = opened("ignore_term", PermissionMode::Ask, None).await;
+    let mut session = opened("ignore_term", PermissionMode::Ask, None, None).await;
     let mut stream = start(&mut *session.handle, 1).await;
     assert_eq!(
         stream.recv().await.unwrap(),
@@ -1051,7 +1034,7 @@ async fn interrupt_terminates_once_and_rejects_a_new_run_while_the_child_lives()
 #[tokio::test]
 async fn result_before_interrupt_keeps_one_completed_terminal() {
     let _guard = hexide_testing::HangGuard::new();
-    let mut session = opened("result_then_wait", PermissionMode::Ask, None).await;
+    let mut session = opened("result_then_wait", PermissionMode::Ask, None, None).await;
     let mut stream = start(&mut *session.handle, 1).await;
     let (_, outcome) = terminal(&mut stream).await;
     assert_eq!(outcome, RunOutcome::Completed);
