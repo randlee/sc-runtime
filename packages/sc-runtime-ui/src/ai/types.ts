@@ -30,7 +30,7 @@ export type ApprovalState =
 export interface AiApproval {
   id: number;
   run_id: number;
-  kind: "command" | "file_change";
+  kind: "command" | "file_change" | "tool";
   summary: string;
   state: ApprovalState;
 }

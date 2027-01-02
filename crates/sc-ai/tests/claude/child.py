@@ -10,6 +10,14 @@ from pathlib import Path
 mode = sys.argv[1]
 args = sys.argv[2:]
 recording = args.pop(0) if mode == "replay" else None
+invocation_log = (
+    Path(args.pop(0)) if mode in ("record_signed_out", "api_retry_wait") else None
+)
+
+if invocation_log is not None:
+    with invocation_log.open("a", encoding="utf-8") as handle:
+        json.dump(args, handle)
+        handle.write("\n")
 
 
 def emit(value):
@@ -24,7 +32,7 @@ def read():
 
 
 if args[:2] == ["auth", "status"]:
-    if mode == "auth_signed_out":
+    if mode in ("auth_signed_out", "record_signed_out"):
         print('{"loggedIn":false,"authMethod":"none"}', flush=True)
         sys.exit(1)
     if mode == "auth_unreadable":
@@ -37,7 +45,7 @@ if args[:2] == ["auth", "status"]:
     print(json.dumps({"loggedIn": True, "authMethod": method}), flush=True)
     sys.exit(0)
 
-if mode == "auth_signed_out":
+if mode in ("auth_signed_out", "record_signed_out"):
     sys.exit(77)
 
 assert args[:7] == [
@@ -73,6 +81,53 @@ if mode == "ignore_term":
 
 message = read()
 assert message["type"] == "user", message
+if mode == "api_retry_wait":
+    emit(
+        {
+            "type": "system",
+            "subtype": "init",
+            "session_id": session_id,
+            "permissionMode": expected_mode,
+            "claude_code_version": "2.1.358",
+        }
+    )
+    stream_calls = sum(
+        1
+        for line in invocation_log.read_text(encoding="utf-8").splitlines()
+        if json.loads(line) and json.loads(line)[0] == "-p"
+    )
+    if stream_calls == 1:
+        emit(
+            {
+                "type": "system",
+                "subtype": "api_retry",
+                "error": "authentication_failed",
+            }
+        )
+        next_message = read()
+        if next_message is not None:
+            emit(
+                {
+                    "type": "stream_event",
+                    "event": {
+                        "type": "content_block_delta",
+                        "delta": {"type": "text_delta", "text": "stale child"},
+                    },
+                }
+            )
+            emit({"type": "result", "is_error": False})
+        sys.exit(0)
+    emit(
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": "fresh child"},
+            },
+        }
+    )
+    emit({"type": "result", "is_error": False})
+    sys.exit(0)
 if mode == "malformed_stdout":
     print("not-json", flush=True)
 if mode == "oversized_stdout":

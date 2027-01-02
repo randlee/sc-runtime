@@ -1,7 +1,6 @@
 //! Serial command and child-output actor for one Claude conversation.
 use super::{
     argv::{self, SessionFlag},
-    auth,
     child::Child,
     map::{Mapper, Step},
 };
@@ -190,19 +189,9 @@ impl Actor {
             let _ = reply.send(Err(crate::error::command_conflict()));
             return Ok(());
         }
-        match auth::check(&self.launch, &self.env)
-            .await
-            .map_err(|error| super::unavailable().with_source(error))?
-        {
-            auth::AuthState::SignedIn => {}
-            auth::AuthState::SignedOut => {
-                let _ = reply.send(Err(crate::error::claude_unauthenticated()));
-                return Ok(());
-            }
-            auth::AuthState::Unreadable => {
-                let _ = reply.send(Err(super::unavailable()));
-                return Ok(());
-            }
+        if let Err(error) = super::check_auth(&self.launch, &self.env).await {
+            let _ = reply.send(Err(error));
+            return Ok(());
         }
         if self.child.is_none()
             && let Err(error) = self.spawn(false).await
@@ -294,12 +283,20 @@ impl Actor {
                 Step::RetryAsNew => self.retry().await?,
                 Step::Event(event) => {
                     let finished = matches!(event, BackendEvent::Finished(_));
+                    let unauthenticated = matches!(
+                        &event,
+                        BackendEvent::Finished(RunOutcome::Failed { code })
+                            if code == &crate::error::CLAUDE_UNAUTHENTICATED
+                    );
                     if let Some(active) = &self.active {
                         active.sink.send(event)?;
                     }
                     if finished {
                         self.active = None;
                         self.mapper = None;
+                        if unauthenticated {
+                            self.terminate_child().await?;
+                        }
                     }
                 }
             }
@@ -327,6 +324,16 @@ impl Actor {
         } else {
             Err(super::unavailable())
         }
+    }
+
+    async fn terminate_child(&mut self) -> Result<(), Error> {
+        if let Some(mut child) = self.child.take() {
+            let terminated = child.terminate().await;
+            let waited = child.wait().await;
+            terminated?;
+            let _ = waited?;
+        }
+        Ok(())
     }
 
     async fn retry(&mut self) -> Result<(), Error> {

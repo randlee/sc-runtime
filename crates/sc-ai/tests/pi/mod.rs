@@ -1,3 +1,7 @@
+//! Fixtures are real pi_agent_rust 0.9.0 RPC output; the upstream model was scripted via a
+//! local endpoint. No live model was used. Each JSONL file has a provenance header followed by
+//! captured stdout frames; the fake child replays them with deterministic stdin coordination.
+
 use super::*;
 use crate::{
     AiSessionHandle, ApprovalKind, ApprovalResolution, BackendEvent, BackendName, Decision,
@@ -91,6 +95,7 @@ async fn finish(stream: &mut EventStream) -> (Vec<BackendEvent>, RunOutcome) {
 }
 #[tokio::test]
 async fn recorded_state_and_approval_round_trips() {
+    assert!(PiAdapter.capabilities().approvals && PiAdapter.capabilities().stop);
     let _guard = hexide_testing::HangGuard::new();
     let root = tempfile::tempdir().unwrap();
     PiAdapter

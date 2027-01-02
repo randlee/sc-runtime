@@ -175,6 +175,9 @@ async fn codex_minimum_version_is_read_from_initialize_user_agent() {
     for (mode, expected) in [
         ("version_below", Some("0.179.9")),
         ("version_equal", None),
+        ("version_equal_with_terminal", None),
+        ("version_below_with_terminal", Some("0.179.9")),
+        ("version_missing_with_terminal", Some("unknown")),
         ("version_above", None),
         ("version_malformed", Some("unknown")),
         ("version_missing", Some("unknown")),
