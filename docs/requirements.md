@@ -320,8 +320,8 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.12.0
-**Last Updated:** 2026-12-31
+**Version:** 0.13.0
+**Last Updated:** 2027-01-01
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -331,6 +331,8 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2027-01-01 (bead run-phase-o.2): the `sc-ai` row is added to the third-party table, stated from `crates/sc-ai/Cargo.toml` at the bead's base commit `b030e99`, not the phase base commit.
 
 Amended 2026-12-31 (phase-n D14, ADR-AI-0001): the `sc-ai` row is added, and `sc-ai` joins the `allowed_dependents` of `sc-invoke`, `sc-storage` and `sc-command`. The database adapters gain no `sc-command` edge (D14.1).
 
@@ -419,6 +421,7 @@ each one (decision D41): the crate's third-party `[dependencies]` in its
 | `monty-invoke` | `async-trait`, `monty`, `monty-types`, `serde_json`, `sha2`, `tokio`, `tokio-util`, `sc-error` |
 | `sc-script` | `serde_json`, `tokio`, `tokio-util`, `pyo3` (optional), `sc-error`. Amended 2026-12-27 (phase-m pass 5): `thiserror` removed, because `sc-script` drops it |
 | `sc-runtime-desktop` | `tauri`, `tokio`, `tokio-util`, `serde_json`, `sc-error` |
+| `sc-ai` | `async-trait`, `futures`, `tokio-util`, `serde`, `serde_json`, `tokio`, `schemars`, `utoipa`, `reqwest` (optional), `sc-error` |
 
 `sc-lint-attributes` counts as third-party only where it is the crates.io
 package; in `sc-storage` and `sc-runtime-db-sqlx` at the base commit it
