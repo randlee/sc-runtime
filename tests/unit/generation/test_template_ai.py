@@ -93,13 +93,18 @@ class TemplateAiGenerationTests(unittest.TestCase):
             | (overrides or {}),
         )
         self.render(answers)
-        # A newly rendered workspace has no lockfile. Resolve once before
-        # adding checkout overrides, which also list unused SDK crates.
-        if answers["ai"]:
-            with (self.app / "Cargo.toml").open("a", encoding="utf-8") as manifest:
-                manifest.write(
-                    f"\n[patch.crates-io]\nsc-ai = {{ path = {json.dumps(str(ROOT / 'crates/sc-ai'))} }}\n"
-                )
+        # A newly rendered workspace has no lockfile. Resolve it against the
+        # checkout's own SDK crates: the template pins the version under
+        # release, which the registry does not have until it is published.
+        checkout = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        local = driver().checkout_crates(ROOT, checkout["workspace"])
+        lines = "".join(
+            f"{name} = {{ path = {json.dumps(path.as_posix())} }}\n"
+            for name, path in local.items()
+            if name != "sc-ai" or answers["ai"]
+        )
+        with (self.app / "Cargo.toml").open("a", encoding="utf-8") as manifest:
+            manifest.write(f"\n[patch.crates-io]\n{lines}")
         self.command("cargo", "generate-lockfile")
         self.command(
             "cargo", "tree", "--locked", "-p", "widget-app-daemon", "--depth", "0"
