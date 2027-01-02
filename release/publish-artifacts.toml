@@ -129,6 +129,14 @@ publish = true
 publish_order = 13
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
+[[crates]]
+artifact = "sc-ai"
+package = "sc-ai"
+cargo_toml = "crates/sc-ai/Cargo.toml"
+publish = true
+publish_order = 14
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
 
 
 [[python_packages]]

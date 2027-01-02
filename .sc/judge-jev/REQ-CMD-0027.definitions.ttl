@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:cmd27:> .
+@prefix a: <urn:judge-jev:attachment:cmd27:> .
+@prefix r: <urn:raptor:repo:sc-runtime#> .
+a:crate a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0709:sc-command> ; jj:record r:REQ-CMD-0027 .
+a:consumer a jj:Attachment ; jj:definition <urn:judge-jev:definition:phm-tpl:consumer> ; jj:record r:REQ-CMD-0027 .
+d:registry a jj:Definition ; jj:term "doctor registry" ; jj:text "The open registry in sc-command for checks implementing the Doctor check trait." ; jj:source "docs/plans/phase-n/decisions.md#D5" ; jj:attachedTo a:registry .
+a:registry a jj:Attachment ; jj:record r:REQ-CMD-0027 .
+d:checks a jj:Definition ; jj:term "doctor checks" ; jj:text "Checks implementing the Doctor trait: a name and an asynchronous check returning ok, warn or error findings with a message and hint." ; jj:source "docs/plans/phase-n/decisions.md#D5" ; jj:attachedTo a:checks .
+a:checks a jj:Attachment ; jj:record r:REQ-CMD-0027 .
+d:composition a jj:Definition ; jj:term "daemon composition" ; jj:text "Assembly of the daemon where subsystems and consumers register their own Doctor checks." ; jj:source "docs/plans/phase-n/decisions.md#D5" ; jj:attachedTo a:composition .
+a:composition a jj:Attachment ; jj:record r:REQ-CMD-0027 .

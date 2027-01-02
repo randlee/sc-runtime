@@ -8,6 +8,8 @@
 mod adapter;
 #[cfg(any(feature = "mysql", feature = "postgres"))]
 mod common;
+#[cfg(any(feature = "mysql", feature = "postgres"))]
+mod doctor;
 #[cfg(feature = "mysql")]
 mod mysql;
 #[cfg(feature = "postgres")]

@@ -71,6 +71,7 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-cron",
                 "sc-runtime-desktop",
                 "sc-script",
+                "sc-ai",
             ],
         )
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]

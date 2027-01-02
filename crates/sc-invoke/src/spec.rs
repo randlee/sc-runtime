@@ -4,7 +4,7 @@ use crate::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use std::{ffi::OsString, path::PathBuf, time::Duration};
+use std::{borrow::Cow, ffi::OsString, path::PathBuf, time::Duration};
 use tokio_util::sync::CancellationToken;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,21 +21,46 @@ struct PythonSpec {
     cwd: Option<String>,
     interpreter: Option<String>,
 }
+pub(crate) fn kind_spec(spec: &Value) -> Cow<'_, Value> {
+    const FRAMEWORK_KEYS: [&str; 3] = ["env_source", "env", "env_passthrough"];
+    let Some(object) = spec.as_object() else {
+        return Cow::Borrowed(spec);
+    };
+    if !FRAMEWORK_KEYS.iter().any(|key| object.contains_key(*key)) {
+        return Cow::Borrowed(spec);
+    }
+    let mut object = object.clone();
+    for key in FRAMEWORK_KEYS {
+        object.remove(key);
+    }
+    Cow::Owned(Value::Object(object))
+}
 pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec::deserialize(spec).map_err(|e| codes::invalid_spec(e.to_string()))?)
 }
 fn validate(spec: ProcessSpec) -> Result<ProcessSpec, sc_error::Error> {
-    let first = std::path::Path::new(spec.argv.first().map_or("", String::as_str));
+    let (program, args) = spec
+        .argv
+        .split_first()
+        .map_or(("", &[][..]), |(p, a)| (p.as_str(), a));
+    validate_command(program, args.iter().chain(spec.cwd.iter()))?;
+    Ok(spec)
+}
+pub(crate) fn validate_command<'a>(
+    program: &str,
+    mut args: impl Iterator<Item = &'a String>,
+) -> Result<(), sc_error::Error> {
+    let first = std::path::Path::new(program);
     if first.as_os_str().is_empty()
         || (first.is_relative() && first.components().count() > 1)
-        || spec.argv.iter().any(|s| s.contains('\0'))
-        || spec.cwd.as_ref().is_some_and(|s| s.contains('\0'))
+        || program.contains('\0')
+        || args.any(|s| s.contains('\0'))
     {
         return Err(codes::invalid_spec(
             "argv[0] must be an absolute path or a bare name, and no argument may contain NUL",
         ));
     }
-    Ok(spec)
+    Ok(())
 }
 pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     let spec = PythonSpec::deserialize(spec).map_err(|e| codes::invalid_spec(e.to_string()))?;
@@ -188,7 +213,14 @@ pub(crate) fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
     ))
 }
 
-async fn stop_reason(timeout: Duration, cancel: CancellationToken) -> StopReason {
+pub(crate) async fn stop_reason(
+    timeout: impl Into<Option<Duration>>,
+    cancel: CancellationToken,
+) -> StopReason {
+    let Some(timeout) = timeout.into() else {
+        cancel.cancelled().await;
+        return StopReason::Cancelled;
+    };
     match tokio::time::timeout(timeout, cancel.cancelled()).await {
         Ok(()) => StopReason::Cancelled,
         Err(_) => StopReason::TimedOut,

@@ -25,6 +25,7 @@ sc_error::error_codes! {
     OPS_DUPLICATE_NAME(name) wire "OPS.DUPLICATE_NAME"
         => INVALID_INPUT, Error, "operation name `{name}` is registered twice",
            "Register each operation name once.";
+
 }
 
 #[cfg(test)]

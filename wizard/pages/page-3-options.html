@@ -66,6 +66,10 @@
         <input id="mcp_app" type="checkbox" data-testid="mcp_app" data-answer="mcp_app" />
         <label for="mcp_app">MCP App View</label>
       </div>
+      <div class="checkbox-row">
+        <input id="ai" type="checkbox" data-testid="ai" data-answer="ai" />
+        <label for="ai">AI sessions and panel</label>
+      </div>
       <div>
         <label for="port">Application port</label>
         <input id="port" type="number" min="1024" max="65535" data-testid="port" data-answer="port" />
@@ -104,6 +108,7 @@
       document.getElementById("script_endpoints").checked = !!ANSWERS.script_endpoints;
       document.getElementById("ui").value = ANSWERS.ui || "none";
       document.getElementById("mcp_app").checked = !!ANSWERS.mcp_app;
+      document.getElementById("ai").checked = !!ANSWERS.ai;
       document.getElementById("port").value = ANSWERS.port || "";
     });
 
@@ -115,6 +120,7 @@
       out.script_endpoints = checked("script_endpoints");
       out.ui = document.getElementById("ui").value;
       out.mcp_app = checked("mcp_app");
+      out.ai = checked("ai");
       if (out.ui !== "none") out.port = Number(document.getElementById("port").value);
       else delete out.port;
       return out;

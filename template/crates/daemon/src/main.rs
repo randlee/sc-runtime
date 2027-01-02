@@ -10,7 +10,7 @@
 
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches, Parser};
 use {{project-name | replace: "-", "_"}}_daemon::composition::report_bound;
 use tokio_util::sync::CancellationToken;
 
@@ -24,12 +24,16 @@ struct Args {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let args = match Args::try_parse() {
+    let matches = match {{project-name | replace: "-", "_"}}_daemon::extension_args(Args::command()).try_get_matches() {
+        Ok(matches) => matches,
+        Err(error) => return usage(error),
+    };
+    let args = match Args::from_arg_matches(&matches) {
         Ok(args) => args,
-        Err(err) => return usage(err),
+        Err(error) => return usage(error),
     };
     let shutdown = CancellationToken::new();
-    match {{project-name | replace: "-", "_"}}_daemon::composition::start(args.endpoint, shutdown, report_bound).await {
+    match {{project-name | replace: "-", "_"}}_daemon::composition::start(args.endpoint, matches, shutdown, report_bound).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", api_types::agent_line(error.code().wire(), &error, error.code().hint()));
@@ -109,6 +113,7 @@ mod tests {
                 &config,
                 &app,
                 &observability,
+                std::path::Path::new("config"),
                 CancellationToken::new(),
                 report_bound,
             ),
@@ -162,6 +167,7 @@ mod tests {
                 &config,
                 &app,
                 &observability,
+                std::path::Path::new("config"),
                 CancellationToken::new(),
                 report_bound,
             ),

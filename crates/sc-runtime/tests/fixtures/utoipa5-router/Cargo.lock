@@ -865,9 +865,10 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sc-command"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "axum",
+ "futures-util",
  "rmcp",
  "sc-error",
  "sc-error-http",
@@ -875,6 +876,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "tokio",
  "utoipa 6.0.0",
  "utoipa-axum 0.3.0",
 ]
@@ -943,7 +945,7 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -953,6 +955,7 @@ dependencies = [
  "sc-error",
  "sc-observability-types",
  "sc-transport",
+ "schemars",
  "serde",
  "tokio",
  "tokio-util",
@@ -963,7 +966,7 @@ dependencies = [
 
 [[package]]
 name = "sc-transport"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "axum",
  "reqwest",

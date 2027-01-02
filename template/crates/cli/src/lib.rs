@@ -14,12 +14,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use api_types::{CreateWidget, GetWidget};
 #[cfg(feature = "general-db")]
 use api_types::{DeleteRow, DeleteWidget};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use sc_command::Envelope;
 use sc_transport::{Client, Endpoint, TransportConfig, TransportError};
 use serde_json::Value;
 
 mod codes;
+{% if ai %}#[cfg(feature = "ai")] mod ai;{% endif %}
 
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";
@@ -51,6 +52,7 @@ pub struct Operation {
     body: Value,
     endpoint: Option<String>,
     json: bool,
+    extension: Option<Box<clap::ArgMatches>>,
 }
 
 sc_error::error_codes! {
@@ -120,6 +122,8 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CliCommand {
+    /// Run the generated daemon's registered diagnostic checks.
+    Doctor(api_types::doctor::DoctorRequest),
     #[cfg(feature = "scripts")]
     Script {
         #[command(subcommand)]
@@ -212,7 +216,38 @@ fn word(name: sc_command::OpName, group: bool) -> &'static str {
 /// Builds the CLI command tree without parsing process arguments.
 #[must_use]
 pub fn command() -> clap::Command {
-    CliArgs::command()
+    extend_command(CliArgs::command(), &extensions(Vec::new()))
+}
+
+type ExtensionResult<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<ExitCode, sc_error::Error>> + 'a>>;
+struct Extension {
+    command: clap::Command,
+    handler: for<'a> fn(&'a clap::ArgMatches, &'a mut dyn std::io::Write) -> ExtensionResult<'a>,
+}
+
+fn extensions(extensions: Vec<Extension>) -> Vec<Extension> {
+    {% if ai %}#[cfg(feature = "ai")] let extensions = ai::extend(extensions);{% endif %}
+    extensions
+}
+
+fn extend_command(mut command: clap::Command, extensions: &[Extension]) -> clap::Command {
+    for extension in extensions {
+        command = command.subcommand(extension.command.clone());
+    }
+    command
+}
+
+async fn execute_extension(
+    registry: &[Extension],
+    matches: &clap::ArgMatches,
+    output: &mut dyn std::io::Write,
+) -> Result<ExitCode, sc_error::Error> {
+    let extension = registry
+        .iter()
+        .find(|extension| Some(extension.command.get_name()) == matches.subcommand_name())
+        .ok_or_else(|| sc_error::Error::from(ParseError::UnknownCommand {}))?;
+    (extension.handler)(matches, output).await
 }
 
 /// Loads the endpoint fields and ignores the daemon-only keys.
@@ -228,13 +263,32 @@ struct CliConfig {
 ///
 /// Returns an `sc_error::Error` when the arguments do not match a command.
 pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
-    let parsed = match CliArgs::try_parse_from(
-        std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()),
-    ) {
-        Ok(parsed) => parsed,
+    let matches = match command()
+        .try_get_matches_from(std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()))
+    {
+        Ok(matches) => matches,
         Err(error) => return ParseError::from_clap(error),
     };
+    if extensions(Vec::new())
+        .iter()
+        .any(|extension| Some(extension.command.get_name()) == matches.subcommand_name())
+    {
+        return Ok(Command::Op(Operation {
+            path: String::new(),
+            body: Value::Null,
+            endpoint: matches.get_one::<String>("endpoint").cloned(),
+            json: matches.get_flag("json"),
+            extension: Some(Box::new(matches)),
+        }));
+    }
+    let parsed = CliArgs::from_arg_matches(&matches).map_err(|error| {
+        sc_error::Error::from(ParseError::UnknownCommand {}).with_message(error.to_string())
+    })?;
     let (op, body) = match parsed.command {
+        CliCommand::Doctor(request) => (
+            api_types::doctor::SYSTEM_DOCTOR,
+            serde_json::to_value(request),
+        ),
         #[cfg(feature = "scripts")]
         CliCommand::Script { action } => action.request(),
         CliCommand::Daemon {
@@ -281,6 +335,7 @@ pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
         })?,
         endpoint: parsed.endpoint,
         json: parsed.json,
+        extension: None,
     }))
 }
 
@@ -366,6 +421,16 @@ fn transport_fields(error: &sc_error::Error) -> (Option<String>, String) {
 /// failures are reported to stderr and return an empty string.
 pub async fn execute(operation: Operation) -> (ExitCode, String) {
     let json = operation.json;
+    if let Some(matches) = &operation.extension {
+        let mut output = Vec::new();
+        return match execute_extension(&extensions(Vec::new()), matches, &mut output).await {
+            Ok(code) => (code, String::from_utf8_lossy(&output).into_owned()),
+            Err(error) => (
+                sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT),
+                String::new(),
+            ),
+        };
+    }
     execute_inner(operation, post_widget)
         .await
         .unwrap_or_else(|error| {
@@ -379,6 +444,13 @@ pub async fn execute(operation: Operation) -> (ExitCode, String) {
 /// Runs a report-only command, printing configuration failures to stderr.
 pub async fn run(operation: Operation) -> ExitCode {
     let json = operation.json;
+    if let Some(matches) = &operation.extension {
+        return execute_extension(&extensions(Vec::new()), matches, &mut std::io::stdout())
+            .await
+            .unwrap_or_else(|error| {
+                sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT)
+            });
+    }
     match execute_inner(operation, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
@@ -396,8 +468,9 @@ async fn execute_inner(
         body,
         endpoint,
         json,
+        extension: _,
     }: Operation,
-    post: impl AsyncFnOnce(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
+    mut post: impl AsyncFnMut(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
 ) -> Result<(ExitCode, String), sc_error::Error> {
     match post(endpoint.as_deref(), &path, &body, json).await? {
         Reply::Value(value) => {
@@ -810,20 +883,23 @@ mod operation_tests {
         ];
         let actual: std::collections::BTreeSet<_> = command
             .get_subcommands()
-            .filter(|group| group.get_name() != "daemon")
+            .filter(|group| {
+                group.get_name() != "daemon"
+                    && !extensions(Vec::new())
+                        .iter()
+                        .any(|extension| extension.command.get_name() == group.get_name())
+            })
             .flat_map(|group| {
                 group
                     .get_subcommands()
                     .map(move |leaf| format!("{}.{}", group.get_name(), leaf.get_name()))
             })
             .collect();
-        assert_eq!(
-            actual,
-            names
-                .map(|name| name.as_str().to_owned())
-                .into_iter()
-                .collect()
-        );
+        let expected: std::collections::BTreeSet<_> = names
+            .map(|name| name.as_str().to_owned())
+            .into_iter()
+            .collect();
+        assert_eq!(actual, expected);
     }
 
     #[cfg(feature = "cron")]

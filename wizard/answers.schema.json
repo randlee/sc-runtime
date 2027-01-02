@@ -4,7 +4,7 @@
   "title": "Generation answers",
   "type": "object",
   "additionalProperties": false,
-  "x-schema-version": 3,
+  "x-schema-version": 4,
   "required": [
     "project_name",
     "db",
@@ -59,6 +59,10 @@
       "type": "boolean",
       "default": false
     },
+    "ai": {
+      "type": "boolean",
+      "default": false
+    },
     "port": {
       "type": "integer",
       "minimum": 1024,
@@ -66,6 +70,16 @@
     }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": { "ai": { "const": true } },
+        "required": ["ai"]
+      },
+      "then": {
+        "properties": { "db": { "enum": ["sqlite", "postgres", "mysql", "sqlite-postgres", "sqlite-mysql"] } },
+        "required": ["db"]
+      }
+    },
     {
       "if": {
         "properties": {

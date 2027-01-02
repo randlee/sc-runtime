@@ -46,10 +46,26 @@ target = 950  # pyr ruling run-phase-l.33 (2026-12-25)
 frozen = true
 
 [[reduce]]
+crate = "sc-ai"
+# pyr ruling (2026-12-31): new crate, phase-n 1.4 ai-core = 1782 after hex-arch-1 cut ~200 lines of repetition/over-build and added ~70 for stop-before-open and late-terminal fixes, +19 shared command-lifetime helper (observed defect: aborted stop/decide abandoned an accepted command); waves 2-3 (2.1, 2.3, 3.1) growth comes back as budget requests
+baseline = 0
+# D38.2: +6 explicit re-exports required by boundary-facades lint (no glob pub use)
+# D38.3: +283 2.1 Ollama adapter (planning gap; hex-arch-1 found no over-build) +83 2.3 event_stream (after trim)
+# D38.4: +7 2.14 Postgres append-race fix (P1, hex-arch-1 approved)
+# D38.5: +32 3.7 ollama feature gating (D43) incl. F9 gates, measured at 421455b (class a, hex-arch-1 approved); +7 QA .23 Ollama doctor message names its profile (folded into 3.7, class a)
+# D38.6: +641 3.1 Codex adapter at 4a822e1 (610 lines codex/ after directed trim + 95331c4 groundwork); planned in D11, scratch design d8c8e21 was 1347 lines; class a, hex-arch-1 approved
+# D52.1: 2885 = 2857 at .50.3 base a2b1017 (after .51 trim) + 28 sc_ai::describe (one shared six-row op list; typed describe-only binder, name validation, API docs), deletes template duplication (.39); class a, hex-arch-1 approved
+# D52.2: +3 .50.3 split of ops.rs into ops/register.rs under the 1000-line file limit (mod, re-export, import lines; same crate), class a, runt measured
+# D52.3: +4 .50 private AiProfiles payload in the shared bind list (works around Envelope<Vec<T>> component collision, run-40ra), class a, runt measured
+# D52.4: +69 = .60 rustfmt output in register.rs (+28, fixes just lint CI) + .59 required schema descriptions (+41, api_snapshots no_empty_descriptions: 12 nodes + events route); formatter and docs only, class a
+# D52.5: +1 .67 shared AI_JOB_KIND constant, class a, hex-arch-1 approved
+target = 2962
+
+[[reduce]]
 crate = "sc-config"
 # independent = 1743; independent includes constants; sc-lint misses two leading-* dereferences
 baseline = 1727
-target = 1727
+target = 1930  # pyr ruling (2026-12-31): phase-n dotenv, directory layers, cache (1.5-1.7 = 1894, hex-arch-1 found no over-build) plus cfg-api 1.8 re-exports (~35)
 frozen = true
 
 [[reduce]]
@@ -63,7 +79,9 @@ frozen = true
 crate = "sc-cron"
 # independent = 549; sc-lint misses two leading-* dereferences
 baseline = 547
-target = 620
+# pyr ruling (2026-12-31): phase-n 1.3 cron-env + 2.7 Doctor impl = 737 at 4774e75 (planning gap, hex-arch-1 approved)
+# pyr ruling D46 (2026-12-31): +32 for 3.3 F5 ScheduleView redaction (secret-leak fix, 1c39195), class (a), hex-arch-1 approved
+target = 769
 frozen = true
 
 [[reduce]]
@@ -77,7 +95,10 @@ frozen = true
 crate = "sc-invoke"
 # independent = 476; no difference
 baseline = 476
-target = 630
+# pyr ruling (2026-12-31): phase-n 1.1 env sources + 1.2 session mode = 1025; hex-arch-1 reviewed (reuses spawn_tree/drain/feed/reap_killed/Capped, no copies; root cause: phase-n growth with no target set)
+# pyr ruling D36.1 (2026-12-31): +11 .26 kill-after-exit bug fix (select ordering + ESRCH classification), class a, hex-arch-1 approved
+# pyr ruling D36.2 (2027-01-01): +13 .68 Session owns stdin (send_line, cancel, error mapping) replacing take_stdin, so no tokio ChildStdin leaks into sc-ai (ruthless-boundary finding, REQ-AI-0017); class a
+target = 1049
 frozen = true
 
 [[reduce]]
@@ -91,7 +112,9 @@ frozen = true
 crate = "sc-runtime"
 # independent = 1103; independent includes constants and test-scope closings; sc-lint misses dereferences and code after cfg(test) parameter
 baseline = 1065
-target = 1235
+# pyr ruling (2026-12-31): phase-n 2.6 doctor checks (MCP logical-session count per D5a(c), serving guard, DaemonBuilder::doctors seam, D34) = +174 over 1257 (incl. +4 lint-length helper); hex-arch-1 reviewed twice (over-build trimmed from +209), remainder needed
+# pyr ruling D47.1 (2026-12-31): +52 3.9 mcp_sessions doctor fix (ed4b75e; rmcp 3.13 hides the session manager), class (a), hex-arch-1 approved
+target = 1483
 frozen = true
 
 [[reduce]]
@@ -119,6 +142,7 @@ frozen = true
 crate = "sc-transport"
 # independent = 1045; independent includes excluded data-only constants
 baseline = 1024
+# pyr ruling D53.1 (2027-01-01): get_lines removed with its only consumer; target back to baseline
 target = 1024
 frozen = true
 
@@ -127,13 +151,16 @@ crate = "sc-runtime-ui"
 kind = "npm"
 path = "packages/sc-runtime-ui/src"
 baseline = 0
-target = 150
+# pyr ruling D45 (2026-12-31): phase-n 2.2 AI panel (ANC-022, Nuxt UI) was planned but never budgeted (planning gap, class a, hex-arch-1); 1045 measured by runl after fix 3.6 with sc-lint counts, src/generated excluded
+# pyr ruling D45.1 (2026-12-31): +14 4.8 REQ-UI-0009 live approval expiry, class a, hex-arch-1 approved
+target = 1059
 frozen = true
 
 [[reduce]]
 crate = "sc-runtime-desktop"
 baseline = 0
-target = 180
+# pyr ruling D48 (2026-12-31): 217 measured by runt; growth came from phase-m shared-errors migration (run-phase-m.8/.17/.19/.44, 2026-12-27), planned work that never updated the target; no phase-n change touches the crate
+target = 217
 frozen = true
 
 [[reduce]]

@@ -255,7 +255,7 @@ class WizardContractTests(unittest.TestCase):
             schema["properties"]["db"]["default"],
         )
         self.assertNotIn("x-v01-reserved", json.dumps(schema))
-        self.assertEqual(schema["x-schema-version"], 3)
+        self.assertEqual(schema["x-schema-version"], 4)
 
     def test_just_new_forwards_arguments(self):
         text = (ROOT / "Justfile").read_text(encoding="utf-8")

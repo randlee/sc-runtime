@@ -1,6 +1,6 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0019; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0020; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
@@ -28,7 +28,7 @@ pair, not only sc-runtime ones.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-TRN-0001 through REQ-TRN-0019 | Requirements | - |
+| REQ-TRN-0001 through REQ-TRN-0020 | Requirements | - |
 | NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008 | Non-functional requirements | - |
 
 ---
@@ -1182,12 +1182,57 @@ surface.
 
 ---
 
+## REQ-TRN-0020: `Client::get_lines` streams the response body as lines (withdrawn)
+
+**Status:** Deprecated
+**Version:** 2.0.0
+**Created:** 2026-12-31
+**Last Updated:** 2027-01-01
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Withdrawn 2027-01-01 (owner, phase-n, decision D53.1): the only consumer of `Client::get_lines`, the generated CLI's SSE follow, is removed under D53 (ANC-021: CLI `--follow` polls `events_after`), so `get_lines` and the `futures` dependency are removed. `sc-transport` implements none of the statements below; they are kept as history and bind nothing.
+
+Added 2026-12-31 (owner, phase-n, decision D49; fix .43). `Client::get_lines(path)` sends an HTTP `GET` to `path` on the client's endpoint, like `get` ([REQ-TRN-0009](requirements.md)), but does not decode the body as one JSON document. The stream type comes from `futures` ([NFR-TRN-0001](requirements.md)). The line cap is 1 MiB, that is 1,048,576 bytes: a line of exactly 1,048,576 bytes is accepted. This record does not yet name the `TransportError` variant of an over-long line, because no code for fix .43 exists at the time of writing.
+
+**MUST statements:**
+
+- `Client::get_lines` MUST return the response body as a stream of lines.
+- When the response status is not 2xx, `get_lines` MUST return `TransportError::ResponseDecode` carrying the status and a body preview.
+- When a line of the response body is longer than 1,048,576 bytes, the stream returned by `get_lines` MUST yield an `Err` of `TransportError`.
+
+**MUST NOT statements:**
+
+- `get_lines` MUST NOT apply a timeout to the whole response body.
+
+### Rationale
+
+A streamed body can be long-lived, so a whole-body timeout would cut off a healthy stream; the line cap bounds the memory one line can take instead. A non-2xx answer reuses the decode-failure report of [REQ-TRN-0018](requirements.md) so a caller sees the status and a bounded preview.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls `get_lines` on a route that returns three newline-separated lines and asserts the stream yields those three lines in order.
+- [ ] A test calls `get_lines` on a route that sends lines slower than the client's request timeout, for longer in total than that timeout, and asserts every line arrives.
+- [ ] A test calls `get_lines` on a route that returns status 500 with a short body and asserts `ResponseDecode` with status 500 and a `body_preview` containing that body.
+- [ ] A test streams one line of 1,048,576 bytes and asserts it is yielded, then one line of 1,048,577 bytes and asserts the stream yields an `Err`.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0009](requirements.md)
+- [REQ-TRN-0018](requirements.md)
+---
+
 ## NFR-TRN-0001: `sc-transport` direct dependencies, with and without `server`
 
 **Status:** Active  
-**Version:** 2.0.0
+**Version:** 2.2.0
 **Created:** 2026-09-19
-**Last Updated:** 2026-12-27
+**Last Updated:** 2027-01-01
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -1204,6 +1249,9 @@ follows from the client's `Serialize` and `DeserializeOwned` bounds
 ([REQ-TRN-0001](requirements.md)); `serde_json` decodes a buffered body so
 `ResponseDecode` keeps `body_preview`; `sc-error` declares `TransportError`
 with `sc_error::error_codes!`. The list does not name `sc-observability-types`.
+
+Amended 2027-01-01 (owner, phase-n, decision D53.1): `futures`, added
+2026-12-31 for `Client::get_lines` (D49), is removed with `get_lines`.
 
 **MUST statements:**
 
@@ -1341,9 +1389,9 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
-**Version:** 1.2.0
+**Version:** 1.4.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2027-01-01
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -1393,6 +1441,10 @@ Amended 2026-12-27 (owner, phase-m, ANC-004): `sc-error` is added to
 workspace. The forbidden-crate table gains `sc-runtime-db-sqlx` and
 `sc-storage`, so that it is identical to the `sc-transport` row of
 REQ-RUN-0005, as the MUST statement below requires.
+
+Amended 2027-01-01 (owner, phase-n, decision D53.1): `futures`, added to
+`allowed_dependencies` 2026-12-31 for `Client::get_lines` (D49), is removed
+with `get_lines`.
 
 `allowed_dependencies` for the default build is `tokio`, `reqwest`, `serde`,
 `serde_json` and `sc-error`. `axum` is absent from that list because the manifest has no

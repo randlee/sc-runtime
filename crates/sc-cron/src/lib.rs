@@ -1,7 +1,8 @@
 #![forbid(unsafe_code)]
 pub mod codes;
+mod doctor;
 use sc_error::Error;
-use sc_invoke::{Env, Invokers, Job, Output};
+use sc_invoke::{Env, EnvSourceName, Invokers, Job, JobEnv, Output};
 use sc_observability_types::Level::{Error as LogError, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
 use sc_storage::{StorageRow, StorageValue};
@@ -66,6 +67,8 @@ impl ScheduleId {
         self.0
     }
 }
+/// Persisted schedule. Serialization retains job environment values.
+/// Use [Cron::list] for a redacted view.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Schedule {
     pub id: ScheduleId,
@@ -77,12 +80,141 @@ pub struct Schedule {
     pub next_due_at: Timestamp,
     pub last_run_at: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
+    #[serde(default)]
+    pub env: JobEnv,
+    #[serde(default)]
+    pub env_source: Option<String>,
+    #[serde(default)]
+    pub env_passthrough: Vec<String>,
 }
+/// A listed schedule exposes sorted environment names, never the saved values.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ScheduleView {
+    pub id: ScheduleId,
+    pub name: String,
+    pub cron: CronExpr,
+    pub job: Job,
+    pub input: serde_json::Value,
+    pub enabled: bool,
+    pub next_due_at: Timestamp,
+    pub last_run_at: Option<Timestamp>,
+    pub last_error: Option<serde_json::Value>,
+    pub env_names: Vec<String>,
+    pub env_source: Option<String>,
+    pub env_passthrough: Vec<String>,
+}
+impl Schedule {
+    fn into_view(mut self) -> ScheduleView {
+        // Older rows may also carry environment values inside the job spec.
+        if let Some(spec) = self.job.spec.as_object_mut() {
+            spec.remove("env");
+        }
+        ScheduleView {
+            id: self.id,
+            name: self.name,
+            cron: self.cron,
+            job: self.job,
+            input: self.input,
+            enabled: self.enabled,
+            next_due_at: self.next_due_at,
+            last_run_at: self.last_run_at,
+            last_error: self.last_error,
+            env_names: self.env.names().map(str::to_owned).collect(),
+            env_source: self.env_source,
+            env_passthrough: self.env_passthrough,
+        }
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NewSchedule {
     pub name: String,
     pub cron: String,
     pub job: Job,
     pub input: serde_json::Value,
+    #[serde(default)]
+    pub env: JobEnv,
+    #[serde(default)]
+    pub env_source: Option<String>,
+    #[serde(default)]
+    pub env_passthrough: Vec<String>,
+}
+// A nested copy is accepted only when it agrees with the persisted field.
+fn consume_env_field(
+    spec: &mut serde_json::Map<String, serde_json::Value>,
+    key: &str,
+    field: &impl Serialize,
+) -> Result<(), Error> {
+    if let Some(nested) = spec.remove(key)
+        && nested != serde_json::to_value(field).map_err(codec_error)?
+    {
+        return Err(sc_invoke::codes::invalid_spec(format!(
+            "conflicting job {key}"
+        )));
+    }
+    Ok(())
+}
+
+enum CwdRule<'a> {
+    Unspecified,
+    Directory,
+    WorkTree(&'a str),
+}
+
+fn cwd_rule<'a>(spec: &serde_json::Value, source: Option<&'a str>) -> CwdRule<'a> {
+    match source {
+        Some(name) if name != "map" => CwdRule::WorkTree(name),
+        _ if spec.get("cwd").is_some_and(|cwd| !cwd.is_null()) => CwdRule::Directory,
+        _ => CwdRule::Unspecified,
+    }
+}
+
+async fn normalize_cwd(spec: &mut serde_json::Value, rule: CwdRule<'_>) -> Result<(), Error> {
+    if !matches!(rule, CwdRule::Unspecified) {
+        let require_repo = matches!(rule, CwdRule::WorkTree(_));
+        let cwd = validate_cwd(spec, require_repo).await?;
+        spec["cwd"] = serde_json::Value::String(cwd);
+    }
+    Ok(())
+}
+
+async fn validate_cwd(spec: &serde_json::Value, require_repo: bool) -> Result<String, Error> {
+    let path = spec
+        .get("cwd")
+        .and_then(serde_json::Value::as_str)
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .ok_or_else(|| sc_invoke::codes::invalid_spec("cwd must be an absolute directory"))?;
+    tokio::task::spawn_blocking(move || {
+        let cwd = std::fs::canonicalize(path)
+            .map_err(|_| sc_invoke::codes::invalid_spec("cwd does not exist"))?;
+        if !cwd.is_dir() {
+            return Err(sc_invoke::codes::invalid_spec("cwd is not a directory"));
+        }
+        if !require_repo {
+            return Ok(cwd.to_string_lossy().into_owned());
+        }
+        let output = std::process::Command::new("git")
+            .current_dir(&cwd)
+            .args(["rev-parse", "--show-toplevel"])
+            .output()
+            .map_err(|_| sc_invoke::codes::invalid_spec("cwd is not inside a git work tree"))?;
+        if !output.status.success() {
+            return Err(sc_invoke::codes::invalid_spec(
+                "cwd is not inside a git work tree",
+            ));
+        }
+        let root = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        let root = std::fs::canonicalize(root)
+            .map_err(|_| sc_invoke::codes::invalid_spec("git work tree root is unavailable"))?;
+        if !cwd.starts_with(root) {
+            return Err(sc_invoke::codes::invalid_spec(
+                "cwd is not inside a git work tree",
+            ));
+        }
+        Ok(cwd.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|_| sc_invoke::codes::invalid_spec("cwd validation failed"))?
 }
 pub use codes::CronError;
 impl StorageRow for Schedule {
@@ -122,7 +254,6 @@ fn codec_error(e: impl std::fmt::Display) -> Error {
 
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
-    fn env(&self, schedule: &Schedule) -> Result<Env, Error>;
     async fn on_result(&self, _schedule: &Schedule, _result: &Result<Output, Error>) {}
 }
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
@@ -206,13 +337,30 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     }
     pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, Error> {
         let cron = CronExpr::parse(&new.cron)?;
+        let mut job = new.job;
+        if let Some(spec) = job.spec.as_object_mut() {
+            consume_env_field(spec, "env_source", &new.env_source)?;
+            consume_env_field(spec, "env", &new.env)?;
+            consume_env_field(spec, "env_passthrough", &new.env_passthrough)?;
+        }
         let invoker = self
             .invokers
-            .get(&new.job.kind)
-            .ok_or_else(|| sc_invoke::codes::unknown_kind(new.job.kind.as_str()))?;
-        invoker.validate(&new.job.spec)?;
+            .get(&job.kind)
+            .ok_or_else(|| sc_invoke::codes::unknown_kind(job.kind.as_str()))?;
+        invoker.validate(&job.spec)?;
+        let rule = cwd_rule(&job.spec, new.env_source.as_deref());
+        if let CwdRule::WorkTree(source) = rule {
+            let name = EnvSourceName::new(source.to_owned())
+                .map_err(|error| sc_invoke::codes::invalid_spec(error.to_string()))?;
+            if self.invokers.env_sources().get(&name).is_none() {
+                return Err(sc_invoke::codes::invalid_spec(format!(
+                    "environment source `{source}` is not registered"
+                )));
+            }
+        }
+        normalize_cwd(&mut job.spec, rule).await?;
         if !(std::time::Duration::from_millis(1)..=std::time::Duration::from_secs(86400))
-            .contains(&new.job.timeout)
+            .contains(&job.timeout)
         {
             return Err(sc_invoke::codes::invalid_spec(
                 "Timeout must be 1 ms through 24 h",
@@ -224,12 +372,15 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             id: ScheduleId(0),
             name: new.name,
             cron,
-            job: new.job,
+            job,
             input: new.input,
             enabled: true,
             next_due_at,
             last_run_at: None,
             last_error: None,
+            env: new.env,
+            env_source: new.env_source,
+            env_passthrough: new.env_passthrough,
         };
         let id = self
             .storage
@@ -253,7 +404,16 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         self.wake.notify_one();
         Ok(id)
     }
-    pub async fn list(&self) -> Result<Vec<Schedule>, Error> {
+    /// List schedules with environment names only, ordered by name and id.
+    pub async fn list(&self) -> Result<Vec<ScheduleView>, Error> {
+        Ok(self
+            .rows()
+            .await?
+            .into_iter()
+            .map(Schedule::into_view)
+            .collect())
+    }
+    async fn rows(&self) -> Result<Vec<Schedule>, Error> {
         let mut rows = self.storage.select(&Query::new(Filter::all())).await?;
         rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.0.cmp(&b.id.0)));
         Ok(rows)
@@ -303,12 +463,27 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     async fn invoke(&self, row: Schedule, cancel: CancellationToken) -> Result<Output, Error> {
         let start = Instant::now();
         let future = async {
-            let env = self.app.env(&row)?;
-            let invoker = self
-                .invokers
-                .get(&row.job.kind)
-                .ok_or_else(|| sc_invoke::codes::unknown_kind(row.job.kind.as_str()))?;
-            invoker.invoke(&row.job, &row.input, &env, cancel).await
+            let mut job = row.job.clone();
+            let rule = cwd_rule(&job.spec, row.env_source.as_deref());
+            normalize_cwd(&mut job.spec, rule).await?;
+            let spec = job.spec.as_object_mut().ok_or_else(|| {
+                sc_invoke::codes::invalid_spec("scheduled job spec must be an object")
+            })?;
+            spec.insert(
+                "env_source".into(),
+                serde_json::Value::String(row.env_source.as_deref().unwrap_or("map").into()),
+            );
+            spec.insert(
+                "env".into(),
+                serde_json::to_value(row.env.expose()).map_err(codec_error)?,
+            );
+            spec.insert(
+                "env_passthrough".into(),
+                serde_json::to_value(&row.env_passthrough).map_err(codec_error)?,
+            );
+            self.invokers
+                .invoke(&job, &row.input, &Env::new(), cancel)
+                .await
         };
         let result = future.await;
         let when = self.clock.now();

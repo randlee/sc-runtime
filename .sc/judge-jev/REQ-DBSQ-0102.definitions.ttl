@@ -1,0 +1,2 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:attachment:phase-n/dbsq0102/Doctor> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phase-n/cmd0026/Doctor> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0102> .

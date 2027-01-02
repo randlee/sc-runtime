@@ -1,10 +1,11 @@
 #![cfg(test)]
 use super::*;
-use sc_invoke::{Invoker, Invokers, JobKind};
+use sc_invoke::{EnvSource, Invoker, Invokers, JobEnv, JobKind};
 #[path = "tests/memory.rs"]
 mod memory;
 use memory::MemoryStorage;
 use std::{
+    path::Path,
     sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
@@ -87,20 +88,28 @@ impl Clock for ManualClock {
     }
 }
 struct App {
-    fail_env: AtomicBool,
     results: mpsc::UnboundedSender<(i64, Result<Output, Error>)>,
 }
 #[async_trait::async_trait]
 impl CronApp for App {
-    fn env(&self, row: &Schedule) -> Result<Env, Error> {
-        if self.fail_env.load(Ordering::SeqCst) {
-            Err(sc_invoke::codes::invalid_spec("env denied"))
-        } else {
-            Ok(Env::from([("SCHEDULE".into(), row.name.clone())]))
-        }
-    }
     async fn on_result(&self, row: &Schedule, result: &Result<Output, Error>) {
         self.results.send((row.id.0, result.clone())).unwrap();
+    }
+}
+struct TestEnvSource {
+    values: Env,
+    fail: Arc<AtomicBool>,
+}
+impl EnvSource for TestEnvSource {
+    fn name(&self) -> &str {
+        "test-source"
+    }
+    fn source(&self, _cwd: &Path) -> Result<Env, Error> {
+        if self.fail.load(Ordering::SeqCst) {
+            Err(sc_invoke::codes::invalid_spec("env denied"))
+        } else {
+            Ok(self.values.clone())
+        }
     }
 }
 struct TestInvoker {
@@ -114,7 +123,7 @@ impl Invoker for TestInvoker {
         JobKind::new("test").unwrap()
     }
     fn validate(&self, spec: &serde_json::Value) -> Result<(), Error> {
-        if spec == &serde_json::json!("invalid") {
+        if spec.get("mode").and_then(serde_json::Value::as_str) == Some("invalid") {
             Err(sc_invoke::codes::invalid_spec("bad spec"))
         } else {
             Ok(())
@@ -128,35 +137,35 @@ impl Invoker for TestInvoker {
         cancel: CancellationToken,
     ) -> Result<Output, Error> {
         self.started.send(env.clone()).unwrap();
-        if job.spec == serde_json::json!("panic") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("panic") {
             panic!("controlled invoker panic");
         }
-        if job.spec == serde_json::json!("held") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("held") {
             cancel.cancelled().await;
             self.cancelled.send(()).unwrap();
             self.finish.cancelled().await;
             return Err(sc_invoke::codes::cancelled("cancelled"));
         }
-        if job.spec == serde_json::json!("release") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("release") {
             self.finish.cancelled().await;
         }
-        if job.spec == serde_json::json!("long-error") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("long-error") {
             return Err(sc_invoke::codes::exited(
                 3,
                 format!("a{}", "é".repeat(4000)),
             ));
         }
-        if job.spec == serde_json::json!("deep-error") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("deep-error") {
             // Exceed serde_json's default nesting limit with a valid sc-error detail.
             let detail = (0..130).fold(sc_error::Field::Null, |field, _| {
                 sc_error::Field::List(vec![field])
             });
             return Err(sc_invoke::codes::exited(3, "failed").with_field("nested", detail));
         }
-        if job.spec == serde_json::json!("fail") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("fail") {
             return Err(sc_invoke::codes::exited(3, "failed"));
         }
-        if job.spec == serde_json::json!("two-lines") {
+        if job.spec.get("mode").and_then(serde_json::Value::as_str) == Some("two-lines") {
             return Ok(vec![
                 serde_json::json!({"hook_line": "first"}),
                 serde_json::json!({"hook_line": "second"}),
@@ -172,35 +181,57 @@ struct Rig {
     waits: mpsc::UnboundedReceiver<(Timestamp, Timestamp)>,
     results: mpsc::UnboundedReceiver<(i64, Result<Output, Error>)>,
     started: mpsc::UnboundedReceiver<Env>,
+    started_tx: mpsc::UnboundedSender<Env>,
     cancelled: mpsc::UnboundedReceiver<()>,
+    cancelled_tx: mpsc::UnboundedSender<()>,
     finish: CancellationToken,
+    fail_source: Arc<AtomicBool>,
 }
 fn rig() -> Rig {
     let (started, rx) = mpsc::unbounded_channel();
     let (cancelled, crx) = mpsc::unbounded_channel();
     let finish = CancellationToken::new();
+    let fail_source = Arc::new(AtomicBool::new(false));
     let mut registry = Invokers::new();
     registry
         .register(Box::new(TestInvoker {
-            started,
-            cancelled,
+            started: started.clone(),
+            cancelled: cancelled.clone(),
             finish: finish.clone(),
         }))
+        .unwrap();
+    registry
+        .env_sources_mut()
+        .register(Box::new(TestEnvSource {
+            values: Env::from([
+                ("FROM_SOURCE".into(), "source".into()),
+                ("OVERRIDE".into(), "source".into()),
+                ("PATH".into(), "source-path".into()),
+            ]),
+            fail: fail_source.clone(),
+        }))
+        .unwrap();
+    registry
+        .env_sources_mut()
+        .set_default(
+            JobKind::new("test").unwrap(),
+            sc_invoke::EnvSourceName::new("test-source").unwrap(),
+        )
         .unwrap();
     let (tx, results) = mpsc::unbounded_channel();
     let (clock, waits) = ManualClock::new();
     Rig {
         registry: Arc::new(registry),
-        app: Arc::new(App {
-            fail_env: AtomicBool::new(false),
-            results: tx,
-        }),
+        app: Arc::new(App { results: tx }),
         clock,
         waits,
         results,
         started: rx,
+        started_tx: started,
         cancelled: crx,
+        cancelled_tx: cancelled,
         finish,
+        fail_source,
     }
 }
 fn new(name: &str, spec: &str) -> NewSchedule {
@@ -209,10 +240,13 @@ fn new(name: &str, spec: &str) -> NewSchedule {
         cron: "0 * * * * *".into(),
         job: Job {
             kind: JobKind::new("test").unwrap(),
-            spec: serde_json::json!(spec),
+            spec: serde_json::json!({"mode": spec}),
             timeout: Duration::from_secs(10),
         },
         input: serde_json::json!({"ok": true}),
+        env: JobEnv::default(),
+        env_source: None,
+        env_passthrough: Vec::new(),
     }
 }
 fn memory(r: &Rig) -> Cron<MemoryStorage> {
@@ -322,27 +356,155 @@ async fn validation_is_before_write_and_concurrent_add_is_atomic() {
     })
     .await;
 }
+// REQ-CRON-0125 §2: the saved cwd determines source scope, even for a remote trigger.
+#[tokio::test]
+async fn remote_trigger_resolves_dotenv_and_config_in_the_saved_work_tree() {
+    use axum::{Extension, Json, Router, body::Body, http::Request, routing::post};
+    use std::net::SocketAddr;
+    use tower::ServiceExt;
+
+    if ran_in_fixture() {
+        return;
+    }
+    // Exercise the EnvSource port with distinct, directory-local inputs.
+    struct RepoSource(&'static str);
+    impl EnvSource for RepoSource {
+        fn name(&self) -> &str {
+            self.0
+        }
+        fn source(&self, cwd: &Path) -> Result<Env, Error> {
+            if self.0 == "dotenv" {
+                let contents = std::fs::read_to_string(cwd.join(".env")).unwrap();
+                let (key, value) = contents.trim().split_once('=').unwrap();
+                Ok(Env::from([(key.into(), value.into())]))
+            } else {
+                let contents = std::fs::read(cwd.join("config.json")).unwrap();
+                let mut config: serde_json::Value = serde_json::from_slice(&contents).unwrap();
+                Ok(serde_json::from_value(config["env"].take()).unwrap())
+            }
+        }
+    }
+
+    let repo = temp_repo();
+    let cwd = repo.path().join("jobs");
+    std::fs::create_dir(&cwd).unwrap();
+    std::fs::write(cwd.join(".env"), "ORIGIN=from-dotenv").unwrap();
+    std::fs::write(
+        cwd.join("config.json"),
+        r#"{"env":{"ORIGIN":"from-config"}}"#,
+    )
+    .unwrap();
+    let mut r = rig();
+    let sources = Arc::get_mut(&mut r.registry).unwrap().env_sources_mut();
+    for name in ["dotenv", "config"] {
+        sources.register(Box::new(RepoSource(name))).unwrap();
+    }
+    let cron = memory(&r);
+    // The HTTP caller supplies only the id. Cron::trigger has no caller scope.
+    #[derive(Deserialize)]
+    struct Trigger {
+        id: ScheduleId,
+    }
+    let router = Router::new().route(
+        "/ops/cron.trigger",
+        post({
+            let scheduler = cron.clone();
+            move |Extension(peer): Extension<SocketAddr>, Json(request): Json<Trigger>| async move {
+                assert!(!peer.ip().is_loopback());
+                Json(scheduler.trigger(&request.id).await.unwrap())
+            }
+        }),
+    );
+    for (name, expected) in [("dotenv", "from-dotenv"), ("config", "from-config")] {
+        let mut job = new(name, "ok");
+        job.job.spec["cwd"] = serde_json::json!(cwd);
+        job.env_source = Some(name.into());
+        let id = cron.add(job).await.unwrap();
+        let request = Request::post("/ops/cron.trigger")
+            .extension(SocketAddr::from(([192, 0, 2, 10], 50000)))
+            .header("content-type", "application/json")
+            .body(Body::from(serde_json::json!({"id": id}).to_string()))
+            .unwrap();
+        let response = router.clone().oneshot(request).await.unwrap();
+        assert!(response.status().is_success());
+        assert_eq!(
+            r.started.try_recv().unwrap(),
+            Env::from([("ORIGIN".into(), expected.into())])
+        );
+    }
+}
+
 #[tokio::test]
 async fn trigger_delivers_output_errors_environment_and_logging() {
+    if ran_in_fixture() {
+        return;
+    }
     guard(async {
         let mut r = rig();
         let log = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
             sc_observability_types::ServiceName::new("scratch-cron").unwrap(),
         ));
         let c = memory(&r).with_log(log.clone(), LogLevel::All);
-        let id = c.add(new("alpha", "ok")).await.unwrap();
+        let repo = temp_repo();
+        let mut alpha = new("alpha", "ok");
+        alpha.env = JobEnv::new(Env::from([
+            ("TOKEN".into(), "private-alpha".into()),
+            ("OVERRIDE".into(), "job".into()),
+        ]));
+        alpha.env_source = Some("test-source".into());
+        alpha.env_passthrough = vec!["PATH".into()];
+        alpha.job.spec["cwd"] = serde_json::json!(repo.path());
+        let passthrough_path = std::env::var("PATH").unwrap();
+        alpha.job.spec["env"] = serde_json::json!(alpha.env);
+        alpha.job.spec["env_source"] = serde_json::json!(alpha.env_source);
+        alpha.job.spec["env_passthrough"] = serde_json::json!(alpha.env_passthrough);
+        let id = c.add(alpha).await.unwrap();
         assert_eq!(
             c.trigger(&id).await.unwrap(),
             vec![serde_json::json!({"ok": true})]
         );
-        assert_eq!(r.started.recv().await.unwrap()["SCHEDULE"], "alpha");
+        let alpha_env = r.started.recv().await.unwrap();
+        assert_eq!(alpha_env["FROM_SOURCE"], "source");
+        assert_eq!(alpha_env["TOKEN"], "private-alpha");
+        assert_eq!(alpha_env["OVERRIDE"], "job");
+        assert_eq!(alpha_env["PATH"], passthrough_path);
         assert!(r.results.recv().await.unwrap().1.is_ok());
         let stored = c.list().await.unwrap().remove(0);
         assert_eq!(stored.last_run_at, Some(r.clock.now()));
         assert!(stored.last_error.is_none());
-        let failed = c.add(new("beta", "fail")).await.unwrap();
+        let rendered = serde_json::to_string(&stored).unwrap();
+        assert!(rendered.contains("TOKEN"));
+        assert!(!rendered.contains("private-alpha"));
+        assert_eq!(stored.env_names, ["OVERRIDE", "TOKEN"]);
+        assert!(!rendered.contains("<redacted>"));
+        assert!(serde_json::to_value(&stored).unwrap().get("env").is_none());
+        use sc_storage::Reader;
+        let row = c
+            .storage
+            .get(&[StorageValue::Integer(id.get())])
+            .await
+            .unwrap()
+            .unwrap();
+        for key in ["env", "env_source", "env_passthrough"] {
+            assert!(row.job.spec.get(key).is_none());
+        }
+        let debug = format!("{row:?}");
+        assert!(debug.contains("TOKEN"));
+        assert!(!debug.contains("private-alpha"));
+        let json = serde_json::to_value(&row).unwrap();
+        assert_eq!(json["env"]["TOKEN"], "private-alpha");
+        let restored: Schedule = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(restored.env.expose(), row.env.expose());
+        let encoded = row.encode().unwrap();
+        let decoded = Schedule::decode(encoded).unwrap();
+        assert_eq!(serde_json::to_value(&decoded).unwrap(), json);
+        assert_eq!(decoded.env.expose()["TOKEN"], "private-alpha");
+        let mut beta = new("beta", "fail");
+        beta.env_source = Some("test-source".into());
+        beta.job.spec["cwd"] = serde_json::json!(repo.path());
+        let failed = c.add(beta).await.unwrap();
         assert!(c.trigger(&failed).await.is_err());
-        assert_eq!(r.started.recv().await.unwrap()["SCHEDULE"], "beta");
+        assert_eq!(r.started.recv().await.unwrap()["FROM_SOURCE"], "source");
         assert!(r.results.recv().await.unwrap().1.is_err());
         assert_eq!(
             c.list().await.unwrap()[1].last_error.as_ref().unwrap()["code"],
@@ -352,12 +514,8 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
             c.list().await.unwrap()[1].last_error.as_ref().unwrap()["details"]["code"],
             3
         );
-        r.app.fail_env.store(true, Ordering::SeqCst);
-        assert!(c.trigger(&id).await.is_err());
-        assert!(r.results.recv().await.unwrap().1.is_err());
-        assert!(r.started.try_recv().is_err());
         let events = log.events();
-        assert_eq!(events.len(), 3);
+        assert_eq!(events.len(), 2);
         assert_eq!(events[0].fields["schedule_id"], serde_json::json!(id.0));
         assert!(
             events
@@ -365,7 +523,6 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
                 .all(|e| !format!("{e:?}").contains("SCHEDULE"))
         );
         for (level, expected) in [(LogLevel::Errors, 0), (LogLevel::Off, 0)] {
-            r.app.fail_env.store(false, Ordering::SeqCst);
             let c = c.clone().with_log(log.clone(), level);
             log.clear();
             c.trigger(&id).await.unwrap();
@@ -373,6 +530,278 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         }
     })
     .await;
+}
+#[tokio::test]
+async fn schedules_without_a_source_bypass_the_kind_default() {
+    guard(async {
+        let mut r = rig();
+        let c = memory(&r);
+        let id = c.add(new("global", "ok")).await.unwrap();
+        c.trigger(&id).await.unwrap();
+        let env = r.started.recv().await.unwrap();
+        assert!(!env.contains_key("FROM_SOURCE"));
+        assert!(r.results.recv().await.unwrap().1.is_ok());
+    })
+    .await;
+}
+#[tokio::test]
+async fn readding_a_listed_schedule_cannot_store_redaction_placeholders() {
+    let r = rig();
+    let cron = memory(&r);
+    let mut original = new("original", "ok");
+    original.env = JobEnv::new(Env::from([("TOKEN".into(), "private-token".into())]));
+    cron.add(original).await.unwrap();
+    // A legacy job spec may still carry a second copy.
+    let mut legacy = cron.rows().await.unwrap().remove(0);
+    legacy.job.spec["env"] = serde_json::json!(legacy.env);
+    cron.storage.upsert(&legacy).await.unwrap();
+    let view = cron.list().await.unwrap().remove(0);
+    assert!(view.job.spec.get("env").is_none());
+    assert_eq!(view.env_names, ["TOKEN"]);
+    let mut copy: NewSchedule =
+        serde_json::from_value(serde_json::to_value(view).unwrap()).unwrap();
+    copy.name = "copy".into();
+    let id = cron.add(copy).await.unwrap();
+    let rows = cron.rows().await.unwrap();
+    assert_eq!(rows[0].id, id);
+    assert!(rows[0].env.expose().is_empty());
+    assert_eq!(rows[1].env.expose()["TOKEN"], "private-token");
+}
+
+#[tokio::test]
+async fn conflicting_nested_environment_is_rejected_before_storage() {
+    let cron = memory(&rig());
+    for (key, value) in [
+        ("env", serde_json::json!({"TOKEN": "private"})),
+        ("env_source", serde_json::json!("map")),
+        ("env_passthrough", serde_json::json!(["PATH"])),
+    ] {
+        let mut job = new(key, "ok");
+        job.job.spec[key] = value;
+        let error = cron.add(job).await.unwrap_err();
+        assert_eq!(error.code(), sc_invoke::codes::INVALID_SPEC);
+        assert!(!error.to_string().contains("private"));
+    }
+    assert!(cron.list().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn map_schedules_validate_any_supplied_directory() {
+    if ran_in_fixture() {
+        return;
+    }
+    let root = fixture_dir();
+    init_git(root.path(), true);
+    let file = root.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    for source in [None, Some(String::from("map"))] {
+        let cron = memory(&rig());
+        let mut job = new("map", "ok");
+        job.env_source = source;
+        for path in [
+            Path::new("relative").to_owned(),
+            root.path().join("missing"),
+            file.clone(),
+        ] {
+            job.job.spec["cwd"] = serde_json::json!(path);
+            assert_eq!(
+                cron.add(job.clone()).await.unwrap_err().code(),
+                sc_invoke::codes::INVALID_SPEC
+            );
+        }
+        assert!(cron.list().await.unwrap().is_empty());
+        job.job.spec["cwd"] = serde_json::json!(root.path());
+        cron.add(job).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn add_rejects_unknown_or_non_repo_sources_without_writing() {
+    if ran_in_fixture() {
+        return;
+    }
+    guard(async {
+        let r = rig();
+        let cron = memory(&r);
+        let repo = temp_repo();
+        let bare = fixture_dir();
+        init_git(bare.path(), true);
+        let mut unknown = new("unknown-source", "ok");
+        unknown.env_source = Some("not-registered".into());
+        unknown.job.spec["cwd"] = serde_json::json!(repo.path());
+        assert!(matches!(
+            cron.add(unknown).await,
+            Err(error) if error.code() == sc_invoke::codes::INVALID_SPEC
+        ));
+        for cwd in [
+            None,
+            Some(serde_json::json!("relative/path")),
+            Some(serde_json::json!(bare.path())),
+        ] {
+            let mut invalid = new("invalid-cwd", "ok");
+            invalid.env_source = Some("test-source".into());
+            if let Some(cwd) = cwd {
+                invalid.job.spec["cwd"] = cwd;
+            }
+            assert!(matches!(
+                cron.add(invalid).await,
+                Err(error) if error.code() == sc_invoke::codes::INVALID_SPEC
+            ));
+        }
+        assert!(cron.list().await.unwrap().is_empty());
+    })
+    .await;
+}
+#[tokio::test]
+async fn source_removal_and_removed_cwd_are_run_errors_delivered_to_on_result() {
+    if ran_in_fixture() {
+        return;
+    }
+    guard(async {
+        let mut r = rig();
+        let storage = MemoryStorage::default();
+        let cron = Cron::new(storage.clone(), r.registry.clone(), r.app.clone())
+            .with_clock(r.clock.clone());
+        let repo = temp_repo();
+
+        let mut unregistered = new("removed-source", "ok");
+        unregistered.env_source = Some("test-source".into());
+        unregistered.job.spec["cwd"] = serde_json::json!(repo.path());
+        let unregistered_id = cron.add(unregistered).await.unwrap();
+
+        let mut registry_without_source = Invokers::new();
+        registry_without_source
+            .register(Box::new(TestInvoker {
+                started: r.started_tx.clone(),
+                cancelled: r.cancelled_tx.clone(),
+                finish: r.finish.clone(),
+            }))
+            .unwrap();
+        let missing_source = Cron::new(
+            storage.clone(),
+            Arc::new(registry_without_source),
+            r.app.clone(),
+        )
+        .with_clock(r.clock.clone());
+        let error = missing_source.trigger(&unregistered_id).await.unwrap_err();
+        assert_eq!(error.code(), sc_invoke::codes::UNKNOWN_ENV_SOURCE);
+        let (seen, result) = r.results.recv().await.unwrap();
+        assert_eq!(seen, unregistered_id.get());
+        assert_eq!(
+            result.unwrap_err().code(),
+            sc_invoke::codes::UNKNOWN_ENV_SOURCE
+        );
+        assert!(r.started.try_recv().is_err());
+
+        let mut removed_cwd = new("removed-cwd", "ok");
+        removed_cwd.env_source = Some("test-source".into());
+        removed_cwd.job.spec["cwd"] = serde_json::json!(repo.path());
+        let removed_id = cron.add(removed_cwd).await.unwrap();
+        repo.close().unwrap();
+        let error = cron.trigger(&removed_id).await.unwrap_err();
+        assert_eq!(error.code(), sc_invoke::codes::INVALID_SPEC);
+        let (seen, result) = r.results.recv().await.unwrap();
+        assert_eq!(seen, removed_id.get());
+        assert_eq!(result.unwrap_err().code(), sc_invoke::codes::INVALID_SPEC);
+        assert!(r.started.try_recv().is_err());
+    })
+    .await;
+}
+fn fixture_dir() -> tempfile::TempDir {
+    tempfile::tempdir_in(std::env::current_exe().unwrap().parent().unwrap()).unwrap()
+}
+
+// Run the real Git probes and passthrough lookups with a controlled parent.
+fn ran_in_fixture() -> bool {
+    let thread = std::thread::current();
+    let name = thread.name().unwrap();
+    if std::env::var("SC_CRON_FIXTURE").as_deref() == Ok(name) {
+        return false;
+    }
+    let home = fixture_dir();
+    let mut env = hexide_testing::declared_env(&["SYSTEMROOT"]);
+    let git_dir = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .find(|dir| {
+            dir.is_absolute()
+                && dir
+                    .join(format!("git{}", std::env::consts::EXE_SUFFIX))
+                    .is_file()
+        })
+        .unwrap();
+    env.insert("PATH".into(), git_dir.to_str().unwrap().into());
+    env.insert("HOME".into(), home.path().to_str().unwrap().into());
+    env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+    env.insert("SC_CRON_FIXTURE".into(), name.into());
+    env.insert("SC_CRON_DOCTOR_PRESENT".into(), "private-value".into());
+    let exe = std::env::current_exe().unwrap();
+    let mut command = hexide_testing::child(exe.to_str().unwrap(), &env);
+    command.args(["--exact", name, "--nocapture"]);
+    let output = hexide_testing::output_guarded(command, &name);
+    assert!(
+        output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+        "{output:?}"
+    );
+    true
+}
+
+fn init_git(path: &Path, bare: bool) {
+    let env = hexide_testing::declared_env(&["PATH", "HOME", "SYSTEMROOT", "GIT_CONFIG_NOSYSTEM"]);
+    let git = Path::new(&env["PATH"]).join(format!("git{}", std::env::consts::EXE_SUFFIX));
+    let mut command = hexide_testing::child(git.to_str().unwrap(), &env);
+    command.current_dir(path).args(["init", "--quiet"]);
+    if bare {
+        command.arg("--bare");
+    }
+    let output = hexide_testing::output_guarded(command, &"git init");
+    assert!(output.status.success(), "{output:?}");
+}
+
+fn temp_repo() -> tempfile::TempDir {
+    let dir = fixture_dir();
+    init_git(dir.path(), false);
+    dir
+}
+#[tokio::test]
+async fn new_schedule_and_legacy_schedule_default_environment_fields() {
+    let mut new_json = serde_json::to_value(new("legacy", "ok")).unwrap();
+    new_json.as_object_mut().unwrap().remove("env");
+    new_json.as_object_mut().unwrap().remove("env_source");
+    new_json.as_object_mut().unwrap().remove("env_passthrough");
+    let new_schedule = serde_json::from_value::<NewSchedule>(new_json).unwrap();
+    assert!(new_schedule.env_source.is_none());
+    assert!(new_schedule.env.expose().is_empty());
+    assert!(new_schedule.env_passthrough.is_empty());
+
+    let r = rig();
+    let cron = memory(&r);
+    let id = cron.add(new_schedule).await.unwrap();
+    let row = cron.rows().await.unwrap().remove(0);
+    let mut public_json = serde_json::to_value(&row).unwrap();
+    public_json.as_object_mut().unwrap().remove("env");
+    public_json.as_object_mut().unwrap().remove("env_source");
+    public_json
+        .as_object_mut()
+        .unwrap()
+        .remove("env_passthrough");
+    let public_legacy = serde_json::from_value::<Schedule>(public_json).unwrap();
+    assert!(public_legacy.env.expose().is_empty());
+    assert!(public_legacy.env_source.is_none());
+    assert!(public_legacy.env_passthrough.is_empty());
+    let values = row.encode().unwrap();
+    let StorageValue::Text(body) = &values[2] else {
+        panic!("schedule body is text")
+    };
+    let mut body: serde_json::Value = serde_json::from_slice(body.as_bytes()).unwrap();
+    body.as_object_mut().unwrap().remove("env");
+    body.as_object_mut().unwrap().remove("env_source");
+    body.as_object_mut().unwrap().remove("env_passthrough");
+    let mut values = row.values().unwrap();
+    values[2] = StorageValue::Text(serde_json::to_string(&body).unwrap());
+    let decoded = Schedule::decode(values).unwrap();
+    assert_eq!(decoded.id, id);
+    assert!(decoded.env.expose().is_empty());
+    assert!(decoded.env_source.is_none());
+    assert!(decoded.env_passthrough.is_empty());
 }
 #[tokio::test]
 async fn manual_clock_drives_due_catchup_disabled_and_shutdown_join() {
@@ -745,7 +1174,7 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
             assert_eq!(event.fields["output"], expected);
             assert!(!serde_json::to_string(&event).unwrap().contains("SCHEDULE"));
         }
-        let row = cron.list().await.unwrap().remove(0);
+        let row = cron.rows().await.unwrap().remove(0);
         assert!(!format!("{:?}", row.encode().unwrap()).contains("hook_line"));
         log.clear();
         let errors = cron.clone().with_log(log.clone(), LogLevel::Errors);
@@ -888,4 +1317,141 @@ fn cron_error_codes_round_trip_declared_fields() {
         CronError::of(&limit),
         Some(CronError::LimitReached { limit: 3 })
     );
+}
+
+#[tokio::test]
+async fn doctor_operation_lists_removed_source_and_deleted_directory_together() {
+    if ran_in_fixture() {
+        return;
+    }
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use sc_command::{Doctors, Ops};
+    use tower::ServiceExt;
+
+    let mut r = rig();
+    let cron = memory(&r);
+    let repo = temp_repo();
+    let subdir = repo.path().join("deleted");
+    std::fs::create_dir(&subdir).unwrap();
+    let mut named = new("no-source", "ok");
+    named.env_source = Some("test-source".into());
+    named.job.spec["cwd"] = serde_json::json!(repo.path());
+    named.env = JobEnv::new(Env::from([("TOKEN".into(), "secret-value".into())]));
+    let id = cron.add(named).await.unwrap();
+    cron.set_enabled(&id, false).await.unwrap();
+    let mut local = new("no-directory", "ok");
+    local.job.spec["cwd"] = serde_json::json!(subdir);
+    cron.add(local).await.unwrap();
+    cron.add(new("unaffected", "ok")).await.unwrap();
+    std::fs::remove_dir(&subdir).unwrap();
+
+    let mut restarted = cron.clone();
+    restarted.invokers = Arc::new(Invokers::new());
+    let doctors = Doctors::default();
+    doctors.register(restarted);
+    let mut ops = Ops::<()>::new();
+    doctors.add_to(&mut ops).unwrap();
+    let (router, _) = ops.build().unwrap().http.split_for_parts();
+    let request = Request::post("/ops/system.doctor")
+        .header("content-type", "application/json")
+        .body(Body::from("{}"))
+        .unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    assert!(response.status().is_success());
+    let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["ok"], true);
+    let findings = body["data"].as_array().unwrap();
+    assert_eq!(findings.len(), 2);
+    for (finding, job, problem) in [
+        (&findings[0], "no-directory", "cwd"),
+        (&findings[1], "no-source", "not registered"),
+    ] {
+        assert_eq!(finding["level"], "error");
+        let message = finding["message"].as_str().unwrap();
+        assert!(message.contains(job) && message.contains(problem));
+        assert!(!finding["hint"].as_str().unwrap().is_empty());
+    }
+    assert!(!body.to_string().contains("secret-value"));
+    assert!(r.started.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn doctor_rechecks_source_and_work_tree_and_recovers_after_storage_error() {
+    if ran_in_fixture() {
+        return;
+    }
+    use sc_command::{DoctorLevel, DoctorRequest, Doctors};
+    let r = rig();
+    let cron = memory(&r);
+    let repo = temp_repo();
+    let mut job = new("checked", "ok");
+    job.env_source = Some("test-source".into());
+    job.job.spec["cwd"] = serde_json::json!(repo.path());
+    cron.add(job).await.unwrap();
+    cron.add(new("map-only", "ok")).await.unwrap();
+    let doctors = Doctors::default();
+    doctors.register(cron.clone());
+    let run = || doctors.run(DoctorRequest::default());
+    cron.storage.fail_next_select();
+    let failure = run().await;
+    assert_eq!(failure[0].level, DoctorLevel::Error);
+    assert!(failure[0].message.contains("read saved schedules"));
+    assert_eq!(run().await[0].level, DoctorLevel::Ok);
+    r.fail_source.store(true, Ordering::SeqCst);
+    let denied = run().await;
+    assert_eq!(denied.len(), 1);
+    assert_eq!(denied[0].level, DoctorLevel::Error);
+    assert!(
+        denied[0].message.contains("checked") && denied[0].message.contains("could not be read")
+    );
+    assert!(!denied[0].message.contains("env denied"));
+    r.fail_source.store(false, Ordering::SeqCst);
+    std::fs::remove_dir_all(repo.path().join(".git")).unwrap();
+    init_git(repo.path(), true);
+    let outside = run().await;
+    assert_eq!(outside.len(), 1);
+    assert_eq!(outside[0].level, DoctorLevel::Error);
+    assert!(outside[0].message.contains("checked") && outside[0].message.contains("work tree"));
+    assert!(
+        doctors
+            .run(DoctorRequest {
+                skip: vec!["cron".into()]
+            })
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn doctor_checks_only_requested_parent_names_and_never_prints_values() {
+    use sc_command::{Doctor, DoctorLevel};
+    const NAME: &str = "SC_CRON_DOCTOR_PRESENT";
+    if ran_in_fixture() {
+        return;
+    }
+    let r = rig();
+    let cron = memory(&r);
+    let mut supplied = new("present", "ok");
+    supplied.env_passthrough = vec![NAME.into()];
+    cron.add(supplied).await.unwrap();
+    let mut invalid = new("missing-name", "ok");
+    invalid.env_passthrough = vec!["MISSING".into(), "TOKEN=secret".into()];
+    invalid.env = JobEnv::new(Env::from([("MISSING".into(), "saved-value".into())]));
+    cron.add(invalid).await.unwrap();
+    let findings = cron.check().await;
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].level, DoctorLevel::Error);
+    let text = &findings[0].message;
+    assert!(
+        text.contains("missing-name")
+            && text.contains("MISSING")
+            && text.contains("invalid passthrough")
+    );
+    for value in ["secret", "private-value", "saved-value"] {
+        assert!(!format!("{findings:?}").contains(value));
+    }
 }

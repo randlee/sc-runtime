@@ -1,6 +1,6 @@
 ---
 name: installation-and-troubleshooting
-version: 0.17.1
+version: 0.18.2
 description: Installing plan-anchor into a repository or a parent folder with the plan-anchor-installer skill (install.py), per-repository overrides and per-folder upgrades, the anchor tracker this install is rendered for and how to switch it, the CLIs and credentials plan-anchoring depends on (python3, PyYAML, bd, sc-compose, jq, TypeSafe API key), minimum versions, PATH issues in Claude Code, Codex and Cursor environment policy, validation, and known issues.
 ---
 
@@ -93,7 +93,7 @@ Settings are your choice: keep `<folder>/.sc/plan-anchor/settings.yaml` to retai
 
 - `python3 -m pip install pyyaml` (into the interpreter the skill runs). Without it `anchor_tracker.py` returns `DEPENDENCY.PYYAML` and exits 2; it never falls back to defaults.
 
-**sc-decidr wheel.** Install `sc-decidr>=0.6.3,<0.7` from [PyPI](https://pypi.org/project/sc-decidr/). The installer renders `scripts/decidr_client.py` from the wheel it finds, so rerun it after changing the wheel.
+**sc-decidr wheel.** Install `sc-decidr>=0.6.4,<0.7` from [PyPI](https://pypi.org/project/sc-decidr/). The installer renders `scripts/decidr_client.py` from the wheel it finds, so rerun it after changing the wheel.
 
 - Check with `python3 -c 'import sc_agent'`. Without the wheel the installer stops with `DEPENDENCY.SC_DECIDR`, and every `jev_judge.py` command returns that error too, dry runs and `--answers-file` included. Only `--help` works without the wheel.
 

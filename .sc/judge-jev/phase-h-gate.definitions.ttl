@@ -141,7 +141,6 @@
 <urn:judge-jev:attachment:phase-h-gate/60> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:36> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
 <urn:judge-jev:attachment:phase-h-gate/61> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
 <urn:judge-jev:attachment:phase-h-gate/62> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
-<urn:judge-jev:attachment:phase-h-gate/63> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:56> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
 <urn:judge-jev:attachment:phase-h-gate/64> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
 <urn:judge-jev:attachment:phase-h-gate/65> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0109> .
 <urn:judge-jev:attachment:phase-h-gate/66> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:38> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .

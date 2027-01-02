@@ -5,9 +5,9 @@
 
 {% if mcp %}#[cfg(feature = "mcp")] pub mod mcp;{% endif %}
 #[cfg(feature = "mcp")]
-use mcp::WidgetServer as Server;
+pub use mcp::WidgetServer as Server;
 #[cfg(not(feature = "mcp"))]
-type Server = ();
+pub type Server = ();
 
 /// Whether this build registers MCP tools.
 pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
@@ -20,16 +20,36 @@ pub mod scripts {
 pub use composition::{endpoint, start};
 #[cfg(feature = "cron")]
 pub mod cron;
+#[cfg(feature = "cron")]
+mod env_sources;
+/// Generic hooks for consumer-owned daemon extensions.
+pub mod extensions;
+pub use extensions::extension_args;
+
+/// Build the application's registered consumer extensions.
+#[must_use]
+pub fn extensions() -> Vec<extensions::Extension> {
+    {% if ai %}#[cfg(feature = "ai")] { ai::extend(Vec::new()) } #[cfg(not(feature = "ai"))] { Vec::new() }{% else %}Vec::new(){% endif %}
+}
 pub mod observability;
 pub mod ops;
 pub mod routes;
 {% if mcp_app %}#[cfg(feature = "mcp-app")] pub mod view;{% endif %}
+{% if ai %}#[cfg(feature = "ai")] pub mod ai;{% endif %}
 
 use std::path::PathBuf;
 
 use sc_runtime::DaemonConfig;
 use sc_transport::AppName;
 use serde::Deserialize;
+
+/// Shared settings for registered diagnostic checks.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct DoctorConfig {
+    /// Check names excluded from diagnostic runs.
+    #[serde(default)]
+    pub skip_checks: Vec<String>,
+}
 
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";

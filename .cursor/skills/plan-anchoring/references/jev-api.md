@@ -1,6 +1,6 @@
 ---
 name: jev-api
-version: 0.17.1
+version: 0.18.2
 description: How jev_judge.py talks to TypeSafe's Jev - endpoint, auth, request and response shape, validation, limits, the retry and context-shortening policy, every error code and flag, model pinning, and the committed allow_remote_judge setting that gates every call.
 ---
 
@@ -150,7 +150,7 @@ Exit 2 covers bad arguments, missing or unreadable files, invalid settings, `POL
 
 ## Batch runner and tournament
 
-Two layers; every live run is recorded in plan-anchor's tables. Nothing in them writes to the tracker: reading the results, choosing a candidate and sealing it stay with the anchor-tuning agent.
+Two layers; every live run is recorded in the common result tables for plan-anchor. Nothing in them writes to the tracker: reading the results, choosing a candidate and sealing it stay with the anchor-tuning agent.
 
 | Subcommand | Input | Output |
 | --- | --- | --- |

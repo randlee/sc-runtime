@@ -1,0 +1,9 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:cron122-0> a jj:Definition ; jj:term "JobEnv" ; jj:text "The sc-invoke newtype for saved environment maps, storing their full values." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron122-0> .
+<urn:judge-jev:attachment:cron122-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0122> .
+<urn:judge-jev:definition:cron122-1> a jj:Definition ; jj:term "NewSchedule" ; jj:text "The sc-cron input type for a new schedule." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron122-1> .
+<urn:judge-jev:attachment:cron122-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0122> .
+<urn:judge-jev:definition:cron122-2> a jj:Definition ; jj:term "selected source name" ; jj:text "The name identifying the registered environment source selected for the job." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:cron122-2> .
+<urn:judge-jev:attachment:cron122-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0122> .
+<urn:judge-jev:attachment:cron122-cwd> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:21> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0122> .
+<urn:judge-jev:attachment:cron122-Schedule> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0122> .

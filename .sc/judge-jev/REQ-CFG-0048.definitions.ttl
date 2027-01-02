@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+<urn:judge-jev:definition:req-cfg-0048-0> a jj:Definition ; jj:term "`DirectoryCache`" ; jj:text "The sc-config cache keyed by directory that returns resolved configuration through get(dir)." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:req-cfg-0048-0> .
+<urn:judge-jev:attachment:req-cfg-0048-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0048> .
+<urn:judge-jev:definition:req-cfg-0048-1> a jj:Definition ; jj:term "candidate file" ; jj:text "A path considered by directory configuration discovery, including <dir>/.env, whether present or absent." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:req-cfg-0048-1> .
+<urn:judge-jev:attachment:req-cfg-0048-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0048> .
+<urn:judge-jev:definition:req-cfg-0048-2> a jj:Definition ; jj:term "stamp" ; jj:text "The observed modification time, length and, where the platform provides one, file identity of a candidate file, or its absence." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:req-cfg-0048-2> .
+<urn:judge-jev:attachment:req-cfg-0048-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0048> .

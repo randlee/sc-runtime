@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use schema::WidgetRow;
 
+
 /// SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}. Service depends on the adaptor, not on the store crates.
 ///
 /// Deletion is remote-first without a cross-database transaction. If SQLite
@@ -16,6 +17,8 @@ pub struct Stores {
 }
 
 impl Stores {
+    /// Returns the selected remote store for application extensions.
+    pub fn selected_database(&self) -> store_adaptor::{{ db | remove: "sqlite-" | replace: "mysql", "Mysql" | replace: "postgres", "Postgres" }}Store { self.remote.clone() }
     /// Shares the application's SQLite database with its scheduler.
     pub fn sqlite_database(&self) -> sc_runtime_db_sqlite::SharedDb {
         self.sqlite.database()

@@ -112,3 +112,7 @@ impl StorageRow for BadGenerated {
         ))
     }
 }
+
+#[cfg(feature = "async")]
+#[path = "ports/session_writer.rs"]
+mod session_writer;

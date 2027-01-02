@@ -2,12 +2,14 @@
 
 import io
 import json
-from pathlib import Path
 import runpy
 import tempfile
+import tomllib
 import unittest
 from contextlib import redirect_stderr
+from pathlib import Path
 from unittest.mock import patch
+
 import jsonschema
 
 from tests.integration.generation.generate_owned import cargo_generate, run_generation
@@ -53,6 +55,16 @@ class CronEnvironmentTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertRegex(result.stdout, r"test result: ok\. [1-9][0-9]* passed")
+            daemon = run_generation(
+                ["cargo", "test", "-p", "cron-mcp-service-daemon", "--lib"],
+                cwd=app,
+                timeout=900,
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(daemon.returncode, 0, daemon.stdout + daemon.stderr)
+            self.assertRegex(daemon.stdout, r"test result: ok\. [1-9][0-9]* passed")
 
     def test_cron_requires_sqlite_layout_in_answers_schema(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
@@ -70,7 +82,13 @@ class CronEnvironmentTests(unittest.TestCase):
                 }
                 self.assertEqual(
                     driver["validate"](schema, answers),
-                    {**answers, "licence": "MIT", "script_endpoints": True},
+                    # Phase N 4.1 / D17: enabling cron does not opt into AI.
+                    {
+                        **answers,
+                        "licence": "MIT",
+                        "script_endpoints": True,
+                        "ai": False,
+                    },
                 )
 
         rejected = ("none", "postgres", "mysql", None)
@@ -154,6 +172,7 @@ class CronEnvironmentTests(unittest.TestCase):
             'default = [{% if script_endpoints %}"scripts", {% endif %}'
             '"general-db"{% if cron %}, "cron"{% endif %}'
             '{% if mcp %}, "mcp"{% endif %}'
+            '{% if ai %}, "ai"{% endif %}'
             '{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}'
             '{% if mcp_app %}, "mcp-app"{% endif %}]',
             manifest,
@@ -162,6 +181,26 @@ class CronEnvironmentTests(unittest.TestCase):
         self.assertIn('"PATH".to_owned()', source)
         self.assertIn('"HOME".to_owned()', source)
         self.assertNotIn("std::env::vars()", source)
+
+    def test_rendered_cron_and_ai_defaults_are_independent(self):
+        driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
+        fixture = json.loads((ROOT / "wizard/fixtures/sqlite-ai.json").read_text())
+        for cron, ai, defaults in (
+            (False, False, ["scripts", "general-db", "mcp"]),
+            (False, True, ["scripts", "general-db", "mcp", "ai"]),
+            (True, False, ["scripts", "general-db", "cron", "mcp"]),
+            (True, True, ["scripts", "general-db", "cron", "mcp", "ai"]),
+        ):
+            with self.subTest(cron=cron, ai=ai), tempfile.TemporaryDirectory() as tmp:
+                answers = driver["validate"](
+                    driver["load_schema"](ROOT), fixture | {"cron": cron, "ai": ai}
+                )
+                values = driver["write_values"](answers)
+                self.addCleanup(values.unlink, missing_ok=True)
+                app = Path(tmp) / "app"
+                cargo_generate(ROOT, app, answers["project_name"], values)
+                manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
+                self.assertEqual(manifest["features"]["default"], defaults)
 
     def test_checked_example_receives_identity_team_clear_reference_dotenv_without_render_helper(
         self,

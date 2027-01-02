@@ -1,6 +1,6 @@
 ---
 name: fix-strategy
-version: 0.13.0
+version: 0.14.4
 description: How to fix a REQ, NFR or ADR record that fails Jev or passes below the confidence gate - ask Jev why with the diagnostic tree, pick strategies from the table, run one proposer per strategy in parallel, measure, accept and freeze. Rules, stop conditions, commit and report format.
 ---
 

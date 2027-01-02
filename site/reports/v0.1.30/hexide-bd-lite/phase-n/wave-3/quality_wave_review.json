@@ -1,0 +1,76 @@
+{
+ "reviewer": "quality-mgr run-qa",
+ "mode": "quality",
+ "scope": [
+  "phase-n",
+  "wave-3"
+ ],
+ "frozen_head": "c85f68c0c3c0801705886be2fefeaf018f887f02",
+ "crates": [
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-n.27",
+   "severity": "blocking",
+   "location": "packages/sc-runtime-ui/src/ai/panel.ts:295",
+   "summary": "REQ-UI-0009: run_finished/outcome_unknown never move pending approvals to Expired/Unknown",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.28",
+   "severity": "important",
+   "location": "packages/sc-runtime-ui/test/ai/panel.spec.ts:65",
+   "summary": "cold-start dependence remains (dynamic imports not warmed)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.29",
+   "severity": "important",
+   "location": "packages/sc-runtime-ui/test/ai/panel.spec.ts:346",
+   "summary": "Node-side call assertions race the route handler",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.30",
+   "severity": "important",
+   "location": "crates/sc-ai/tests/codex/mod.rs:329",
+   "summary": "codex test execs a just-written script (ETXTBSY, hard-coded python3)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.31",
+   "severity": "important",
+   "location": "crates/sc-ai/src/codex/mod.rs:91",
+   "summary": "open(): close error can replace the original open error",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.32",
+   "severity": "minor",
+   "location": "crates/sc-ai/src/codex/mod.rs:18",
+   "summary": "effective launch cwd rule decided in two places",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-n.33",
+   "severity": "minor",
+   "location": "crates/sc-ai/Cargo.toml:30",
+   "summary": "sc-ai uses undeclared tokio process/io-util features",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 0,
+ "summary": "FAIL at c85f68c (wave/phase-n-3 vs 3220109, beads 3.1-3.12): just lint 0; budgets 0 (1 OVER trigger: sc-runtime-desktop 217/180, pre-existing); just test 0 (generation suite included). Reviewers: req-qa, arch-qa (PASS), ruthless-boundary-qa, flaky-test-qa. Wave-2 findings .18-.25 verified fixed in this head except as re-filed (.22 -> .28/.29). Declined: req-qa REQ-QA-002 (reviewer could not see 3.5/3.11; gap in its input, .25 rechecked by me). Fixes not independently re-run; .28/.29 rechecked at 8c5d2f6 by source read only."
+}

@@ -340,6 +340,8 @@ failure uses those two recorded signatures.
 `Service`; a procedural or declarative macro; a newtype or struct that wraps
 an axum or rmcp type; a router, registry or list of operations.
 
+Proposed amendment (phase-n D14), pending owner ratification: the bounded Doctor exception is admitted: a `Doctor` check trait, its finding type, one registry of checks and one `doctor` operation added through `Ops::add`. Named registries of checks, env sources and backends are not operation registries.
+
 ### Rationale
 
 Conversions on the crate's own types keep the project's handlers and tools in

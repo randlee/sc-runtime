@@ -261,19 +261,81 @@ impl<T: schemars::JsonSchema> schemars::JsonSchema for Envelope<T> {
 }
 
 #[cfg(feature = "schema")]
-impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
+impl<T: utoipa::ToSchema + schemars::JsonSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
     fn compose(
         _: Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>,
     ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
         use utoipa::openapi::schema::{OneOfBuilder, Ref};
         OneOfBuilder::new()
-            .item(Ref::from_schema_name(format!(
-                "EnvelopeSuccess_{}",
-                T::name()
-            )))
+            .item(Ref::from_schema_name(envelope_success_schema_name::<T>()))
             .item(Ref::from_schema_name("EnvelopeFailure"))
             .into()
     }
+}
+
+#[cfg(feature = "schema")]
+fn envelope_payload_schema_name<T: utoipa::ToSchema + schemars::JsonSchema>() -> String {
+    let name = T::name();
+    if name != "Vec" {
+        return name.into_owned();
+    }
+
+    let item_name = vec_item_schema_name::<T>().unwrap_or_else(|| name.into_owned());
+    format!("Vec_{item_name}")
+}
+
+#[cfg(feature = "schema")]
+fn vec_item_schema_name<T: utoipa::ToSchema + schemars::JsonSchema>() -> Option<String> {
+    use utoipa::openapi::{
+        RefOr,
+        schema::{ArrayItems, Schema},
+    };
+
+    if let RefOr::T(Schema::Array(array)) = T::schema()
+        && let ArrayItems::RefOrSchema(item) = array.items
+        && let RefOr::Ref(reference) = *item
+        && let Some(name) = reference.ref_location.rsplit('/').next()
+        && !name.is_empty()
+    {
+        return sanitize_component_name(name);
+    }
+
+    let mut generator = schemars::SchemaGenerator::default();
+    let schema = <T as schemars::JsonSchema>::json_schema(&mut generator).to_value();
+    if let Some(name) = schema
+        .get("items")
+        .and_then(|item| item.get("$ref"))
+        .and_then(serde_json::Value::as_str)
+        .and_then(|reference| reference.rsplit('/').next())
+        .filter(|name| !name.is_empty())
+    {
+        return sanitize_component_name(name);
+    }
+
+    sanitize_component_name(<T as schemars::JsonSchema>::schema_name().as_ref())
+        .or_else(|| sanitize_component_name(T::name().as_ref()))
+}
+
+#[cfg(feature = "schema")]
+fn sanitize_component_name(name: &str) -> Option<String> {
+    let mut sanitized = String::with_capacity(name.len());
+    let mut separator = false;
+    for character in name.chars() {
+        if character.is_ascii_alphanumeric() || character == '_' {
+            sanitized.push(character);
+            separator = false;
+        } else if !sanitized.is_empty() && !separator {
+            sanitized.push('_');
+            separator = true;
+        }
+    }
+    let sanitized = sanitized.trim_matches('_');
+    (!sanitized.is_empty()).then(|| sanitized.to_owned())
+}
+
+#[cfg(feature = "schema")]
+fn envelope_success_schema_name<T: utoipa::ToSchema + schemars::JsonSchema>() -> String {
+    format!("EnvelopeSuccess_{}", envelope_payload_schema_name::<T>())
 }
 
 #[cfg(feature = "schema")]
@@ -283,9 +345,9 @@ pub(crate) fn openapi_object(schema: serde_json::Value) -> utoipa::openapi::sche
 }
 
 #[cfg(feature = "schema")]
-impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
+impl<T: utoipa::ToSchema + schemars::JsonSchema> utoipa::ToSchema for Envelope<T> {
     fn name() -> std::borrow::Cow<'static, str> {
-        format!("Envelope_{}", T::name()).into()
+        format!("Envelope_{}", envelope_payload_schema_name::<T>()).into()
     }
 
     fn schemas(
@@ -301,11 +363,26 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
             serde_json::json!({"$ref": "#/components/schemas/ScError"}),
         )
         .map(openapi_object);
+        let payload_schema = T::schema();
+        let payload_schema = if T::name() == "Vec" {
+            let item_name = vec_item_schema_name::<T>().unwrap_or_else(|| T::name().into_owned());
+            match payload_schema {
+                utoipa::openapi::RefOr::T(utoipa::openapi::schema::Schema::Array(mut array)) => {
+                    array
+                        .description
+                        .get_or_insert_with(|| format!("A list of {item_name} items."));
+                    utoipa::openapi::RefOr::T(utoipa::openapi::schema::Schema::Array(array))
+                }
+                schema => schema,
+            }
+        } else {
+            payload_schema
+        };
         // Keep arbitrary payload components as their native utoipa types.
         success.properties.insert("data".into(), T::schema());
         schemas.extend([
-            (T::name().into_owned(), T::schema()),
-            (format!("EnvelopeSuccess_{}", T::name()), success.into()),
+            (envelope_payload_schema_name::<T>(), payload_schema),
+            (envelope_success_schema_name::<T>(), success.into()),
             ("EnvelopeFailure".into(), failure.into()),
             ("ScError".into(), crate::sc_error_schema::ScError::schema()),
         ]);
@@ -318,7 +395,7 @@ mod typed_projection_schema {
     use super::Envelope;
     use utoipa::OpenApi;
 
-    #[derive(utoipa::ToSchema, serde::Serialize)]
+    #[derive(utoipa::ToSchema, serde::Serialize, schemars::JsonSchema)]
     struct Body {
         value: String,
     }

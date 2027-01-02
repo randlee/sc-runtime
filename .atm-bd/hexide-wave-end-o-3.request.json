@@ -1,0 +1,69 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-o.waves-wave_3",
+ "ref": "wave_end",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-o",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-o/.atm-bd/hexide-wave-end-o-3.formula.toml",
+ "formula_name": "hexide-wave-end",
+ "compose_variables": {
+  "phase": "o",
+  "wave": "3",
+  "branch": "integrate/phase-o",
+  "mode": "conservative",
+  "qa": "run-qa",
+  "reduce": [],
+  "base_commit": "c600f85359f74bbd3a82ab0bcccc9ca49f2b0e0b",
+  "frozen_commit": "",
+  "architect": "hex-arch-3",
+  "phase_lead": "run-lead",
+  "report_bead": "quality_wave_review",
+  "scope": [
+   "sc-ai",
+   "template",
+   "docs"
+  ],
+  "hexide_root": "/Users/randlee/github/sc-runtime",
+  "records_root": "/Users/randlee/github/sc-runtime/docs",
+  "dev_beads": [
+   "run-phase-o.waves-wave_3.1",
+   "run-phase-o.waves-wave_3.2",
+   "run-phase-o.waves-wave_3.3"
+  ]
+ },
+ "bead_variables": {},
+ "relations": [
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-o.waves-wave_3.1",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-o.waves-wave_3.2",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-o.waves-wave_3.3",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-o.waves-wave_3.1",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-o.waves-wave_3.2",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-o.waves-wave_3.3",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

@@ -54,7 +54,22 @@ pub async fn run(
     config: &crate::AppConfig,
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
+    config_dir: &Path,
     shutdown: CancellationToken,
+    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
+) -> Result<(), sc_error::Error> {
+    let matches = crate::extension_args(clap::Command::new("daemon")).get_matches_from(["daemon"]);
+    run_inner(config, transport_name, observability, shutdown, config_dir, &matches, on_bound)
+    .await
+}
+
+async fn run_inner(
+    config: &crate::AppConfig,
+    transport_name: &sc_transport::AppName,
+    observability: &crate::observability::Observability,
+    shutdown: CancellationToken,
+    config_dir: &Path,
+    matches: &clap::ArgMatches,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
     let targets =
@@ -72,6 +87,11 @@ pub async fn run(
     let cron_logger = observability.logger();
     #[cfg(feature = "cron")]
     let cron_cancel = shutdown.child_token();
+    let config_dir = config_dir.to_path_buf();
+    let matches = matches.clone();
+    let doctor = config.doctor.clone();
+    let allowed_hosts = config.daemon.allowed_hosts.clone();
+    let drain = shutdown.child_token();
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
@@ -86,7 +106,8 @@ pub async fn run(
             .stores(move || async move {
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
-                let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
+                let (cron, cron_allow_process) =
+                    crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
                 #[cfg(feature = "scripts")]
                 let scripts =
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
@@ -99,8 +120,12 @@ pub async fn run(
                     #[cfg(feature = "scripts")]
                     scripts,
                     #[cfg(feature = "cron")]
-                    Some(cron.clone()),
-                )?;
+                    Some((cron.clone(), cron_allow_process)),
+                    crate::extensions::Context {
+                        config_dir: &config_dir, matches: &matches, drain, doctor,
+                        extensions: &crate::extensions(), allowed_hosts: &allowed_hosts,
+                    },
+                ).await?;
                 #[cfg(feature = "cron")]
                 {
                     let cancel = cron_cancel;
@@ -191,12 +216,14 @@ fn finish_cron(
 /// Returns an agent-formatted startup error.
 pub async fn start(
     endpoint_flag: Option<String>,
+    matches: clap::ArgMatches,
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), sc_error::Error> {
-    let mut config = load_config(Path::new("config"), std::env::vars_os().collect())?;
+    let config_dir = Path::new("config");
+    let mut config = load_config(config_dir, std::env::vars_os().collect())?;
     config.daemon.endpoint_flag = endpoint_flag;
-    resolve_ui_dir(&mut config, Path::new("config"))?;
+    resolve_ui_dir(&mut config, config_dir)?;
     let transport_name =
         sc_transport::AppName::new(crate::APP_NAME).map_err(|error| transport_error(&error))?;
     let log_root = config.logging.log_root.clone().map_or_else(
@@ -212,7 +239,16 @@ pub async fn start(
                     "fix logging configuration or sink paths and retry",
                 )
             })?;
-    let result = run(&config, &transport_name, &observability, shutdown, on_bound).await;
+    let result = run_inner(
+        &config,
+        &transport_name,
+        &observability,
+        shutdown,
+        config_dir,
+        &matches,
+        on_bound,
+    )
+    .await;
     finish_startup(result, observability.shutdown())
 }
 
@@ -246,7 +282,7 @@ pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint,
     )
 }
 
-fn load_config(
+pub(crate) fn load_config(
     config_dir: &Path,
     environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 ) -> Result<crate::AppConfig, sc_error::Error> {
@@ -384,8 +420,12 @@ where
     let routes = RuntimeStores::routes as fn(RuntimeStores) -> OpenApiRouter;
     #[cfg(feature = "mcp")]
     {
-        let builder = builder.routes(routes);
-        builder.mcp(crate::mcp::runtime_service)
+        use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+        let sessions = std::sync::Arc::new(LocalSessionManager::default());
+        builder
+            .routes(routes)
+            .mcp_sessions(sessions.clone())
+            .mcp(move |state| crate::mcp::runtime_service(state, sessions))
     }
     #[cfg(not(feature = "mcp"))]
     {
@@ -407,21 +447,23 @@ impl RuntimeStores {
     ///
     /// # Errors
     /// Returns the startup error if the operation names collide.
-    pub fn new(
+    pub async fn new(
         stores: service::Stores,
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
-        #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
+        #[cfg(feature = "cron")] cron: Option<(crate::cron::Scheduler, Vec<String>)>,
+        context: crate::extensions::Context<'_>,
     ) -> Result<Self, sc_error::Error> {
-        let built = crate::ops::build_with_scripts(
+        let (built, extra_routes) = crate::ops::build_with_scripts(
             stores.clone(),
             #[cfg(feature = "scripts")]
             scripts,
             #[cfg(feature = "cron")]
             cron,
-        )?;
+            &context,
+        ).await?;
         Ok(Self {
             stores,
-            http: built.http,
+            http: crate::extensions::wrap(built.http.merge(extra_routes), context.allowed_hosts, context.extensions),
             #[cfg(feature = "mcp")]
             tools: built.tools,
         })
@@ -590,7 +632,7 @@ mod startup_tests {
             std::sync::Arc::new(SqliteLog),
         )
         .expect("application database");
-        let cron = crate::cron::open(
+        let (cron, _) = crate::cron::open(
             &serde_json::Value::Null,
             database,
             std::sync::Arc::new(
@@ -866,6 +908,7 @@ mod startup_tests {
             &config,
             &app,
             &observability,
+            &config_dir,
             stop.clone(),
             move |address| {
                 let _ = bound.send(address);
@@ -961,7 +1004,6 @@ mod startup_tests {
     fn cron_failure_preserves_the_primary_and_has_recovery() {
         let primary =
             super::startup_error("RUNTIME.BIND_FAILED", "occupied", "choose another endpoint");
-        let worker = "CRON.WORKER_FAILED worker failed — inspect the cron worker failure and restart the daemon";
         let combined =
             super::finish_cron(Err(primary.clone()), Some("worker failed".into())).unwrap_err();
         assert_eq!(combined.code().wire(), primary.code().wire());
@@ -969,7 +1011,21 @@ mod startup_tests {
         assert!(combined.to_json().contains("worker failed"));
         let worker_error = super::finish_cron(Ok(()), Some("worker failed".into())).unwrap_err();
         assert_eq!(worker_error.code().wire(), "DAEMON.STARTUP_FAILED");
-        assert!(worker_error.to_json().contains(worker));
+        let fields = worker_error.fields();
+        assert_eq!(fields.message, "worker failed");
+        assert!(fields.details.iter().any(|(name, value)| {
+            *name == "original_code" && value.to_json() == "\"CRON.WORKER_FAILED\""
+        }));
+        assert!(
+            fields.details.iter().any(|(name, value)| {
+                *name == "cause" && value.to_json() == "\"worker failed\""
+            })
+        );
+        assert!(
+            fields
+                .hints
+                .contains(&"inspect the cron worker failure and restart the daemon".to_owned())
+        );
         assert_eq!(
             super::finish_cron(Err(primary.clone()), None)
                 .unwrap_err()

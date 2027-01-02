@@ -1,0 +1,178 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "wave": 2,
+ "phase": "n",
+ "frozen_head": "3220109e29bf3d09066368cdf4f831516b031b0f",
+ "triage": [
+  {
+   "finding": "hexide-F5",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.3",
+   "reason": "secret values serialized via public Schedule; list() returns ScheduleView with names only"
+  },
+  {
+   "finding": "hexide-F7",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.3",
+   "reason": "env-source/cwd rule single-sourced"
+  },
+  {
+   "finding": "hexide-F6",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.4",
+   "reason": "template DTO maps from ScheduleView"
+  },
+  {
+   "finding": "hexide-F11",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.5",
+   "reason": "flaky 20s wall-clock poll"
+  },
+  {
+   "finding": "hexide-F2",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.6",
+   "reason": "duplicate history replay on reconnect"
+  },
+  {
+   "finding": "hexide-F10",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.6",
+   "reason": "restore --tw-* initials; inside-render check"
+  },
+  {
+   "finding": "hexide-F3",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.7",
+   "reason": "Ollama client timeouts"
+  },
+  {
+   "finding": "hexide-F4",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.7",
+   "reason": "keep failure causes"
+  },
+  {
+   "finding": "hexide-F8",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.7",
+   "reason": "per-session wake with lag re-query"
+  },
+  {
+   "finding": "hexide-F9",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.7",
+   "reason": "reqwest behind optional ollama feature (D43)"
+  },
+  {
+   "finding": "hexide-F1",
+   "call": "decision",
+   "reason": "sc-runtime-ui panel planned (D1) but never budgeted; D45, limit set from measured count after 3.6"
+  },
+  {
+   "finding": "run-phase-n.18",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.6",
+   "reason": "REQ-UI-0009 approval labels"
+  },
+  {
+   "finding": "run-phase-n.19",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.6",
+   "reason": "REQ-UI-0010 live region"
+  },
+  {
+   "finding": "run-phase-n.20",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.6",
+   "reason": "REQ-UI-0008 error hints"
+  },
+  {
+   "finding": "run-phase-n.22",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.6",
+   "reason": "cold-start order dependence (flaky)"
+  },
+  {
+   "finding": "run-phase-n.21",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.9",
+   "reason": "REQ-RT-0046 session count via mcp_sessions (D47)"
+  },
+  {
+   "finding": "run-phase-n.23",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.7",
+   "reason": "doctor finding names profile"
+  },
+  {
+   "finding": "run-phase-n.24",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.10",
+   "reason": "monty-invoke test needs absolute cwd after F9"
+  },
+  {
+   "finding": "run-phase-n.25",
+   "call": "fix",
+   "fix_bead": "run-phase-n.waves-wave_3.11",
+   "reason": "stale fixture Cargo.lock"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime-ui",
+   "plan_followed": "yes: 2.2 built the planned Nuxt UI panel (D1, ANC-022)",
+   "over_designed": "partly: panel.ts is 825 lines; F2 removes duplicate replay; simplify pass at phase end",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes: phase-j budget of 150 never covered the panel",
+   "action": "limit change (D45), measured after 3.6"
+  },
+  {
+   "crate": "sc-ai",
+   "plan_followed": "yes: 2.1 Ollama, 2.3 event_stream, 2.14 race fix",
+   "over_designed": "2.3 yes (+110, trimmed to +83 via a Tail state struct); 2.1 no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes: 1807 covered 1.4 only",
+   "action": "limit change 1807 to 2173 to 2180 (D38.4)"
+  }
+ ],
+ "limit_changes": [
+  {
+   "crate": "sc-ai",
+   "from": 1807,
+   "to": 2173,
+   "reason": "2.1 Ollama +283 (a), 2.3 +83 after trim"
+  },
+  {
+   "crate": "sc-ai",
+   "from": 2173,
+   "to": 2180,
+   "reason": "2.14 Postgres append-race fix +7 (D38.4)"
+  }
+ ],
+ "summary": "11 hexide and 8 QA findings triaged; all accepted. Fixes are in wave 3 (3.3-3.7, 3.9-3.11; P1: 3.3, 3.5, 3.6, 3.10, 3.11). F1 is a limit change (D45); F9 and F10 recorded as D43 and D44. Observation: 2.10 closed with just test red (monty-invoke), so its full-gate citation missed the workspace step.",
+ "scope": [
+  "crates/sc-ai",
+  "crates/sc-cron",
+  "crates/sc-command",
+  "crates/sc-invoke",
+  "crates/sc-runtime",
+  "packages/sc-runtime-ui",
+  "template"
+ ],
+ "crates": [
+  {
+   "crate": "sc-runtime-ui",
+   "lines": 1190,
+   "limit": 150
+  },
+  {
+   "crate": "sc-ai",
+   "lines": 2180,
+   "limit": 2180
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0
+}

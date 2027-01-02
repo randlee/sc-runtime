@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "pyyaml>=5.1",
-#   "sc-decidr==0.6.3",
+#   "sc-decidr==0.6.5",
 # ]
 # ///
 """Offline crosscheck reports. See references/crosscheck-report.md.
@@ -15,7 +15,6 @@ on PATH and PyYAML for judge-jev's existing settings boundary.
 """
 from __future__ import annotations
 
-import argparse
 import datetime as dt
 from decimal import Decimal
 import hashlib
@@ -28,10 +27,11 @@ import subprocess
 import sys
 import tempfile
 
-from result import Err, Ok, Result, ToolError, dependency_exit, err, run_main
+from result import Err, Ok, Parser, Result, ToolError, Usage, dependency_exit, err, run_main
 _no_client = None
 try:
     import jev_store
+    from jev_store import CROSSCHECK_RELATIONS as RELATIONS
 except ImportError as _exc:
     if __name__ != "__main__":
         raise
@@ -40,7 +40,6 @@ import judge_jev_settings as settings
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "assets" / "crosscheck-report"
 SCHEMA = "judge-jev/crosscheck-report/1"
-RELATIONS = ("unrelated", "compatible", "A restricts B", "B restricts A", "both")
 RESTRICTIONS = ("A restricts B", "B restricts A", "both")
 
 
@@ -86,7 +85,7 @@ def record_text(table, record):
     statements = section.get("statements")
     require(isinstance(context, str) and isinstance(statements, list) and statements, f"{rid}: missing requirement text")
     require(all(isinstance(x, dict) and isinstance(x.get("text"), str) and x["text"].strip() for x in statements), f"{rid}: invalid statements")
-    return "\n".join(([context] if context.strip() else []) + ["- " + x["text"] for x in statements])
+    return jev_store.crosscheck_text(record)
 
 
 def stored(run_ids) -> Result[list, ToolError]:
@@ -290,15 +289,20 @@ def build(args, documents, *, runner=subprocess.run, now=None) -> Result[dict, T
             sources.mkdir(parents=True)
             for filename, raw in copies:
                 (sources / filename).write_bytes(raw)
-            panel_paths, lists = [], {}
-            for kind, entries in (("restriction", restriction), ("overlap", overlap)):
-                lists[kind] = []
-                for rank, entry in enumerate(entries, 1):
+            panel_paths, lists = [], {"restriction": [], "overlap": []}
+            panels = [(kind, rank, panel_vars(entry, kind, rank))
+                      for kind, entries in (("restriction", restriction), ("overlap", overlap))
+                      for rank, entry in enumerate(entries, 1)]
+            if panels:
+                rendered = render(binary, "entry.xhtml.j2", {"entries": [values for _kind, _rank, values in panels]},
+                                  stage / "entries.xhtml", stage, runner)
+                if isinstance(rendered, Err):
+                    return rendered
+                sections = rendered.value.removesuffix("\n</entries>").split("\n<!-- entry -->\n")[1:]
+                for (kind, rank, _values), section in zip(panels, sections):
                     target = panels_dir / f"{kind}-{rank:04d}.xhtml"
-                    rendered = render(binary, "entry.xhtml.j2", panel_vars(entry, kind, rank), target, stage, runner)
-                    if isinstance(rendered, Err):
-                        return rendered
-                    lists[kind].append(rendered.value)
+                    target.write_bytes(section.encode("utf-8"))
+                    lists[kind].append(section)
                     panel_paths.append(name + "/" + target.name)
             model["panels"] = panel_paths
             model["sources"] = [name + "/sources/" + filename for filename, _ in copies]
@@ -327,15 +331,6 @@ def build(args, documents, *, runner=subprocess.run, now=None) -> Result[dict, T
         return err("SCRIPT.IO", str(exc), "Check output permissions and rerun the command.")
 
 
-class Usage(Exception):
-    pass
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise Usage(message)
-
-
 def parser():
     p = Parser(description=__doc__)
     p.add_argument("runs", nargs="+", metavar="RUN_ID", help="the run_id of each completed crosscheck; directed entries are retained")
@@ -354,7 +349,7 @@ def main(argv=None, *, now=None):
     try:
         args = parser().parse_args(argv)
         if _no_client is not None:
-            dependency_exit("DEPENDENCY.SC_DECIDR", _no_client, "sc-decidr==0.6.3")
+            dependency_exit("DEPENDENCY.SC_DECIDR", _no_client, "sc-decidr==0.6.5")
         documents = stored(args.runs)
         result = documents if isinstance(documents, Err) else build(args, documents.value, now=now)
     except Usage as exc:

@@ -4,6 +4,10 @@ use std::fmt;
 
 #[cfg(feature = "scripts")]
 pub mod scripts;
+{% if ai %}pub mod ai;{% endif %}
+
+/// Shared diagnostic request and operation name.
+pub mod doctor;
 
 mod cron;
 pub use cron::{

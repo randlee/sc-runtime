@@ -101,6 +101,15 @@ pub fn sc_error::error::Error::from(sc_command::codes::CommandError<'a>) -> Self
 impl<'a> core::error::Error for sc_command::codes::CommandError<'a>
 impl<'a> core::fmt::Display for sc_command::codes::CommandError<'a>
 pub fn sc_command::codes::CommandError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum sc_command::DoctorLevel
+pub sc_command::DoctorLevel::Error
+pub sc_command::DoctorLevel::Ok
+pub sc_command::DoctorLevel::Warn
+impl utoipa::ToSchema for sc_command::DoctorLevel
+pub fn sc_command::DoctorLevel::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_command::DoctorLevel::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_command::DoctorLevel
+pub fn sc_command::DoctorLevel::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
 pub enum sc_command::Envelope<T>
 pub sc_command::Envelope::Failure
 pub sc_command::Envelope::Failure::error: alloc::boxed::Box<sc_error_http::document::ErrorDocument>
@@ -125,16 +134,40 @@ impl<T: serde_core::ser::Serialize> axum_core::response::into_response::IntoResp
 pub fn sc_command::Envelope<T>::into_response(self) -> axum_core::response::Response
 impl<T: serde_core::ser::Serialize> serde_core::ser::Serialize for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-impl<T: utoipa::ToSchema> utoipa::ToSchema for sc_command::Envelope<T>
+impl<T: utoipa::ToSchema + schemars::JsonSchema> utoipa::ToSchema for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::name() -> alloc::borrow::Cow<'static, str>
 pub fn sc_command::Envelope<T>::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
-impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for sc_command::Envelope<T>
+impl<T: utoipa::ToSchema + schemars::JsonSchema> utoipa::__dev::ComposeSchema for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
 impl<T> core::convert::From<core::result::Result<T, sc_error::error::Error>> for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::from(core::result::Result<T, sc_error::error::Error>) -> Self
 pub struct sc_command::Built<S>
 pub sc_command::Built::http: utoipa_axum::router::OpenApiRouter
 pub sc_command::Built::tools: rmcp::handler::server::router::tool::ToolRouter<S>
+pub struct sc_command::DoctorRequest
+pub sc_command::DoctorRequest::skip: alloc::vec::Vec<alloc::string::String>
+impl utoipa::ToSchema for sc_command::DoctorRequest
+pub fn sc_command::DoctorRequest::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_command::DoctorRequest::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_command::DoctorRequest
+pub fn sc_command::DoctorRequest::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_command::Doctors
+impl sc_command::Doctors
+pub fn sc_command::Doctors::add_to<S: core::marker::Send + core::marker::Sync + 'static>(&self, &mut sc_command::Ops<S>) -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_command::Doctors::new(alloc::vec::Vec<alloc::string::String>) -> Self
+pub fn sc_command::Doctors::register(&self, impl sc_command::Doctor + 'static) -> &Self
+pub async fn sc_command::Doctors::run(&self, sc_command::DoctorRequest) -> alloc::vec::Vec<sc_command::Finding>
+impl core::fmt::Debug for sc_command::Doctors
+pub fn sc_command::Doctors::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_command::Finding
+pub sc_command::Finding::hint: alloc::string::String
+pub sc_command::Finding::level: sc_command::DoctorLevel
+pub sc_command::Finding::message: alloc::string::String
+impl utoipa::ToSchema for sc_command::Finding
+pub fn sc_command::Finding::name() -> alloc::borrow::Cow<'static, str>
+pub fn sc_command::Finding::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
+impl utoipa::__dev::ComposeSchema for sc_command::Finding
+pub fn sc_command::Finding::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
 pub struct sc_command::OpName(_)
 impl sc_command::OpName
 pub const fn sc_command::OpName::as_str(self) -> &'static str
@@ -155,6 +188,9 @@ pub const sc_command::Surfaces::ALL: Self
 pub const fn sc_command::Surfaces::without_http(self) -> Self
 pub const fn sc_command::Surfaces::without_mcp(self) -> Self
 pub const sc_command::ENVELOPE_VERSION: &str
+pub trait sc_command::Doctor: core::marker::Send + core::marker::Sync
+pub fn sc_command::Doctor::check(&self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = alloc::vec::Vec<sc_command::Finding>> + core::marker::Send + '_)>>
+pub fn sc_command::Doctor::name(&self) -> &str
 pub trait sc_command::IntoMcp: sc_command::server::seal::Seal + core::marker::Sized
 pub fn sc_command::IntoMcp::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
 impl<T: serde_core::ser::Serialize> sc_command::IntoMcp for core::result::Result<T, sc_error::error::Error>

@@ -36,17 +36,39 @@ impl From<JobKind> for String {
         value.0
     }
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Job {
     pub kind: JobKind,
     pub spec: serde_json::Value,
     pub timeout: Duration,
 }
+impl std::fmt::Debug for Job {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut spec = self.spec.clone();
+        if let Some(env) = spec.get_mut("env") {
+            *env = match env.as_object() {
+                Some(map) => serde_json::Value::Array(
+                    map.keys().cloned().map(serde_json::Value::String).collect(),
+                ),
+                None => serde_json::Value::String("<redacted>".into()),
+            };
+        }
+        f.debug_struct("Job")
+            .field("kind", &self.kind)
+            .field("spec", &spec)
+            .field("timeout", &self.timeout)
+            .finish()
+    }
+}
 pub type Env = BTreeMap<String, String>;
 pub type Output = Vec<serde_json::Value>;
+mod env;
 mod invoker;
 mod process;
+mod session;
+pub use session::{LaunchSpec, Session, SessionExit, spawn_session};
 mod spec;
+pub use env::{EnvSource, EnvSourceName, EnvSources, JobEnv};
 pub use invoker::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
 const MAX_ERROR_MESSAGE_BYTES: usize = 4096;
 
@@ -63,3 +85,21 @@ pub fn bound_error(error: sc_error::Error) -> sc_error::Error {
 
 /// Per-stream capture limit; streams are drained past it.
 pub const MAX_OUTPUT_BYTES: usize = 64 * 1024;
+
+#[cfg(test)]
+mod debug_tests {
+    #[test]
+    fn job_debug_lists_environment_names_without_values() {
+        let job = super::Job {
+            kind: super::JobKind::new("process").unwrap(),
+            spec: serde_json::json!({"argv": ["tool"], "env": {"TOKEN": "private-secret"}}),
+            timeout: std::time::Duration::from_secs(1),
+        };
+        let debug = format!("{job:?}");
+        assert!(debug.contains("TOKEN"));
+        assert!(!debug.contains("private-secret"));
+        let mut malformed = job;
+        malformed.spec["env"] = serde_json::json!("private-secret");
+        assert!(!format!("{malformed:?}").contains("private-secret"));
+    }
+}

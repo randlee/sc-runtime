@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:phase-n-d13-directorycache> a jj:Definition ; jj:term "`DirectoryCache`" ; jj:text "The sc-config per-directory cache of resolved configuration and `.env` variables." ; jj:source "docs/plans/phase-n/plan.toml" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-d13-directorycache-REQ-CFG-0049> .
+<urn:judge-jev:attachment:phase-n-d13-directorycache-REQ-CFG-0049> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0049> .
+<urn:judge-jev:definition:phase-n-d13-shared-state> a jj:Definition ; jj:term "shared state" ; jj:text "Cache contents held behind a shared reference so that every clone reads and updates the same entries." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-d13-shared-state-REQ-CFG-0049> .
+<urn:judge-jev:attachment:phase-n-d13-shared-state-REQ-CFG-0049> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CFG-0049> .
+<urn:judge-jev:definition:phase-n-d13-sc-config> a jj:Definition ; jj:term "sc-config" ; jj:text "The sc-runtime Rust crate that loads layered configuration." ; jj:source "docs/prd/sc-runtime-ai-extension-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-d13-sc-config-NFR-CFG-0010>, <urn:judge-jev:attachment:phase-n-d13-sc-config-NFR-CFG-0011> .
+<urn:judge-jev:attachment:phase-n-d13-sc-config-NFR-CFG-0010> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CFG-0010> .
+<urn:judge-jev:attachment:phase-n-d13-sc-config-NFR-CFG-0011> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CFG-0011> .
+<urn:judge-jev:definition:phase-n-d13-calling-thread> a jj:Definition ; jj:term "calling thread" ; jj:text "The thread that called the sc-config function." ; jj:source "docs/plans/phase-n/decisions.md" ; jj:attachedTo <urn:judge-jev:attachment:phase-n-d13-calling-thread-NFR-CFG-0011> .
+<urn:judge-jev:attachment:phase-n-d13-calling-thread-NFR-CFG-0011> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CFG-0011> .

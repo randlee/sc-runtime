@@ -6,6 +6,7 @@ sc_error::error_codes! {
     }
     pub enum CliError;
 
+
     DAEMON_EXEC_FAILED wire "DAEMON.EXEC_FAILED"
         => UNAVAILABLE, Error, "the daemon binary could not be started",
            "Build the sibling daemon binary and run daemon start again.";

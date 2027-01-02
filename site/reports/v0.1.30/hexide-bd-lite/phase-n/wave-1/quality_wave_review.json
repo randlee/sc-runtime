@@ -1,0 +1,65 @@
+{
+  "reviewer": "quality-mgr run-qa",
+  "mode": "quality",
+  "scope": [
+    "phase-n",
+    "wave-1"
+  ],
+  "frozen_head": "6a448de4d0e555c4c72126a650e6b1a714c4fea4",
+  "crates": [
+    {
+      "crate": "sc-invoke",
+      "lines": 1029,
+      "limit": 1025
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-n.13",
+      "severity": "blocking",
+      "location": "crates/sc-cron/src/lib.rs:293",
+      "summary": "Cron::add validates cwd only when a named env source is given (REQ-CRON-0121 MUST)",
+      "net_line_delta": 15,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.14",
+      "severity": "important",
+      "location": "docs/sc-cron/requirements.md:537",
+      "summary": "records REQ-CRON-0125/0109/REQ-INV-0021 contradict decided design D16 F1/D18/D32/D27.1",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.15",
+      "severity": "important",
+      "location": "crates/sc-ai/src/ops.rs:953",
+      "summary": "public register() uses .expect (ADR-RUN-0006)",
+      "net_line_delta": 2,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.16",
+      "severity": "important",
+      "location": "crates/sc-cron/src/tests.rs:456",
+      "summary": "sc-cron tests depend on ambient TMPDIR and ambient git",
+      "net_line_delta": 6,
+      "outcome": "open"
+    },
+    {
+      "id": "run-phase-n.17",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:111",
+      "summary": "repo check spawns the git binary on every add and run",
+      "net_line_delta": -8,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": 15,
+  "summary": "FAIL at 6a448de (wave-1 beads 1.1-1.7, 1.9; range also holds landed 2.4-2.6, not reviewed): just lint 0; just test 0 (23 steps incl. generation suite); budgets 0 with 2 OVER triggers (sc-invoke +4, sc-runtime-desktop pre-existing). Reviewers: req-qa, arch-qa, ruthless-boundary-qa, flaky-test-qa (hexide-bd-reviewer-aggressive run by run-lead). Filed 5. Declined: ARCH-001/002 (ADR ratification pending by design: decisions.md 'the phase does not wait for ratification'); REQ-QA-001/003/006/007 folded into .14; REQ-QA-004/005 (decided: D27(c) moves Codex-profile rule to 3.1, D27(b)/D31 make NFR-AI-0001 a structural test, p99 measurement in 2.1); REQ-QA-008 (Windows CI is PR CI); RBQA-F001-F006 (central Invokers::invoke, caller-resolves env for sessions per REQ-INV-0014, ruling 9 Job Debug, and boundaries lint passes: decided/design-level)."
+}

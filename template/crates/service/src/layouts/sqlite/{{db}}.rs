@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use schema::WidgetRow;
 
+
 /// SQLite-only stores. There is no adaptor.
 #[derive(Debug, Clone)]
 pub struct Stores {
@@ -12,6 +13,8 @@ pub struct Stores {
 }
 
 impl Stores {
+    /// Returns the selected store for application extensions.
+    pub fn selected_database(&self) -> store_sqlite::Store { self.sqlite.clone() }
     /// Shares the application's SQLite database with its scheduler.
     pub fn sqlite_database(&self) -> sc_runtime_db_sqlite::SharedDb {
         self.sqlite.database()
