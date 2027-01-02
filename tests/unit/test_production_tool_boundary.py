@@ -17,8 +17,6 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
-import adr_run_0011_grep as module_context
 from tests.integration.generation.owned_process import run as run_owned
 
 RELEASE = (
@@ -85,15 +83,161 @@ def cfg_possibilities_without_test(expression):
     return any(value[0] for value in values), all(value[1] for value in values)
 
 
-def rust_production(source):
-    # Remove lexical comments/string literals before recognizing paths. Preserve
-    # delimiters elsewhere so test-only modules can be excluded by balanced braces.
-    source = re.sub(
+def rust_code_mask(source):
+    """Mask comments and string literals while preserving source offsets."""
+    return re.sub(
         r'r(\#*)".*?"\1|"(?:\\.|[^"\\])*"|/\*.*?\*/|//[^\n]*',
         lambda match: " " * len(match[0]),
         source,
         flags=re.S,
     )
+
+
+def skip_rust_ws_comments(source, index):
+    while index < len(source):
+        if source[index].isspace():
+            index += 1
+        elif source.startswith("//", index):
+            end = source.find("\n", index)
+            index = len(source) if end == -1 else end + 1
+        elif source.startswith("/*", index):
+            end = source.find("*/", index + 2)
+            index = len(source) if end == -1 else end + 2
+        else:
+            break
+    return index
+
+
+def rust_attribute_end(source, index):
+    if not (source.startswith("#[", index) or source.startswith("#![", index)):
+        return None
+    cursor = source.find("[", index)
+    depth = 0
+    while cursor < len(source):
+        char = source[cursor]
+        if char == '"':
+            cursor += 1
+            while cursor < len(source) and source[cursor] != '"':
+                cursor += 2 if source[cursor] == "\\" else 1
+            cursor = min(cursor + 1, len(source))
+            continue
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth == 0:
+                return cursor + 1
+        cursor += 1
+    return None
+
+
+def cfg_attribute_at(source, index, name):
+    match = re.match(r"#\s*\[\s*" + re.escape(name) + r"\s*\(", source[index:])
+    if match is None:
+        return None
+    start = index + match.end()
+    cursor = start
+    depth = 1
+    quoted = False
+    while cursor < len(source) and depth:
+        char = source[cursor]
+        if char == '"' and (cursor == 0 or source[cursor - 1] != "\\"):
+            quoted = not quoted
+        elif not quoted:
+            depth += (char == "(") - (char == ")")
+        cursor += 1
+    if depth:
+        return None
+    end = rust_attribute_end(source, index)
+    if end is None:
+        return None
+    return source[start : cursor - 1], end
+
+
+def split_cfg_args(expression):
+    pieces = []
+    start = 0
+    depth = 0
+    quoted = False
+    for index, char in enumerate(expression):
+        if char == '"' and (index == 0 or expression[index - 1] != "\\"):
+            quoted = not quoted
+        elif not quoted:
+            depth += (char == "(") - (char == ")")
+            if char == "," and depth == 0:
+                pieces.append(expression[start:index].strip())
+                start = index + 1
+    pieces.append(expression[start:].strip())
+    return [piece for piece in pieces if piece]
+
+
+def cfg_requires_test_at(source, index):
+    parsed = cfg_attribute_at(source, index, "cfg")
+    return parsed is not None and not cfg_possibilities_without_test(parsed[0])[0]
+
+
+def test_module_includes(source):
+    code = rust_code_mask(source)
+    names = []
+    for match in re.finditer(r"#\s*\[\s*cfg\s*\(", code):
+        parsed = cfg_attribute_at(code, match.start(), "cfg")
+        if parsed is None or cfg_possibilities_without_test(parsed[0])[0]:
+            continue
+        cursor = skip_rust_ws_comments(code, parsed[1])
+        while (end := rust_attribute_end(code, cursor)) is not None:
+            cursor = skip_rust_ws_comments(code, end)
+        module = re.match(
+            r"(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+([A-Za-z_]\w*)\b",
+            code[cursor:],
+        )
+        if module is None:
+            continue
+        cursor = skip_rust_ws_comments(code, cursor + module.end())
+        if cursor < len(code) and code[cursor] == ";":
+            names.append(module.group(1))
+    return names
+
+
+def module_includes(source):
+    return re.findall(r"\bmod\s+([A-Za-z_]\w*)\s*;", rust_code_mask(source))
+
+
+def module_file(owner, name):
+    directory = (
+        owner.parent
+        if owner.name in {"lib.rs", "main.rs", "mod.rs"}
+        else owner.with_suffix("")
+    )
+    for candidate in (directory / f"{name}.rs", directory / name / "mod.rs"):
+        if candidate.is_file():
+            return candidate.resolve()
+    return None
+
+
+def exempt_test_module_files(files):
+    exempt = set()
+    queue = []
+    for path in files:
+        for name in test_module_includes(path.read_text(encoding="utf-8")):
+            child = module_file(path, name)
+            if child is not None and child not in exempt:
+                exempt.add(child)
+                queue.append(child)
+    while queue:
+        parent = queue.pop()
+        if parent.is_file():
+            for name in module_includes(parent.read_text(encoding="utf-8")):
+                child = module_file(parent, name)
+                if child is not None and child not in exempt:
+                    exempt.add(child)
+                    queue.append(child)
+    return exempt
+
+
+def rust_production(source):
+    # Remove lexical comments/string literals before recognizing paths. Preserve
+    # delimiters elsewhere so test-only modules can be excluded by balanced braces.
+    source = rust_code_mask(source)
     marker = re.compile(r"#\s*\[\s*cfg\s*\(")
     offset = 0
     while match := marker.search(source, offset):
@@ -147,7 +291,7 @@ def production_path_targets(source, production, parent, candidates):
         start = production.find("#", index)
         if start < 0:
             break
-        end = module_context._skip_attribute(production, start)
+        end = rust_attribute_end(production, start)
         if end is None:
             index = start + 1
             continue
@@ -155,22 +299,17 @@ def production_path_targets(source, production, parent, candidates):
         path = re.search(r"\bpath\s*=", masked)
         if path:
             # cfg_attr(test, ...) cannot introduce a production path.
-            conditional = re.match(r"#\s*\[\s*cfg_attr\s*\(", masked)
-            parsed = (
-                module_context._parse_predicate(masked, conditional.end())
-                if conditional
-                else None
-            )
+            conditional = cfg_attribute_at(masked, 0, "cfg_attr")
             if (
-                parsed
+                conditional
                 and not cfg_possibilities_without_test(
-                    masked[conditional.end() : parsed[1]]
+                    split_cfg_args(conditional[0])[0]
                 )[0]
             ):
                 index = end
                 continue
-            following = module_context._skip_ws_comments(source, end)
-            if module_context._cfg_requires_test_at(source, following):
+            following = skip_rust_ws_comments(source, end)
+            if cfg_requires_test_at(source, following):
                 index = end
                 continue
             original = source[start + path.end() : end]
@@ -194,7 +333,7 @@ def production_path_targets(source, production, parent, candidates):
 
 def find_test_only_module_files(files):
     """Keep only test-context modules with no production-reachable path."""
-    exempt = module_context._exempt_module_files(files)
+    exempt = exempt_test_module_files(files)
     queue = [path.resolve() for path in files if path.resolve() not in exempt]
     seen = set(queue)
     while queue:
@@ -205,8 +344,8 @@ def find_test_only_module_files(files):
             if child.is_file() and child not in seen:
                 seen.add(child)
                 queue.append(child)
-        for name in module_context._module_includes(production):
-            child = module_context._module_file(parent, name)
+        for name in module_includes(production):
+            child = module_file(parent, name)
             if child is not None and child not in seen:
                 seen.add(child)
                 queue.append(child)

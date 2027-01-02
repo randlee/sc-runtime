@@ -66,3 +66,7 @@ name = "parity"
 command = ["cargo", "test", "-p", "{{project-name}}-daemon", "--test", "parity"]
 {% endif %}
 {% endif %}
+
+[tool.sc-lint.analyzers.runtime]
+exclude_rules = []
+fail_rules = ["SCB-RUNTIME-001", "SCB-RUNTIME-002", "SCB-RUNTIME-003", "SCB-RUNTIME-004", "SCB-RUNTIME-006", "SCB-RUNTIME-007"]

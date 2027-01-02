@@ -72,11 +72,6 @@ command = ["sc-lint", "lint", "identity-literals", "--root", ".", "--config", "s
 name = "compatibility"
 command = ["sc-lint", "compatibility", "check", "--config", "sc-lint.toml"]
 
-# Re-apply after `sc-lint init --just`. The recipe uses {{python}}.
-[[tool.sc-lint.lint]]
-name = "adr-run-0011"
-command = ["just", "adr-run-0011"]
-
 # Keep the existing workspace-root exclusion. CI installs LLVM's llvm-lib on
 # PATH for the cross builds before running the full profile.
 [[tool.sc-lint.lint]]
@@ -96,7 +91,7 @@ command = ["bash", "-lc", "set -e; tree=$(cargo tree -p sc-script -e normal --pr
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
 gates = ["boundary", "production-tool-boundary", "ai-process-boundary", "observability-boundary", "line-counts", "crate-budgets"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "ai-process-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-script-python", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "sc-script-tree"]
+full = ["boundary", "production-tool-boundary", "ai-process-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-script-python", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "xwin-check", "sc-script-tree"]
 # Nightly only (.github/workflows/nightly.yml); PR CI keeps xwin-check.
 nightly = ["xwin-clippy"]
 
@@ -138,7 +133,7 @@ fail_rules = ["PORT-001", "PORT-002", "PORT-003", "PORT-004", "PORT-005", "PORT-
 
 [tool.sc-lint.analyzers.runtime]
 exclude_rules = []
-fail_rules = ["SCB-RUNTIME-001", "SCB-RUNTIME-002"]
+fail_rules = ["SCB-RUNTIME-001", "SCB-RUNTIME-002", "SCB-RUNTIME-003", "SCB-RUNTIME-004", "SCB-RUNTIME-006", "SCB-RUNTIME-007"]
 
 [identities]
 forbidden_literals = []
