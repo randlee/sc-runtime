@@ -10,7 +10,9 @@ from pathlib import Path
 mode = sys.argv[1]
 args = sys.argv[2:]
 recording = args.pop(0) if mode == "replay" else None
-invocation_log = Path(args.pop(0)) if mode in ("record_signed_out", "api_retry_wait") else None
+invocation_log = (
+    Path(args.pop(0)) if mode in ("record_signed_out", "api_retry_wait") else None
+)
 
 if invocation_log is not None:
     with invocation_log.open("a", encoding="utf-8") as handle:
