@@ -288,11 +288,6 @@
       "run": "bash scripts/check_release_contract_sources.sh"
     },
     {
-      "id": "benchmark-pass",
-      "description": "Configured benchmark tag exists, committed campaigns name its commit, and measured paths are unchanged.",
-      "run": "bash scripts/with_sc_compose.sh python3 scripts/check_benchmark_tag.py --tag benchmark-v0.9.0"
-    },
-    {
       "id": "publish-list",
       "description": "The publish list matches the publishable crates and maturin projects.",
       "run": "python3 .github/scripts/check_publish_plan.py --manifest release/publish-artifacts.toml --workspace-toml Cargo.toml"

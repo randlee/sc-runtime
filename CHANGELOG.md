@@ -30,6 +30,15 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - Advance Rust SDK, Python binding, template and npm UI package versions to
   0.10.0 (`@synaptic-canvas/runtime-ui` 0.10.0).
 
+### Release notes
+
+- **Benchmarks skipped for this release.** No benchmark campaign was run for
+  0.10.0: the host was busy with phase-o work, and the owner ruled the
+  campaign may be skipped for this release only (bead run-40ra). The
+  `benchmark-pass` publish-preflight check is removed for 0.10.0 and is
+  restored right after publishing. Performance regressions found later are
+  fixed at the end of phase-o.
+
 ## [0.9.0] - 2026-12-28
 
 ### Changed
