@@ -87,10 +87,12 @@ class BenchmarkTagGateTests(unittest.TestCase):
         values = installer.load_install_values(
             ROOT / "release/sc-publish-consumer-input.json"
         )
-        # v0.10.0 only: skipped by owner ruling (run-40ra); restore after publish.
-        self.assertNotIn(
-            "benchmark-pass", [item["id"] for item in values["preflight_checks"]]
+        check = next(
+            item
+            for item in values["preflight_checks"]
+            if item["id"] == "benchmark-pass"
         )
+        self.assertIn("--tag benchmark-v0.11.0", check["run"])
 
     def git(self, *args, cwd=None):
         return subprocess.run(

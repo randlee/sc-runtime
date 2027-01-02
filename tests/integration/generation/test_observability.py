@@ -865,14 +865,34 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "GeneratedObservabilityIntegration.test_release_contract_sources",
             contract_runner,
         )
-        # v0.10.0 only: the benchmark-pass gate is skipped by owner ruling
-        # (run-40ra, CPU busy). Restore the block removed in this commit
-        # (see git history) in the develop PR that follows the publish.
+        benchmark_command = shlex.split(checks["benchmark-pass"])
+        self.assertEqual(
+            benchmark_command,
+            [
+                "bash",
+                "scripts/with_sc_compose.sh",
+                "python3",
+                "scripts/check_benchmark_tag.py",
+                "--tag",
+                "benchmark-v0.11.0",
+            ],
+        )
         rendered_checks = tomllib.loads(
             (ROOT / "release/publish-preflight.toml").read_text()
         )["checks"]
-        self.assertNotIn("benchmark-pass", checks)
-        self.assertNotIn("benchmark-pass", [check["id"] for check in rendered_checks])
+        benchmark = next(
+            check for check in rendered_checks if check["id"] == "benchmark-pass"
+        )
+        self.assertNotIn("tag", benchmark)
+        self.assertEqual(shlex.split(benchmark["run"]), benchmark_command)
+        self.assertEqual(
+            checks["benchmark-pass"],
+            next(
+                check["run"]
+                for check in rendered_checks
+                if check["id"] == "benchmark-pass"
+            ),
+        )
         preflight = consumer["preflight_checks"]
         self.assertLess(
             next(

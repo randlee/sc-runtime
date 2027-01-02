@@ -392,13 +392,12 @@ class ReleaseGuardTests(unittest.TestCase):
                 for check in installed
             ],
         )
-        # v0.10.0 only: benchmark-pass is skipped by owner ruling (run-40ra);
-        # restore it to this list when the check returns after publishing.
         self.assertEqual(
             [check["id"] for check in installed],
             [
                 "observability-registry-only",
                 "release-contract-sources",
+                "benchmark-pass",
                 "publish-list",
             ],
         )
