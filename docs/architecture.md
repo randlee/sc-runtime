@@ -3479,34 +3479,53 @@ option excludes is absent from the rendered project) and of
   its non-interactive mode.
 - [REQ-RUN-0701](requirements.md): fixture-matrix CI.
 
-## ADR-RUN-0011: No sleep or `block_on` on the hot path; no `Mutex` guard across `.await`
+## ADR-RUN-0011: No blocking sleep or `block_on` on the hot path; no `Mutex` guard across `.await`
 
 **Status:** Active  
 **Decision Date:** 2026-10-25  
-**Source:** Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
+**Version:** 0.2.0
+**Last Updated:** 2027-01-02
 
 ### Context
 
-[ADR-RUN-0007](architecture.md) already forbids blocking a Tokio worker on a request path. The calls that stall a worker, or that stretch the writer's 1 ms coalesce window out to the OS timer, are not rules in `sc-lint-runtime` 0.8.0. That analyzer ships `SCB-RUNTIME-001` and `SCB-RUNTIME-002` only.
+[ADR-RUN-0007](architecture.md) already forbids blocking a Tokio worker on a request path. The calls that stall a worker, or that stretch the writer's 1 ms coalesce window out to the OS timer, were not rules in `sc-lint-runtime` 0.8.0 when this record was first decided; `sc-lint` 0.8.5 added them (sc-lint#640, PR #846), and this repository pins 0.8.9.
 
-`std::thread::sleep`, `sleep_until`, `tokio::time::sleep`, and `block_on` are call names a grep can see. A `std::sync::Mutex` guard held across `.await` is a lifetime. A grep cannot see it. `clippy::await_holding_lock` can, and it is not part of `cargo clippy -D warnings`.
+`std::thread::sleep`, `std::thread::sleep_until`, and `block_on` block the thread that calls them, and they are call names a static check can see. Awaiting a Tokio timer (`tokio::time::sleep`, `tokio::time::sleep_until`, `tokio::time::timeout`) does not block a worker; the owner: "Async wait isn't a sleep" and "The ban on sleep was to force async delays." A `std::sync::Mutex` guard held across `.await` is a lifetime. A grep cannot see it. `SCB-RUNTIME-007` and `clippy::await_holding_lock` can, and it is not part of `cargo clippy -D warnings`.
 
 ### Decision
 
-1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `tokio::time::sleep`, `tokio::time::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`.
+1. Production code under `crates/` and `template/` MUST NOT call `std::thread::sleep`, `std::thread::sleep_until`, `Runtime::block_on`, `Handle::block_on`, or `futures::executor::block_on`.
 2. Production code MUST NOT hold a `std::sync::Mutex` guard across `.await`.
-3. `yield_now` is legal. It is how the rusqlite writer fills its batch budget.
-4. Until [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) is in the pinned `sc-lint` and this repo's `minimum_version` requires that release, `just lint` greps `crates/` and `template/` for the calls in point 1. A match fails unless a `cfg` predicate that requires `test` guards it, the file is reached only by a `mod name;` under such a cfg, or the match line has a same-line allow comment. `#[cfg(test)]` and `#[cfg(all(test, feature = "test-util"))]` require `test`. A `mod name;` under either cfg exempts the included module file and the modules that file includes. A cfg that can hold with `test` unset does not exempt the match. The grep is removed when those rules replace it.
-5. The grep does not satisfy point 2. Review of a `std::sync::Mutex` guard held across `.await` is mandatory on every change that adds a lock or an `.await`. `arch-qa` performs that review.
+3. `yield_now` is legal. It is how the rusqlite writer fills its batch budget. Awaiting a Tokio timer (`tokio::time::sleep`, `tokio::time::sleep_until`, `tokio::time::timeout`) is the intended way to delay in async code.
+4. The `runtime` analyzer of `sc-lint` enforces points 1 and 2 through rules `SCB-RUNTIME-003` (`std::thread::sleep`), `SCB-RUNTIME-004` (`std::thread::sleep_until`), `SCB-RUNTIME-006` (`block_on` forms) and `SCB-RUNTIME-007` (`std::sync::Mutex` guard live at `.await`), listed in `fail_rules` in `sc-lint.toml`. Rule `SCB-RUNTIME-005` (Tokio timers) is not enabled, because point 1 does not ban them. The analyzer checks non-test source only, so code under a `cfg` that requires `test` is exempt.
+5. Rule `SCB-RUNTIME-007` checks point 2 automatically. Review of a `std::sync::Mutex` guard held across `.await` is mandatory on every change that adds a lock or an `.await`. `arch-qa` performs that review as a backstop.
 6. A local allow is legal only where a corner case must break the practice, and the reason is written on the allow. That case is usually test code. The production path, including the hot path, follows points 1 and 2. A profile-wide or file-wide exclusion is not that allow.
+7. Tests drive time with a paused Tokio clock or controlled inputs, never wall-clock waits (owner: "There are also deterministic test concerns").
+
+### Rationale
+
+- Source: owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asked `sc-lint-runtime` for the rules; sc-lint 0.8.0 did not have them (historical; shipped in 0.8.5).
+- Owner, 2027-01-02: "Async wait isn't a sleep" and "The ban on sleep was to force async delays." A blocking sleep stalls a worker; an awaited Tokio timer yields it.
 
 ### Consequences
 
-Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises `minimum_version`. Point 2 is in force now, reviewed by `arch-qa`, and becomes a `sc-lint-runtime` failure when that issue ships.
+Amendment 0.2.0 (2027-01-02): point 1 bans only blocking calls; Tokio timers leave the list and the grep. Owner, verbatim: "Async wait isn't a sleep" and "The ban on sleep was to force async delays. There are also deterministic test concerns but that doesn't appear to be a concern here." Owner decision, 2027-01-02: enforcement moves from the grep to the `sc-lint` `runtime` analyzer (shipped in 0.8.5, pinned at 0.8.9).
+
+`scripts/adr_run_0011_grep.py` is deleted when the `SCB-RUNTIME` rules are enabled in `fail_rules`. Points 1 and 2 are checked by `sc-lint` on every `just lint`.
+
+**Positive:**
+
+- Points 1 and 2 are both checked by a tool, so a guard held across `.await` no longer depends on review alone.
+- Async code delays by awaiting a Tokio timer without a lint exception.
+
+**Negative:**
+
+- The ban now depends on the `sc-lint` analyzer; a regression in its rules goes unseen until the `arch-qa` backstop catches it.
 
 ### Alternatives Considered
 
-- Waiting for sc-lint#640 with no interim check. Rejected. The call ban is enforceable today.
+- Waiting for sc-lint#640 with no interim check. Rejected at the time (historical); the rules have since shipped.
+- Keeping the `just lint` grep after the rules shipped. Rejected by the owner on 2027-01-02: the `sc-lint` rules replace it.
 - Treating a grep for `Mutex` or `.lock()` as the point 2 check. Rejected. It flags locks that are dropped before `.await` and misses a guard that is still in scope.
 
 ### Related Documents
