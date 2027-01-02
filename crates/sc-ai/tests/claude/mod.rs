@@ -3,7 +3,7 @@
 use crate::claude::argv::{SessionFlag, spawn_args};
 use crate::claude::{
     MIN_CLAUDE_VERSION,
-    auth::{AuthState, parse_auth_status, parse_version, version_at_least},
+    auth::{AuthState, parse_auth_status},
     map::{Mapper, Step, user_message},
 };
 use crate::{
@@ -22,9 +22,13 @@ const AUTH_FAILURE: &str = include_str!("fixtures/auth-failure.jsonl");
 const AUTO_NEW: &str = include_str!("fixtures/auto-new.jsonl");
 const AUTO_RESUME: &str = include_str!("fixtures/auto-resume.jsonl");
 const AUTO_TWO_TURN: &str = include_str!("fixtures/auto-two-turn.jsonl");
+const RESUMED_ASK_TWO_TURN: &str = include_str!("fixtures/resumed-ask-two-turn.jsonl");
 
 fn replay(mapper: &mut Mapper, transcript: &str) -> Vec<Step> {
-    transcript.lines().flat_map(|l| mapper.line(l)).collect()
+    transcript
+        .lines()
+        .flat_map(|line| mapper.line(&parse(line)))
+        .collect()
 }
 
 fn events(steps: Vec<Step>) -> Vec<BackendEvent> {
@@ -32,7 +36,7 @@ fn events(steps: Vec<Step>) -> Vec<BackendEvent> {
         .into_iter()
         .filter_map(|s| match s {
             Step::Event(e) => Some(e),
-            Step::InitAccepted | Step::InitRejectedVersion { .. } | Step::InitRejectedMode => None,
+            Step::InitAccepted | Step::InitRejectedVersion(_) | Step::InitRejectedMode => None,
             Step::RetryAsNew => None,
             Step::Send(_) => None,
         })
@@ -153,7 +157,7 @@ fn tool_result_output_is_bounded() {
         }
     })
     .to_string();
-    let got = events(mapper.line(&raw));
+    let got = events(mapper.line(&parse(&raw)));
     let [BackendEvent::ToolFinished { output, .. }] = got.as_slice() else {
         panic!("tool result: {got:?}");
     };
@@ -164,7 +168,7 @@ fn tool_result_output_is_bounded() {
 fn drain_deny_answers_every_pending_request() {
     let mut mapper = Mapper::new(PermissionMode::Ask);
     let request = ALLOW.lines().find(|l| l.contains("can_use_tool")).unwrap();
-    mapper.line(request);
+    mapper.line(&parse(request));
     let lines = mapper.drain_deny();
     assert_eq!(lines.len(), 1);
     assert_eq!(parse(&lines[0])["response"]["response"]["behavior"], "deny");
@@ -187,7 +191,7 @@ fn auth_failure_result_maps_to_unauthenticated() {
 fn init_permission_mode_mismatch_fails_the_run() {
     let mut mapper = Mapper::new(PermissionMode::Auto);
     let init = r#"{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"2.1.358"}"#;
-    assert_eq!(mapper.line(init), [Step::InitRejectedMode]);
+    assert_eq!(mapper.line(&parse(init)), [Step::InitRejectedMode]);
 }
 
 #[test]
@@ -198,15 +202,16 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
         let init = format!(
             r#"{{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"{version}"}}"#
         );
-        let steps = mapper.line(&init);
+        let steps = mapper.line(&parse(&init));
         if supported {
             assert_eq!(steps, [Step::InitAccepted], "{version}");
         } else {
             assert_eq!(
                 steps,
-                [Step::InitRejectedVersion {
+                [Step::InitRejectedVersion(crate::version::Unsupported {
+                    minimum: MIN_CLAUDE_VERSION,
                     found: version.into()
-                }]
+                })]
             );
         }
     }
@@ -217,10 +222,11 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
     ] {
         let mut mapper = Mapper::new(PermissionMode::Ask);
         assert_eq!(
-            mapper.line(init),
-            [Step::InitRejectedVersion {
+            mapper.line(&parse(init)),
+            [Step::InitRejectedVersion(crate::version::Unsupported {
+                minimum: MIN_CLAUDE_VERSION,
                 found: "unknown".into()
-            }]
+            })]
         );
     }
 }
@@ -229,7 +235,7 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
 fn auto_approves_native_requests_without_a_panel_event() {
     let mut mapper = Mapper::new(PermissionMode::Auto);
     let request = r#"{"type":"control_request","request_id":"request-1","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"/work/note.txt"}}}"#;
-    let steps = mapper.line(request);
+    let steps = mapper.line(&parse(request));
     let [Step::Send(line)] = steps.as_slice() else {
         panic!("Auto must answer directly without creating an approval event");
     };
@@ -261,28 +267,30 @@ fn auth_and_version_parsers_classify_cli_values() {
         parse_auth_status("not-json", Some(0)),
         AuthState::Unreadable
     );
-    assert_eq!(parse_version("2.1.358 (Claude Code)"), Some((2, 1, 358)));
-    assert_eq!(parse_version("not-version"), None);
-    assert!(version_at_least((2, 1, 358), MIN_CLAUDE_VERSION));
-    assert!(!version_at_least((2, 1, 357), MIN_CLAUDE_VERSION));
+    assert_eq!(
+        crate::version::parse("2.1.358 (Claude Code)"),
+        Some((2, 1, 358))
+    );
+    assert_eq!(crate::version::parse("not-version"), None);
+    assert!(crate::version::check("2.1.358", MIN_CLAUDE_VERSION).is_ok());
+    assert!(crate::version::check("2.1.357", MIN_CLAUDE_VERSION).is_err());
 }
 
 #[test]
 fn resume_target_not_found_asks_for_a_retry_as_new() {
     let mut mapper = Mapper::new(PermissionMode::Ask);
     let line = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"startup_failure_reason":"resume_target_not_found"}"#;
-    assert_eq!(mapper.line(line), vec![Step::RetryAsNew]);
+    assert_eq!(mapper.line(&parse(line)), vec![Step::RetryAsNew]);
 }
 
 #[test]
 fn subagent_and_unknown_lines_are_ignored() {
     let mut mapper = Mapper::new(PermissionMode::Ask);
     let sub = r#"{"type":"stream_event","parent_tool_use_id":"toolu_1","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"x"}}}"#;
-    assert!(mapper.line(sub).is_empty());
-    assert!(mapper.line("not json").is_empty());
+    assert!(mapper.line(&parse(sub)).is_empty());
     let unknown =
         r#"{"type":"control_request","request_id":"r","request":{"subtype":"hook_callback"}}"#;
-    assert!(mapper.line(unknown).is_empty());
+    assert!(mapper.line(&parse(unknown)).is_empty());
 }
 
 #[test]
@@ -539,6 +547,29 @@ async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
 }
 
 #[tokio::test]
+async fn malformed_child_stdout_is_skipped_and_run_completes() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("malformed_stdout", PermissionMode::Ask, None).await;
+    let mut events = start(&mut *session.handle, 17).await;
+    let (observed, outcome) = terminal(&mut events).await;
+    assert_eq!(outcome, RunOutcome::Completed);
+    assert!(observed.is_empty(), "events: {observed:?}");
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn child_read_error_finishes_active_run_and_reaps_child() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session = opened("oversized_stdout", PermissionMode::Ask, None).await;
+    let (result, mut events) = start_result(&mut *session.handle, 18).await;
+    assert!(result.is_err());
+    assert_eq!(
+        events.recv().await,
+        Some(BackendEvent::Finished(RunOutcome::Unknown))
+    );
+}
+
+#[tokio::test]
 async fn recorded_transcripts_replay_through_the_fake_child_and_adapter() {
     let _guard = hexide_testing::HangGuard::new();
 
@@ -781,6 +812,79 @@ async fn missing_resume_retries_once_as_new_with_the_stored_id() {
         events
             .iter()
             .any(|event| matches!(event, BackendEvent::TextDelta { text } if text == "done")),
+        "events: {events:?}"
+    );
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn resumed_ask_process_accepts_write_approval_on_its_second_turn() {
+    let _guard = hexide_testing::HangGuard::new();
+    const NATIVE_REF: &str = "d8104d9e-7a71-4cd0-8b5f-85eab5031b0a";
+
+    // Captured from real Claude Code 2.1.358. A first process created the session;
+    // this transcript is the second process, launched with --resume, completing a
+    // read-only turn and then requesting a Write approval in the same process.
+    let frames: Vec<Value> = RESUMED_ASK_TWO_TURN.lines().map(parse).collect();
+    let inits: Vec<_> = frames
+        .iter()
+        .filter(|frame| frame["type"] == "system" && frame["subtype"] == "init")
+        .collect();
+    assert_eq!(inits.len(), 2);
+    assert!(inits.iter().all(|frame| {
+        frame["session_id"] == NATIVE_REF
+            && frame["permissionMode"] == "default"
+            && frame["claude_code_version"] == "2.1.358"
+    }));
+    assert!(frames.iter().any(|frame| {
+        frame["type"] == "control_request"
+            && frame["request"]["subtype"] == "can_use_tool"
+            && frame["request"]["tool_name"] == "Write"
+    }));
+
+    let mut session = opened_recording(
+        "resumed-ask-two-turn.jsonl",
+        PermissionMode::Ask,
+        Some(NATIVE_REF),
+    )
+    .await;
+    let mut first = start(&mut *session.handle, 31).await;
+    let (_, first_outcome) = terminal(&mut first).await;
+    assert_eq!(first_outcome, RunOutcome::Completed);
+
+    let mut second = start(&mut *session.handle, 32).await;
+    let mut before_finished = Vec::new();
+    let approval = loop {
+        match second.recv().await.unwrap() {
+            BackendEvent::ApprovalRequested {
+                native_request,
+                kind,
+                summary,
+            } => {
+                assert_eq!(kind, ApprovalKind::FileChange);
+                assert!(summary.contains("note.txt"), "summary: {summary}");
+                break native_request;
+            }
+            BackendEvent::Finished(outcome) => {
+                panic!("resumed approval turn finished early: {outcome:?}; {before_finished:?}");
+            }
+            event => before_finished.push(event),
+        }
+    };
+    session
+        .handle
+        .decide(ApprovalResolution {
+            native_request: approval,
+            decision: Decision::Approve,
+        })
+        .await
+        .unwrap();
+    let (events, outcome) = terminal(&mut second).await;
+    assert_eq!(outcome, RunOutcome::Completed);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, BackendEvent::ToolFinished { ok: true, .. })),
         "events: {events:?}"
     );
     session.handle.close().await.unwrap();

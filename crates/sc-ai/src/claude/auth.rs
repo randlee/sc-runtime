@@ -1,4 +1,4 @@
-//! Parsing for the two CLI-reported authentication and version values.
+//! Claude CLI authentication status.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AuthState {
@@ -42,19 +42,4 @@ pub(crate) fn parse_auth_status(stdout: &str, exit_code: Option<i32>) -> AuthSta
         Some(false) if exit_code == Some(1) => AuthState::SignedOut,
         _ => AuthState::Unreadable,
     }
-}
-
-pub(crate) fn parse_version(stdout: &str) -> Option<(u32, u32, u32)> {
-    let version = stdout.split_whitespace().next()?;
-    let mut components = version.split('.');
-    let parsed = (
-        components.next()?.parse().ok()?,
-        components.next()?.parse().ok()?,
-        components.next()?.parse().ok()?,
-    );
-    components.next().is_none().then_some(parsed)
-}
-
-pub(crate) fn version_at_least(found: (u32, u32, u32), minimum: (u32, u32, u32)) -> bool {
-    found >= minimum
 }

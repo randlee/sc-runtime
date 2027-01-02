@@ -12,7 +12,7 @@ pub(crate) enum Step {
     /// The child accepted the configured mode and minimum version.
     InitAccepted,
     /// The init line reported an unsupported Claude Code version.
-    InitRejectedVersion { found: String },
+    InitRejectedVersion(crate::version::Unsupported),
     /// The init line reported a different permission mode.
     InitRejectedMode,
     /// Emit to the run's sink.
@@ -57,21 +57,18 @@ impl Mapper {
         }
     }
 
-    /// Maps one stdout line. Unparseable and unknown lines yield nothing.
-    pub(crate) fn line(&mut self, raw: &str) -> Vec<Step> {
-        let Ok(v) = serde_json::from_str::<Value>(raw) else {
-            return Vec::new();
-        };
+    /// Maps one parsed stdout frame. Unknown frames yield nothing.
+    pub(crate) fn line(&mut self, v: &Value) -> Vec<Step> {
         if !v["parent_tool_use_id"].is_null() {
             return Vec::new();
         }
         match v["type"].as_str() {
-            Some("system") => self.system(&v),
-            Some("stream_event") => text_delta(&v),
-            Some("assistant") => self.assistant(&v),
-            Some("user") => tool_results(&v),
-            Some("control_request") => self.control(&v),
-            Some("result") => self.result(&v),
+            Some("system") => self.system(v),
+            Some("stream_event") => text_delta(v),
+            Some("assistant") => self.assistant(v),
+            Some("user") => tool_results(v),
+            Some("control_request") => self.control(v),
+            Some("result") => self.result(v),
             _ => Vec::new(),
         }
     }
@@ -83,19 +80,9 @@ impl Mapper {
                 if v["permissionMode"].as_str() != Some(want) {
                     return vec![Step::InitRejectedMode];
                 }
-                let raw_found = v["claude_code_version"].as_str().unwrap_or("unknown");
-                let parsed = super::auth::parse_version(raw_found);
-                let found = if parsed.is_some() {
-                    raw_found
-                } else {
-                    "unknown"
-                };
-                if !parsed.is_some_and(|version| {
-                    super::auth::version_at_least(version, super::MIN_CLAUDE_VERSION)
-                }) {
-                    return vec![Step::InitRejectedVersion {
-                        found: found.to_owned(),
-                    }];
+                let raw = v["claude_code_version"].as_str().unwrap_or_default();
+                if let Err(version) = crate::version::check(raw, super::MIN_CLAUDE_VERSION) {
+                    return vec![Step::InitRejectedVersion(version)];
                 }
                 if self.init_seen {
                     Vec::new()

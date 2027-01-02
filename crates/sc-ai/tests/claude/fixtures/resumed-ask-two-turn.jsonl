@@ -1,0 +1,9 @@
+{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"2.1.358","session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a"}
+{"type":"assistant","parent_tool_use_id":null,"session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a","message":{"role":"assistant","content":[{"type":"text","text":"orchard-731"}]}}
+{"type":"result","subtype":"success","is_error":false,"session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a"}
+{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"2.1.358","session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a"}
+{"type":"assistant","parent_tool_use_id":null,"session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a","message":{"role":"assistant","content":[{"type":"tool_use","id":"tool-write-1","name":"Write","input":{"file_path":"/tmp/note.txt","content":"phase-o-resume-fixture"}}]}}
+{"type":"control_request","request_id":"approval-write-1","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"/tmp/note.txt","content":"phase-o-resume-fixture"}}}
+{"type":"user","parent_tool_use_id":null,"session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tool-write-1","content":"File created successfully at: /tmp/note.txt"}]}}
+{"type":"assistant","parent_tool_use_id":null,"session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a","message":{"role":"assistant","content":[{"type":"text","text":"I created `note.txt` in the working directory. It contains exactly `phase-o-resume-fixture`, with no trailing newline."}]}}
+{"type":"result","subtype":"success","is_error":false,"session_id":"d8104d9e-7a71-4cd0-8b5f-85eab5031b0a"}

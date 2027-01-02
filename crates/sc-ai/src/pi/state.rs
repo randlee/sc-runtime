@@ -7,22 +7,7 @@ pub(super) fn version(text: &str) -> Result<(), Error> {
     } else {
         "unknown"
     };
-    let mut parts = found.split('.');
-    let parsed = (|| {
-        let major = parts.next()?.parse().ok()?;
-        let minor = parts.next()?.parse().ok()?;
-        let patch = parts.next()?.parse().ok()?;
-        parts.next().is_none().then_some((major, minor, patch))
-    })();
-    match parsed {
-        Some(version) if version >= super::MIN_PI_VERSION => Ok(()),
-        Some(_) => Err(crate::error::backend_version_unsupported(
-            "pi", "0.9.0", found,
-        )),
-        None => Err(crate::error::backend_version_unsupported(
-            "pi", "0.9.0", "unknown",
-        )),
-    }
+    crate::version::check(found, super::MIN_PI_VERSION).map_err(|e| e.error("pi"))
 }
 
 #[cfg(test)]
