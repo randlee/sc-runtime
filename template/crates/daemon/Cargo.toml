@@ -86,6 +86,9 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+sc-error = { workspace = true, features = ["conformance"] }
+sc-error-cli.workspace = true
+sc-error-http.workspace = true
 {% if script_endpoints %}
 monty-invoke.workspace = true
 {% endif %}
