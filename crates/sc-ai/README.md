@@ -16,6 +16,12 @@ kind when `launch.env_source` is omitted. An explicit source still overrides it.
 Enable the optional `ollama` Cargo feature to use `OllamaAdapter`. The default
 build omits the adapter and its HTTP client.
 
+Register `ClaudeAdapter` for Claude Code CLI sessions. It requires CLI
+`2.1.358` or newer and checks authentication with `claude auth status`; either
+an API key or a signed-in Claude account is accepted. It runs the CLI in the
+profile's effective workspace, resumes by its stored native session id, and
+uses the profile's Ask or Auto permission mode for tool approvals.
+
 Ollama profiles select a `model`. Register `OllamaAdapter::new(None)?` for the
 local endpoint (`http://127.0.0.1:11434`), or pass `Some(endpoint)` for another
 server. One adapter serves multiple model profiles. Missing models fail with

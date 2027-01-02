@@ -24,7 +24,7 @@ pub use adapter::{
     AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EVENT_CAPACITY, EventSink,
     EventStream, MAX_TEXT_BYTES, Opened, RunOutcome, RunStart, SessionBinding, event_channel,
 };
-pub use claude::ClaudeAdapter;
+pub use claude::{ClaudeAdapter, MIN_CLAUDE_VERSION};
 pub use codex::CodexAdapter;
 pub use error::AiError;
 #[cfg(any(test, feature = "test-util"))]

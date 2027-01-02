@@ -295,6 +295,11 @@ pub fn sc_ai::Capabilities::schemas(&mut alloc::vec::Vec<(alloc::string::String,
 impl utoipa::__dev::ComposeSchema for sc_ai::Capabilities
 pub fn sc_ai::Capabilities::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
 pub struct sc_ai::ClaudeAdapter
+impl sc_ai::AiAdapter for sc_ai::ClaudeAdapter
+pub fn sc_ai::ClaudeAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::ClaudeAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn sc_ai::ClaudeAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::ClaudeAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_ai::CodexAdapter
 impl sc_ai::AiAdapter for sc_ai::CodexAdapter
 pub fn sc_ai::CodexAdapter::capabilities(&self) -> sc_ai::Capabilities
@@ -566,6 +571,7 @@ pub const sc_ai::EVENT_CAPACITY: usize
 pub const sc_ai::EVENT_VERSION: u32
 pub const sc_ai::MAX_PAGE: u32
 pub const sc_ai::MAX_TEXT_BYTES: usize
+pub const sc_ai::MIN_CLAUDE_VERSION: (u32, u32, u32)
 pub const sc_ai::MYSQL_SCHEMA: &str
 pub const sc_ai::POSTGRES_SCHEMA: &str
 pub const sc_ai::SQLITE_SCHEMA: &str
@@ -574,6 +580,11 @@ pub fn sc_ai::AiAdapter::capabilities(&self) -> sc_ai::Capabilities
 pub fn sc_ai::AiAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn sc_ai::AiAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn sc_ai::AiAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
+impl sc_ai::AiAdapter for sc_ai::ClaudeAdapter
+pub fn sc_ai::ClaudeAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::ClaudeAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn sc_ai::ClaudeAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::ClaudeAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 impl sc_ai::AiAdapter for sc_ai::CodexAdapter
 pub fn sc_ai::CodexAdapter::capabilities(&self) -> sc_ai::Capabilities
 pub fn sc_ai::CodexAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
