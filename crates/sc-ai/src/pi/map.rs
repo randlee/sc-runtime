@@ -17,6 +17,8 @@ pub(crate) enum Step {
     Event(BackendEvent),
     /// Write this line to the child's stdin.
     Reply(String),
+    /// End of the agent stream, including a run draining after abort.
+    AgentEnd(RunOutcome),
 }
 
 /// Per-child line interpreter. Holds only pending approvals.
@@ -25,7 +27,6 @@ pub(crate) struct Mapper {
     /// Internal route to the native request and question ids.
     pending: HashMap<String, (String, String)>,
     generation: u64,
-    interrupted: bool,
     mode: PermissionMode,
 }
 
@@ -39,13 +40,8 @@ impl Mapper {
         }
     }
 
-    /// Records that the adapter sent `abort` for the run.
-    pub(crate) fn mark_interrupted(&mut self) {
-        self.interrupted = true;
-    }
-
     /// Maps one stdout line. Unparseable and unknown lines yield nothing.
-    pub(crate) fn line(&mut self, raw: &str) -> Vec<Step> {
+    pub(crate) fn line(&mut self, raw: &str, active: bool) -> Vec<Step> {
         let Ok(v) = serde_json::from_str::<Value>(raw) else {
             return Vec::new();
         };
@@ -61,14 +57,14 @@ impl Mapper {
                 ok: !v["isError"].as_bool().unwrap_or(false),
                 output: bounded(&joined_text(&v["result"]["content"])),
             })],
-            Some("ask_request") => self.ask(&v),
+            Some("ask_request") => self.ask(&v, active),
             Some("ask_request_cancelled") => {
                 if let Some(id) = v["id"].as_str() {
                     self.pending.retain(|_, (request, _)| request != id);
                 }
                 Vec::new()
             }
-            Some("agent_end") => vec![Step::Event(BackendEvent::Finished(self.outcome(&v)))],
+            Some("agent_end") => vec![Step::AgentEnd(Self::outcome(&v))],
             Some("error") => vec![Step::Event(BackendEvent::Finished(RunOutcome::Failed {
                 code: error::BACKEND_UNAVAILABLE,
             }))],
@@ -76,10 +72,8 @@ impl Mapper {
         }
     }
 
-    fn outcome(&self, v: &Value) -> RunOutcome {
-        if self.interrupted {
-            RunOutcome::Interrupted
-        } else if !v["error"].is_null()
+    fn outcome(v: &Value) -> RunOutcome {
+        if !v["error"].is_null()
             || v["messages"]
                 .as_array()
                 .and_then(|items| items.last())
@@ -94,15 +88,19 @@ impl Mapper {
         }
     }
 
-    fn ask(&mut self, v: &Value) -> Vec<Step> {
-        let (Some(id), Some(question)) = (v["id"].as_str(), v["questions"].get(0)) else {
+    fn ask(&mut self, v: &Value, active: bool) -> Vec<Step> {
+        let Some(id) = v["id"].as_str() else {
+            return Vec::new();
+        };
+        if !active {
+            return vec![Step::Reply(dismiss(id))];
+        }
+        let Some(question) = v["questions"].get(0) else {
             return Vec::new();
         };
         let qid = question["id"].as_str().unwrap_or_default();
         if !qid.starts_with("approval:") {
-            return vec![Step::Reply(
-                json!({"type": "ask_response", "requestId": id, "dismissed": true}).to_string(),
-            )];
+            return vec![Step::Reply(dismiss(id))];
         }
         if self.mode == PermissionMode::Auto {
             return vec![Step::Reply(
@@ -125,9 +123,7 @@ impl Mapper {
     pub(crate) fn dismiss_all(&mut self) -> Vec<String> {
         self.pending
             .drain()
-            .map(|(_, (id, _))| {
-                json!({"type":"ask_response", "requestId":id, "dismissed":true}).to_string()
-            })
+            .map(|(_, (id, _))| dismiss(&id))
             .collect()
     }
 
@@ -144,6 +140,10 @@ impl Mapper {
             .to_string(),
         )
     }
+}
+
+fn dismiss(id: &str) -> String {
+    json!({"type":"ask_response", "requestId":id, "dismissed":true}).to_string()
 }
 
 fn text_delta(v: &Value) -> Vec<Step> {

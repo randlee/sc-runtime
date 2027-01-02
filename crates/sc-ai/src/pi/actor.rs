@@ -192,7 +192,6 @@ impl Actor {
                         Some(child) => child.send_line(&map::abort()).await,
                         None => Err(unavailable()),
                     };
-                    self.mapper.mark_interrupted();
                     self.finish(RunOutcome::Interrupted);
                     self.draining = true;
                     let _ = reply.send(result);
@@ -229,33 +228,16 @@ impl Actor {
                 return Err(e);
             }
         };
-        if self.active.is_none()
-            && let Ok(value) = serde_json::from_str::<serde_json::Value>(&line)
-            && value["type"] == "ask_request"
-            && let Some(id) = value["id"].as_str()
-        {
-            if let Some(child) = &mut self.child {
-                child.send_line(&serde_json::json!({"type":"ask_response", "requestId":id, "dismissed":true}).to_string()).await?;
-            }
-            return Ok(());
-        }
-        let is_agent_end = serde_json::from_str::<serde_json::Value>(&line)
-            .is_ok_and(|value| value["type"] == "agent_end");
-        for step in self.mapper.line(&line) {
+        for step in self.mapper.line(&line, self.active.is_some()) {
             match step {
                 Step::Reply(line) => {
                     if let Some(child) = &mut self.child {
                         child.send_line(&line).await?;
                     }
                 }
-                Step::Event(BackendEvent::Finished(outcome)) => {
-                    if self.draining {
-                        if is_agent_end {
-                            self.begin_closing();
-                        }
-                    } else {
-                        self.finish(outcome);
-                    }
+                Step::AgentEnd(_) if self.draining => self.begin_closing(),
+                Step::AgentEnd(outcome) | Step::Event(BackendEvent::Finished(outcome)) => {
+                    self.finish(outcome)
                 }
                 Step::Event(event) => {
                     if let Some(active) = &self.active {

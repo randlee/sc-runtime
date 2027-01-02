@@ -19,6 +19,7 @@ mod profile;
 mod session_id;
 mod sse;
 mod store;
+mod version;
 
 pub use adapter::{
     AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EVENT_CAPACITY, EventSink,

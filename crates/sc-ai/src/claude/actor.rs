@@ -27,7 +27,7 @@ enum Command {
 }
 
 /// Live session handle. Child processes start lazily on the first run.
-pub struct ClaudeHandle {
+pub(super) struct ClaudeHandle {
     tx: mpsc::Sender<Command>,
     cancel: CancellationToken,
     task: Option<JoinHandle<Result<(), Error>>>,
@@ -135,27 +135,38 @@ impl Actor {
         mut rx: mpsc::Receiver<Command>,
         cancel: CancellationToken,
     ) -> Result<(), Error> {
-        loop {
-            tokio::select! {
+        let result = loop {
+            let step = tokio::select! {
                 _ = cancel.cancelled() => {
-                    self.shutdown().await?;
+                    self.shutdown(false).await?;
                     return Ok(());
                 }
                 command = rx.recv() => match command {
                     Some(Command::Close(reply)) => {
-                        let result = self.shutdown().await;
+                        let result = self.shutdown(false).await;
                         let _ = reply.send(result);
                         return Ok(());
                     }
-                    Some(command) => self.command(command).await?,
+                    Some(command) => self.command(command).await,
                     None => {
-                        self.shutdown().await?;
+                        self.shutdown(false).await?;
                         return Ok(());
                     }
                 },
-                value = self.read_child() => self.child_line(value).await?,
+                value = self.read_child() => self.child_line(value).await,
+            };
+            if let Err(error) = step {
+                break Err(error);
             }
+        };
+        if result.is_err() {
+            let shutdown = self.shutdown(true).await;
+            return match shutdown {
+                Ok(()) => result,
+                Err(error) => Err(error),
+            };
         }
+        result
     }
 
     async fn read_child(&mut self) -> Result<Option<Value>, Error> {
@@ -263,7 +274,7 @@ impl Actor {
         let Some(mapper) = &mut self.mapper else {
             return Ok(());
         };
-        let steps = mapper.line(&value.to_string());
+        let steps = mapper.line(value);
         for step in steps {
             match step {
                 Step::InitAccepted => {
@@ -273,14 +284,8 @@ impl Actor {
                         let _ = reply.send(Ok(()));
                     }
                 }
-                Step::InitRejectedVersion { found } => {
-                    let minimum = super::MIN_CLAUDE_VERSION;
-                    let error = crate::error::backend_version_unsupported(
-                        "claude",
-                        format!("{}.{}.{}", minimum.0, minimum.1, minimum.2),
-                        found,
-                    );
-                    self.reject_start(error).await?;
+                Step::InitRejectedVersion(version) => {
+                    self.reject_start(version.error("claude")).await?;
                 }
                 Step::InitRejectedMode => {
                     self.reject_start(super::unavailable()).await?;
@@ -389,7 +394,7 @@ impl Actor {
         Ok(())
     }
 
-    async fn shutdown(&mut self) -> Result<(), Error> {
+    async fn shutdown(&mut self, terminate: bool) -> Result<(), Error> {
         if let Some(mapper) = &mut self.mapper {
             for line in mapper.drain_deny() {
                 if let Some(child) = &mut self.child {
@@ -397,13 +402,23 @@ impl Actor {
                 }
             }
         }
-        if let Some(active) = self.active.take() {
+        if let Some(mut active) = self.active.take() {
+            if let Some(reply) = active.start_reply.take() {
+                let _ = reply.send(Err(crate::error::outcome_unknown()));
+            }
             let _ = active
                 .sink
                 .send(BackendEvent::Finished(RunOutcome::Unknown));
         }
         if let Some(mut child) = self.child.take() {
-            let _ = child.wait().await?;
+            let terminated = if terminate {
+                child.terminate().await
+            } else {
+                Ok(())
+            };
+            let waited = child.wait().await;
+            terminated?;
+            let _ = waited?;
         }
         self.mapper = None;
         Ok(())

@@ -73,6 +73,12 @@ if mode == "ignore_term":
 
 message = read()
 assert message["type"] == "user", message
+if mode == "malformed_stdout":
+    print("not-json", flush=True)
+if mode == "oversized_stdout":
+    print("x" * (8 * 1024 * 1024 + 1), flush=True)
+    sys.stdin.readline()
+    sys.exit(0)
 if recording is not None:
     lines = Path(recording).read_text().splitlines()
     for index, line in enumerate(lines):
@@ -116,7 +122,15 @@ if mode == "resume_missing" and "--resume" in args:
     )
     sys.exit(0)
 if mode == "resume_missing":
-    emit({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "done"}}})
+    emit(
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": "done"},
+            },
+        }
+    )
     emit({"type": "result", "is_error": False})
     sys.exit(0)
 
@@ -137,14 +151,23 @@ if mode in (
     "auto",
     "version_above",
 ):
-    tool_input = {"command": "echo hello"} if mode != "ask_deny" else {"file_path": "/tmp/note"}
+    tool_input = (
+        {"command": "echo hello"} if mode != "ask_deny" else {"file_path": "/tmp/note"}
+    )
     tool_name = "Bash" if mode != "ask_deny" else "Write"
     tool_id = "tool-1"
     emit(
         {
             "type": "assistant",
             "message": {
-                "content": [{"type": "tool_use", "id": tool_id, "name": tool_name, "input": tool_input}]
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": tool_id,
+                        "name": tool_name,
+                        "input": tool_input,
+                    }
+                ]
             },
         }
     )
@@ -153,7 +176,11 @@ if mode in (
             {
                 "type": "control_request",
                 "request_id": "approval-1",
-                "request": {"subtype": "can_use_tool", "tool_name": tool_name, "input": tool_input},
+                "request": {
+                    "subtype": "can_use_tool",
+                    "tool_name": tool_name,
+                    "input": tool_input,
+                },
             }
         )
         reply = read()
@@ -166,7 +193,11 @@ if mode in (
             {
                 "type": "control_request",
                 "request_id": "approval-auto",
-                "request": {"subtype": "can_use_tool", "tool_name": tool_name, "input": tool_input},
+                "request": {
+                    "subtype": "can_use_tool",
+                    "tool_name": tool_name,
+                    "input": tool_input,
+                },
             }
         )
         reply = read()
@@ -186,12 +217,28 @@ if mode in (
             },
         }
     )
-    emit({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "done"}}})
+    emit(
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": "done"},
+            },
+        }
+    )
     emit({"type": "result", "is_error": False})
     sys.exit(0)
 
 if mode == "ignore_term":
-    emit({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "partial"}}})
+    emit(
+        {
+            "type": "stream_event",
+            "event": {
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": "partial"},
+            },
+        }
+    )
     emit(
         {
             "type": "control_request",
