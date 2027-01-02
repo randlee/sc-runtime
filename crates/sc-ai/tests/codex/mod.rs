@@ -26,6 +26,7 @@ fn profile(mode: &str, argument: Option<&str>) -> Profile {
             args,
             ..Default::default()
         },
+        permission: crate::PermissionMode::Ask,
     }
 }
 async fn opened(mode: &str, argument: Option<&str>, native_ref: Option<String>) -> Opened {
@@ -385,6 +386,7 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
         model: None,
         launch: sc_invoke::LaunchSpec::default(),
         workspace: Some(dir.path().to_string_lossy().into_owned()),
+        permission: crate::PermissionMode::Ask,
     };
     let env = hexide_testing::declared_env(&[
         "HOME",

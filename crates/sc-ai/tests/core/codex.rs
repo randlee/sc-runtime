@@ -143,6 +143,7 @@ async fn native_service_with_argument(
             )])),
             ..Default::default()
         },
+        permission: crate::PermissionMode::Ask,
     };
     let mut sources = sc_invoke::EnvSources::new();
     sources.register(Box::new(Source)).unwrap();

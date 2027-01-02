@@ -153,6 +153,7 @@ pub(crate) fn profile() -> Profile {
         model: Some("fixture-model".into()),
         launch: sc_invoke::LaunchSpec::default(),
         workspace: None,
+        permission: crate::PermissionMode::Ask,
     }
 }
 async fn handle(stub: &Stub) -> Box<dyn AiSessionHandle> {

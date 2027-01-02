@@ -20,6 +20,12 @@ sc_error::error_codes! {
     CODEX_UNAUTHENTICATED wire "AI.CODEX_UNAUTHENTICATED"
         => UNAUTHENTICATED, Error, "the Codex installation is not authenticated",
            "Sign in to Codex on this machine, then retry.";
+    CLAUDE_UNAUTHENTICATED wire "AI.CLAUDE_UNAUTHENTICATED"
+        => UNAUTHENTICATED, Error, "the Claude Code installation is not signed in",
+           "Sign in with `claude auth login` or set ANTHROPIC_API_KEY in the profile environment, then retry.";
+    BACKEND_VERSION_UNSUPPORTED(backend, minimum, found) wire "AI.BACKEND_VERSION_UNSUPPORTED"
+        => UNAVAILABLE, Error, "the `{backend}` backend version `{found}` is below the supported minimum `{minimum}`",
+           "install {backend} >= {minimum}";
     WORKSPACE_REFUSED(workspace) wire "AI.WORKSPACE_REFUSED"
         => FORBIDDEN, Error, "workspace `{workspace}` is not approved for this profile",
            "Select a workspace the profile configures.";
