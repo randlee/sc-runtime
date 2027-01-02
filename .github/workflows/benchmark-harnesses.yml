@@ -21,9 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # pinned action
-        with:
-          toolchain: 1.100.1
+      - name: Install Rust 1.100.1
+        run: rustup toolchain install 1.100.1 --profile minimal
       - name: Fetch hook harness dependencies
         run: cargo +1.100.1 fetch --locked
         working-directory: scripts/benchmark/hook/harness
