@@ -63,6 +63,19 @@ class OwnedProcessTests(unittest.TestCase):
         self.assertEqual(child["DECLARED"], "value")
         self.assertNotIn("UNDECLARED_TEST_SECRET", child)
 
+    def test_cargo_build_jobs_is_forwarded_without_unrelated_environment(self):
+        with mock.patch.dict(
+            os.environ,
+            {"CARGO_BUILD_JOBS": "4", "UNDECLARED_TEST_SECRET": "host"},
+            clear=True,
+        ):
+            for environment in (
+                owned_process.tool_environment(),
+                owned_process.generated_environment(),
+            ):
+                self.assertEqual(environment.get("CARGO_BUILD_JOBS"), "4")
+                self.assertNotIn("UNDECLARED_TEST_SECRET", environment)
+
     @unittest.skipUnless(os.name == "posix", "killpg is a Unix primitive")
     def test_exiting_group_permission_error_still_reaps_the_leader(self):
         child = mock.Mock(pid=123)
