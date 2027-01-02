@@ -227,7 +227,7 @@ Path amendments for plan.toml (ai-session-core): `crates/sc-ai/src/lib.rs`
 
 D25/D13 adjustment: `docs/api/sc-ai.txt` is updated in this wave; the full
 export list (PermissionMode, new_native_session_id, ClaudeAdapter, PiAdapter) is o-4's
-(hardening STEP1-R3; the wave-3 ai-facade track is removed). `sc-ai` is not in the CI public-api loop (`public-api.yml`
+(hardening STEP1-R3; the wave-3 ai-facade track is removed). (Superseded: o-4 adds sc-ai to the CI public-api loop, D33; each surface-changing sprint regenerates docs/api/sc-ai.txt as its last commit.) Original note: `sc-ai` is not in the CI public-api loop (`public-api.yml`
 lists sc-config, sc-transport, sc-command, sc-runtime, sc-runtime-desktop,
 sc-storage, sc-runtime-db-sqlite, sc-runtime-db-sqlx, sc-invoke, sc-cron,
 monty-invoke, sc-script), so `sc-ai.txt` is maintained by hand-run
@@ -269,7 +269,7 @@ pub struct EventStream { rx: UnboundedReceiver<..>, state: Weak<Mutex<SinkState>
 - `TEXT_FLUSH_DELAY` is `pub(crate)` (tests only). `crates/sc-ai/Cargo.toml`
   tokio features gain `"time"` (`sleep_until`).
 
-Tests (`crates/sc-ai/tests/core/flush.rs`, `mod flush;` added to
+Tests (`crates/sc-ai/tests/flush.rs`, `mod flush;` added to
 `tests/core/mod.rs`; path amendments: that file and `crates/sc-ai/Cargo.toml`).
 The stream tests are `#[tokio::test(start_paused = true)]` using `futures::poll!`
 on a pinned `recv()` and `tokio::time::advance`: the delay is 100 ms; text is

@@ -1,3 +1,5 @@
+> Hardening STEP3-R2: approval kinds follow D43; Claude Auto is bypassPermissions (D35); version from init (D34); pi fixtures are recorded from the real binary (o-9); the pi session directory is created by the first start_run spawn, open does no I/O.
+
 # Phase O wave 2 design: Claude Code, pi and Codex approval mode
 
 Tracks: `ai-claude`, `ai-pi`, `ai-codex-mode`. Wave 1 supplies `PermissionMode`, the ULID-UUID
