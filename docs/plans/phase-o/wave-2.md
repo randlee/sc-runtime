@@ -251,7 +251,7 @@ Each pub item is bounded by the records: `ClaudeAdapter` and `ClaudeHandle` sati
 ```
 <program> <launch.args...> -p --input-format stream-json --output-format stream-json --verbose
   --include-partial-messages [--model <M>] (--session-id <ID> | --resume <ID>)
-  (--permission-mode default --permission-prompt-tool stdio | --permission-mode auto)
+  (--permission-mode default --permission-prompt-tool stdio | --permission-mode bypassPermissions)   # D35
 ```
 
 `<program>` is `launch.program` or `claude`; operator `launch.args` come first and are verbatim, so
@@ -280,8 +280,9 @@ Other invocations: `<program> auth status` and `<program> --version`, same cwd, 
 7. Mode check: the `init` line's `permissionMode` must equal `expected_init_mode`; otherwise the
    run ends `Failed{BACKEND_UNAVAILABLE}` and the child is terminated. This protects Auto from a
    silent fall back to Manual on an unsupported model.
-8. `check()`: `claude --version` parsed against `MIN_CLAUDE_VERSION` (below it returns
-   `BACKEND_UNAVAILABLE`), then `auth status` as in 2(a). Version is enforced in `check()` only.
+8. `check()`: `auth status` only, as in 2(a). Version (D34): the init line's `claude_code_version`
+   is compared with `MIN_CLAUDE_VERSION` (2.1.358); below or missing ends the run with
+   `AI.BACKEND_VERSION_UNSUPPORTED` (D45). Doctor cannot report a too-old Claude before a run (D44).
 9. `decide`: `Approve` sends `allow` with the original `updatedInput`; `Decline` sends `deny` with
    message `declined by sc-ai`. `native_request` is claude's `request_id`. An unknown or
    already-answered id is ignored (`decide` returns `None`).
@@ -477,11 +478,11 @@ fn approval_params(mode: PermissionMode, params: &mut serde_json::Value) {
   must add the code.
 - C4. Does `ApprovalKind` need an `Other` variant? Today only `Command` and `FileChange`.
 - C5. pi session directory `<workspace>/.sc/pi-sessions/`. Alternatives: a profile field.
-- C6. Minimum versions: claude 2.1.323 (changelog-derived, 2.1.358 run); pi 0.9.0 (source read;
+- C6. Minimum versions (superseded by D31 C6: claude 2.1.358): claude 2.1.323 (changelog-derived, 2.1.358 run); pi 0.9.0 (source read;
   0.5.0 if approval cards are enough); codex 0.180.0.
 - C7. pi stop reason `error` without an `error` field: treat as Failed (proposed) or Completed.
-- C8. Auto for Claude is `--permission-mode auto` (chosen, needs a supported model, checked at init).
-  The alternative is `bypassPermissions`, documented with caveats and not exercised. Auto for Codex
+- C8. Auto for Claude is `--permission-mode bypassPermissions` (D35, supersedes the earlier choice of
+  `auto`; o-8 records a real 2.1.358 session to verify it; the init mode check expects `bypassPermissions`). Auto for Codex
   is `never` + `workspace-write` (chosen, verified); the alternative is `danger-full-access`.
 - C9. Signature assumptions for wave 1: `Session::terminate(&self) -> io::Result<()>` and a line limit
   given at spawn. Only `child.rs` changes if they differ.

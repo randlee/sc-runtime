@@ -229,7 +229,7 @@ ai.profiles.<profile id>.permission : "ask" | "auto"     (absent = "ask")
 - **Default profiles: none.** `template/config/default.json` keeps `"profiles": {}` byte for byte.
   Reasons: (a) a claude or pi profile needs an absolute, existing workspace that no generator answer
   supplies, and `{{project-name}}` is not a workspace; (b) sc-ai's own doctor check runs
-  `claude --version` and `claude auth status` (or `pi --version` and an RPC handshake) for every
+  `claude auth status` (D34; or `pi --version` and an RPC handshake) for every
   configured profile, so shipping profiles would make a fresh project's `doctor` spawn CLIs that may
   be absent; (c) REQ-RUN-0720 and the phase-n guide say the list starts empty and warns. This
   replaces the plan's "profile examples in template/config/default.json" (open choice O1); JSON has
@@ -521,11 +521,11 @@ kind as a command. A `tool` approval therefore shows with the label "Command" fo
 `<tool>: <detail>`; approve and decline work unchanged (open choice O3, UI label outside phase o).
 
 **4. Choose a permission mode.** Explain `permission: "ask" | "auto"` per profile and its default,
-`ask`. Table (must match the adapters, wave-2.md and D31 C8):
+`ask`. Table (must match the adapters, wave-2.md, D35 and D36):
 
 | Backend | `ask` | `auto` |
 |---|---|---|
-| claude | starts with `--permission-mode default --permission-prompt-tool stdio`; every tool call is an approval in the panel | starts with `--permission-mode auto`; no approval reaches the panel |
+| claude | starts with `--permission-mode default --permission-prompt-tool stdio`; every tool call is an approval in the panel | starts with `--permission-mode bypassPermissions` (D35); no approval reaches the panel |
 | pi | `--approval-mode always-ask`; pi's approval prompt is an approval in the panel | `--approval-mode yolo` |
 | codex | sends approval policy `on-request` on `thread/start` and `thread/resume` | sends `never` with sandbox `workspace-write` |
 | ollama | no tools, no approvals; the field is accepted and has no effect | same |
@@ -645,6 +645,8 @@ organisation, API keys, absolute home paths and session ids' last 12 hex digits.
 | L11 | pi | stop mid-run | run ends `interrupted` (RPC abort), session reusable |
 | L12 | pi | resume after daemon restart | continues; `<workspace>/.sc/pi-sessions/<ref>.jsonl` exists |
 | L13 | codex | `auto` after phase o, a command-running prompt | no approval row; then `ask`: approval row appears |
+| L14 | claude | `auto` on a resumed session (after L7), prompt that writes a file | file written, no approval row, run completes |
+| L15 | pi | `auto` on a resumed session (after L12), prompt that writes a file | file written, no approval row, run completes |
 
 pi facts wave-2.md lists as source-derived and unverified (section 1.2). The dev marks each
 confirmed or refuted in the file, with the frame excerpt: (a) `--session` with a missing file works
