@@ -22,6 +22,7 @@ const AUTH_FAILURE: &str = include_str!("fixtures/auth-failure.jsonl");
 const AUTO_NEW: &str = include_str!("fixtures/auto-new.jsonl");
 const AUTO_RESUME: &str = include_str!("fixtures/auto-resume.jsonl");
 const AUTO_TWO_TURN: &str = include_str!("fixtures/auto-two-turn.jsonl");
+const RESUMED_ASK_TWO_TURN: &str = include_str!("fixtures/resumed-ask-two-turn.jsonl");
 
 fn replay(mapper: &mut Mapper, transcript: &str) -> Vec<Step> {
     transcript
@@ -811,6 +812,79 @@ async fn missing_resume_retries_once_as_new_with_the_stored_id() {
         events
             .iter()
             .any(|event| matches!(event, BackendEvent::TextDelta { text } if text == "done")),
+        "events: {events:?}"
+    );
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn resumed_ask_process_accepts_write_approval_on_its_second_turn() {
+    let _guard = hexide_testing::HangGuard::new();
+    const NATIVE_REF: &str = "d8104d9e-7a71-4cd0-8b5f-85eab5031b0a";
+
+    // Captured from real Claude Code 2.1.358. A first process created the session;
+    // this transcript is the second process, launched with --resume, completing a
+    // read-only turn and then requesting a Write approval in the same process.
+    let frames: Vec<Value> = RESUMED_ASK_TWO_TURN.lines().map(parse).collect();
+    let inits: Vec<_> = frames
+        .iter()
+        .filter(|frame| frame["type"] == "system" && frame["subtype"] == "init")
+        .collect();
+    assert_eq!(inits.len(), 2);
+    assert!(inits.iter().all(|frame| {
+        frame["session_id"] == NATIVE_REF
+            && frame["permissionMode"] == "default"
+            && frame["claude_code_version"] == "2.1.358"
+    }));
+    assert!(frames.iter().any(|frame| {
+        frame["type"] == "control_request"
+            && frame["request"]["subtype"] == "can_use_tool"
+            && frame["request"]["tool_name"] == "Write"
+    }));
+
+    let mut session = opened_recording(
+        "resumed-ask-two-turn.jsonl",
+        PermissionMode::Ask,
+        Some(NATIVE_REF),
+    )
+    .await;
+    let mut first = start(&mut *session.handle, 31).await;
+    let (_, first_outcome) = terminal(&mut first).await;
+    assert_eq!(first_outcome, RunOutcome::Completed);
+
+    let mut second = start(&mut *session.handle, 32).await;
+    let mut before_finished = Vec::new();
+    let approval = loop {
+        match second.recv().await.unwrap() {
+            BackendEvent::ApprovalRequested {
+                native_request,
+                kind,
+                summary,
+            } => {
+                assert_eq!(kind, ApprovalKind::FileChange);
+                assert!(summary.contains("note.txt"), "summary: {summary}");
+                break native_request;
+            }
+            BackendEvent::Finished(outcome) => {
+                panic!("resumed approval turn finished early: {outcome:?}; {before_finished:?}");
+            }
+            event => before_finished.push(event),
+        }
+    };
+    session
+        .handle
+        .decide(ApprovalResolution {
+            native_request: approval,
+            decision: Decision::Approve,
+        })
+        .await
+        .unwrap();
+    let (events, outcome) = terminal(&mut second).await;
+    assert_eq!(outcome, RunOutcome::Completed);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, BackendEvent::ToolFinished { ok: true, .. })),
         "events: {events:?}"
     );
     session.handle.close().await.unwrap();
