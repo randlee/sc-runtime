@@ -1,8 +1,9 @@
 # Upgrading from phase N to phase O (unreleased)
 
-Update your SDK dependencies first. Cargo leaves the generated source in
-your project untouched, so merge template changes separately. Start with
-your operation response types and regenerate your API clients.
+Apply the [phase N upgrade guide](phase-n.md) first. Then update your SDK
+dependencies for phase O. Cargo leaves generated source untouched, so
+merge template changes separately. Update your operation response types
+and regenerate your API clients.
 If you run AI sessions, review the Codex permission change before restarting
 the daemon. The last two sections cover generated projects and smoke checks.
 
