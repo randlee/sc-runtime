@@ -1,0 +1,150 @@
+{
+  "kind": "sqlite",
+  "host_window": {
+    "start": {
+      "load1": 6.45361328125,
+      "logical_cpus": 18,
+      "top_competing_process": {
+        "pid": 10800,
+        "cpu_percent": 113.4,
+        "command": "/System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd"
+      },
+      "rustc_count": 0
+    },
+    "end": {
+      "load1": 4.0185546875,
+      "logical_cpus": 18,
+      "top_competing_process": {
+        "pid": 10800,
+        "cpu_percent": 10.5,
+        "command": "/System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd"
+      },
+      "rustc_count": 0
+    },
+    "competing_cpu_max_of_endpoints": 113.4
+  },
+  "release": "benchmark-v0.11.0",
+  "time": "2027-01-02T20:04:54Z",
+  "run": {
+    "title": "20270102T200454Z-rand-m5",
+    "time": "2027-01-02T20:04:54Z",
+    "verdict": "FAIL",
+    "verdict_origin": "Current throughput floors, zero errors and equal row accounting",
+    "note": "SQLite runner exited 1",
+    "rows": [
+      {
+        "cells": [
+          "write / sc-runtime \u00b7 row writes/s",
+          "162,214",
+          "161,603",
+          "163,943",
+          "1,828",
+          "157,537",
+          "163,943",
+          "11",
+          "140,000",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "transaction / sc-runtime \u00b7 row writes/s",
+          "22,576",
+          "22,509",
+          "25,090",
+          "1,851",
+          "19,398",
+          "25,090",
+          "11",
+          "24,000",
+          "unavailable",
+          "unavailable",
+          "FAIL"
+        ]
+      }
+    ],
+    "provenance": {
+      "branch": "runt/benchmark-v011-62af",
+      "commit": "1ce700a1e4f3e2503058e6c03a9c48a1a9ec8d26",
+      "tag": "benchmark-v0.11.0",
+      "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "time": "2027-01-02T20:04:54Z",
+      "machine": "rand-m5",
+      "account": "atmbench",
+      "profile": "release",
+      "harness": "scripts/benchmark/sqlite/runtime",
+      "toolchain_at_commit": "unavailable",
+      "model": "MacBook Pro (Mac17,7)",
+      "cpu": "Apple M5 Max",
+      "cores": "18 physical / 18 logical",
+      "memory": "128 GB",
+      "os": "macOS 27.2.1 (26B131)"
+    },
+    "notes": [
+      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs."
+    ]
+  },
+  "table_headers": [
+    "Metric / unit",
+    "Median",
+    "MEAN",
+    "p99",
+    "Sigma",
+    "Min",
+    "Max",
+    "Count",
+    "Floor",
+    "Prior average",
+    "Change",
+    "Result"
+  ],
+  "charts": [
+    {
+      "title": "sqlite / write + transaction",
+      "data": {
+        "unit": "row writes/s",
+        "points": [
+          {
+            "p1": 157773.5456251915,
+            "p10": 159900.86146589115,
+            "median": 162214.22425139084,
+            "mean": 161603.00622071055,
+            "p90": 163470.4782703818,
+            "p99": 163896.08615978653,
+            "series": "write",
+            "aggregate_p99": 163943.37592527593,
+            "floor": 140000,
+            "id": "20270102T200454Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T20:04:54Z",
+            "status": "PASS",
+            "label": "0.11"
+          },
+          {
+            "p1": 19500.62117670384,
+            "p10": 20426.19503373777,
+            "median": 22576.399126713368,
+            "mean": 22509.192508816286,
+            "p90": 24704.027545423596,
+            "p99": 25051.0600091263,
+            "series": "transaction",
+            "aggregate_p99": 25089.619171759936,
+            "floor": 24000,
+            "id": "20270102T200454Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T20:04:54Z",
+            "status": "FAIL",
+            "label": "0.11"
+          }
+        ]
+      }
+    }
+  ],
+  "what_is_tested": "Eleven 20-second processes per case. Each run value is the median interval rate; the reported median is the median of eleven run values. Writes use fresh connections.",
+  "zero_errors": {
+    "write": true,
+    "transaction": true
+  }
+}

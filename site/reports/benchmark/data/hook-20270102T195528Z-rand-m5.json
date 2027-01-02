@@ -1,0 +1,371 @@
+{
+  "kind": "hook",
+  "host_window": {
+    "start": {
+      "load1": 85.36474609375,
+      "logical_cpus": 18,
+      "top_competing_process": {
+        "pid": 921,
+        "cpu_percent": 88.7,
+        "command": "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/corespotlightd"
+      },
+      "rustc_count": 0
+    },
+    "end": {
+      "load1": 73.1884765625,
+      "logical_cpus": 18,
+      "top_competing_process": {
+        "pid": 921,
+        "cpu_percent": 124.6,
+        "command": "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/corespotlightd"
+      },
+      "rustc_count": 0
+    },
+    "competing_cpu_max_of_endpoints": 124.6
+  },
+  "release": "benchmark-v0.11.0",
+  "time": "2027-01-02T19:55:28Z",
+  "run": {
+    "title": "20270102T195528Z-rand-m5",
+    "time": "2027-01-02T19:55:28Z",
+    "verdict": "PASS",
+    "verdict_origin": "Median latency at or below configured ceilings",
+    "note": "",
+    "rows": [
+      {
+        "cells": [
+          "monty-cold / monty \u00b7 ms",
+          "0.11",
+          "0.15",
+          "1.45",
+          "0.19",
+          "0.10",
+          "1.45",
+          "50",
+          "0.50",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "monty-warm / monty \u00b7 ms",
+          "0.11",
+          "0.11",
+          "0.16",
+          "0.02",
+          "0.09",
+          "0.16",
+          "50",
+          "0.25",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "python3.11-cold / python3.11 \u00b7 ms",
+          "25.43",
+          "25.37",
+          "33.11",
+          "2.45",
+          "21.56",
+          "33.11",
+          "50",
+          "60.00",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "python3.11-warm / python3.11 \u00b7 ms",
+          "27.98",
+          "27.89",
+          "30.45",
+          "1.17",
+          "25.38",
+          "30.45",
+          "50",
+          "60.00",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "python3.15-cold / python3.15 \u00b7 ms",
+          "24.03",
+          "24.28",
+          "31.74",
+          "1.77",
+          "21.97",
+          "31.74",
+          "50",
+          "60.00",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "python3.15-warm / python3.15 \u00b7 ms",
+          "24.87",
+          "24.85",
+          "26.41",
+          "0.95",
+          "22.97",
+          "26.41",
+          "50",
+          "60.00",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "process-cold / process \u00b7 ms",
+          "6.06",
+          "6.26",
+          "10.66",
+          "0.77",
+          "5.54",
+          "10.66",
+          "50",
+          "8.00",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "process-warm / process \u00b7 ms",
+          "6.03",
+          "6.18",
+          "8.15",
+          "0.64",
+          "5.22",
+          "8.15",
+          "50",
+          "8.00",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      }
+    ],
+    "provenance": {
+      "branch": "runt/benchmark-v011-62af",
+      "commit": "1ce700a1e4f3e2503058e6c03a9c48a1a9ec8d26",
+      "tag": "benchmark-v0.11.0",
+      "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "time": "2027-01-02T19:55:28Z",
+      "machine": "rand-m5",
+      "account": "atmbench",
+      "profile": "release",
+      "harness": "scripts/benchmark/hook/harness",
+      "toolchain_at_commit": "unavailable",
+      "model": "MacBook Pro (Mac17,7)",
+      "cpu": "Apple M5 Max",
+      "cores": "18 physical / 18 logical",
+      "memory": "128 GB",
+      "os": "macOS 27.2.1 (26B131)",
+      "hook_python": "Python 3.11.16 \u00b7 /opt/homebrew/bin/python3.11; Python 3.15.2 \u00b7 /opt/homebrew/bin/python3.15"
+    },
+    "notes": [
+      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs."
+    ]
+  },
+  "table_headers": [
+    "Metric / unit",
+    "Median",
+    "MEAN",
+    "p99",
+    "Sigma",
+    "Min",
+    "Max",
+    "Count",
+    "Threshold",
+    "Prior average",
+    "Change",
+    "Result"
+  ],
+  "charts": [
+    {
+      "title": "hook / monty-cold + monty-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 0.10168008,
+            "p10": 0.1032587,
+            "median": 0.112708,
+            "p90": 0.18578750000000002,
+            "p99": 0.8810641599999977,
+            "series": "monty-cold",
+            "mean": 0.15371086,
+            "aggregate_p99": 1.447708,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 0.5
+          },
+          {
+            "p1": 0.09420384,
+            "p10": 0.0963744,
+            "median": 0.1061875,
+            "p90": 0.1362039,
+            "p99": 0.15362773999999996,
+            "series": "monty-warm",
+            "mean": 0.11200582,
+            "aggregate_p99": 0.160916,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 0.25
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / python3.11-cold + python3.11-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 21.67207634,
+            "p10": 22.1160964,
+            "median": 25.4321875,
+            "p90": 28.304242200000004,
+            "p99": 31.805030499999997,
+            "series": "python3.11-cold",
+            "mean": 25.36992158,
+            "aggregate_p99": 33.113208,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 60.0
+          },
+          {
+            "p1": 25.66297233,
+            "p10": 26.1758,
+            "median": 27.976875,
+            "p90": 29.448341399999997,
+            "p99": 30.05783534,
+            "series": "python3.11-warm",
+            "mean": 27.88873834,
+            "aggregate_p99": 30.451959,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 60.0
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / python3.15-cold + python3.15-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 21.97616241,
+            "p10": 22.167949699999998,
+            "median": 24.0318545,
+            "p90": 25.9091038,
+            "p99": 29.683723339999993,
+            "series": "python3.15-cold",
+            "mean": 24.2792092,
+            "aggregate_p99": 31.740417,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 60.0
+          },
+          {
+            "p1": 23.09668725,
+            "p10": 23.508125,
+            "median": 24.865812,
+            "p90": 26.2416664,
+            "p99": 26.378166,
+            "series": "python3.15-warm",
+            "mean": 24.84943574,
+            "aggregate_p99": 26.414916,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 60.0
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / process-cold + process-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 5.53816858,
+            "p10": 5.716061900000001,
+            "median": 6.0553545,
+            "p90": 7.1267666,
+            "p99": 8.981118749999993,
+            "series": "process-cold",
+            "mean": 6.257845,
+            "aggregate_p99": 10.656,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 8.0
+          },
+          {
+            "p1": 5.26450375,
+            "p10": 5.5376128,
+            "median": 6.0331045,
+            "p90": 6.9372753,
+            "p99": 7.850670339999999,
+            "series": "process-warm",
+            "mean": 6.18105676,
+            "aggregate_p99": 8.150959,
+            "floor": null,
+            "id": "20270102T195528Z-rand-m5",
+            "release": "benchmark-v0.11.0",
+            "time": "2027-01-02T19:55:28Z",
+            "status": "PASS",
+            "label": "0.11",
+            "ceiling": 8.0
+          }
+        ]
+      }
+    }
+  ],
+  "what_is_tested": "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; Median latency is compared with configured ceilings."
+}
