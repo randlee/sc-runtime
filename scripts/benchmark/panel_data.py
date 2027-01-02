@@ -272,6 +272,11 @@ def make_vars(kind, campaign, identity, timestamp, status, measurements, error="
     provenance, notes = pack_provenance(fields)
     return {
         "kind": kind,
+        **(
+            {"host_window": campaign["host_window"]}
+            if "host_window" in campaign
+            else {}
+        ),
         "release": release,
         "time": timestamp,
         "run": {
