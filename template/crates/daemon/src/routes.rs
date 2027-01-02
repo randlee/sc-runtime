@@ -20,7 +20,7 @@ pub(crate) fn ready_openapi() -> utoipa::openapi::OpenApi {
     ReadyApi::openapi()
 }
 
-#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+#[derive(Debug, serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
 struct ReadyBody {
     /// Whether the configured stores can answer queries.
     status: &'static str,

@@ -59,7 +59,7 @@ struct Counters {
 /// `status` is `"ok"` while this process is serving. It does not describe
 /// store or dependency readiness. The HTTP response is [`Envelope`]'s server
 /// conversion.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, ToSchema, schemars::JsonSchema)]
 struct HealthBody {
     status: &'static str,
 }
@@ -303,6 +303,16 @@ pub(crate) fn with_runtime_routes(
 #[derive(ToSchema)]
 #[schema(value_type = Value)]
 struct AnyData(());
+
+impl schemars::JsonSchema for AnyData {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("AnyData")
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        true.into()
+    }
+}
 
 fn declare_runtime_envelopes(api: &mut OpenApi) {
     use utoipa::openapi::{Ref, content::ContentBuilder, response::ResponseBuilder};

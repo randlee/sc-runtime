@@ -134,10 +134,10 @@ impl<T: serde_core::ser::Serialize> axum_core::response::into_response::IntoResp
 pub fn sc_command::Envelope<T>::into_response(self) -> axum_core::response::Response
 impl<T: serde_core::ser::Serialize> serde_core::ser::Serialize for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
-impl<T: utoipa::ToSchema> utoipa::ToSchema for sc_command::Envelope<T>
+impl<T: utoipa::ToSchema + schemars::JsonSchema> utoipa::ToSchema for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::name() -> alloc::borrow::Cow<'static, str>
 pub fn sc_command::Envelope<T>::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
-impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for sc_command::Envelope<T>
+impl<T: utoipa::ToSchema + schemars::JsonSchema> utoipa::__dev::ComposeSchema for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
 impl<T> core::convert::From<core::result::Result<T, sc_error::error::Error>> for sc_command::Envelope<T>
 pub fn sc_command::Envelope<T>::from(core::result::Result<T, sc_error::error::Error>) -> Self

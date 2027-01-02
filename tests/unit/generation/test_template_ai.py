@@ -85,11 +85,12 @@ class TemplateAiGenerationTests(unittest.TestCase):
         message = raised.exception.stdout + raised.exception.stderr
         self.assertIn("ai=true requires a database; db=none is unsupported", message)
 
-    def generate(self, fixture_name):
+    def generate(self, fixture_name, overrides=None):
         generator = driver()
         answers = generator.validate(
             generator.load_schema(ROOT),
-            generator.load_json(ROOT / "wizard" / "fixtures" / fixture_name),
+            generator.load_json(ROOT / "wizard" / "fixtures" / fixture_name)
+            | (overrides or {}),
         )
         self.render(answers)
         # A newly rendered workspace has no lockfile. Resolve once before
@@ -350,7 +351,7 @@ class TemplateAiGenerationTests(unittest.TestCase):
         self.check_generated_project(app, ai=False)
 
     def test_with_ai_includes_the_panel_store_and_operation_routes(self):
-        app = self.generate("sqlite-ai.json")
+        app = self.generate("sqlite-ai.json", {"cron": True})
         daemon_manifest = (app / "crates/daemon/Cargo.toml").read_text()
         workspace_manifest = (app / "Cargo.toml").read_text()
         package = json.loads((app / "ui/package.json").read_text())
@@ -375,6 +376,35 @@ class TemplateAiGenerationTests(unittest.TestCase):
             (daemon / "ai.rs").read_text(),
         )
         self.check_generated_project(app, ai=True)
+        self.command(
+            "cargo",
+            "test",
+            "--locked",
+            "-p",
+            "widget-app-daemon",
+            "--test",
+            "api_snapshots",
+            "no_empty_descriptions",
+            "--",
+            "--exact",
+        )
+        openapi = json.loads((app / "api/openapi.json").read_text())
+        components = openapi["components"]["schemas"]
+        response_components = []
+        for path, item_name in [
+            ("/ops/ai.profiles", "ProfileView"),
+            ("/ops/system.doctor", "Finding"),
+            ("/ops/cron.list", "CronSchedule"),
+        ]:
+            envelope = openapi["paths"][path]["post"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]["$ref"].rsplit("/", 1)[-1]
+            self.assertIn(item_name, envelope)
+            self.assertTrue(envelope.startswith("Envelope_Vec_"), envelope)
+            success = envelope.replace("Envelope_", "EnvelopeSuccess_", 1)
+            self.assertIn(success, components)
+            response_components.append(success)
+        self.assertEqual(len(set(response_components)), 3)
 
 
 if __name__ == "__main__":

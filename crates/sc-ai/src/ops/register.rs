@@ -10,11 +10,6 @@ impl<S: AiStore> Ai<S> {
     }
 }
 
-/// Configured AI profiles available for new sessions.
-#[derive(serde::Serialize, utoipa::ToSchema, schemars::JsonSchema)]
-#[serde(transparent)]
-struct AiProfiles(Vec<ProfileView>);
-
 macro_rules! ai_operations {
     ($bind:ident) => {
         $bind!(
@@ -61,9 +56,9 @@ macro_rules! ai_operations {
             AI_PROFILES,
             ReadOnly,
             ListProfiles,
-            AiProfiles,
+            Vec<ProfileView>,
             list_profiles,
-            AiProfiles
+            std::convert::identity
         );
     };
 }
