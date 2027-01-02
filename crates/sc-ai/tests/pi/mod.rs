@@ -1,3 +1,7 @@
+//! Fixtures are real pi_agent_rust 0.9.0 RPC output; the upstream model was scripted via a
+//! local endpoint. No live model was used. Each JSONL file has a provenance header followed by
+//! captured stdout frames; the fake child replays them with deterministic stdin coordination.
+
 use super::*;
 use crate::{
     AiSessionHandle, ApprovalKind, ApprovalResolution, BackendEvent, BackendName, Decision,

@@ -1,4 +1,4 @@
-> Hardening STEP3-R2: approval kinds follow D43; Claude Auto is bypassPermissions (D35); version from init (D34); pi fixtures are recorded from the real binary (o-9); the pi session directory is created by the first start_run spawn, open does no I/O.
+> Hardening STEP3-R2: approval kinds follow D43; Claude Auto is bypassPermissions (D35); version from init (D34); pi fixtures are recorded from the real binary against a scripted local model (o-9; no live model); the pi session directory is created by the first start_run spawn, open does no I/O.
 
 # Phase O wave 2 design: Claude Code, pi and Codex approval mode
 
@@ -69,19 +69,14 @@ Minimum version evidence (CHANGELOG at `raw.githubusercontent.com/anthropics/cla
 permissive fallback 2.1.323, `--permission-prompt-tool` fixes 2.1.206 and 2.1.285.
 Only 2.1.358 was run. `MIN_CLAUDE_VERSION` is 2.1.358 (D31 C6 ruling; 2.1.323 was changelog-derived and is superseded).
 
-### 1.2 pi / pi_agent_rust: the binary is NOT installed
+### 1.2 pi / pi_agent_rust: RPC capture provenance
 
-```
-$ which pi
-pi not found
-$ pi --version
-zsh: command not found: pi
-```
-
-I did not install it (the installer is `curl | bash`; a source build is heavy). Nothing below is
-live-verified. Every pi fact comes from the published crate `pi_agent_rust` 0.9.0 (crates.io latest,
-released 2026-11-21), files `src/rpc.rs`, `approval.rs`, `ask.rs`, `agent.rs`, `model.rs`, `cli.rs`,
-`main.rs`, `CHANGELOG.md`. The pi fixture in this design is labelled source-derived.
+The initial design was derived from the published `pi_agent_rust` 0.9.0 source. For o-9,
+`cargo +nightly install --locked --version 0.9.0 --root /private/tmp/runt-pi-090 pi_agent_rust`
+installed the binary; `pi --version` reported `pi 0.9.0`. The committed fixtures contain its real
+RPC output with an OpenAI-compatible model scripted through a local endpoint. No live model was used.
+The source-based details below come from `src/rpc.rs`, `approval.rs`, `ask.rs`, `agent.rs`,
+`model.rs`, `cli.rs`, `main.rs`, and `CHANGELOG.md` of version 0.9.0.
 
 | Fact (source 0.9.0) | Detail |
 |---|---|
@@ -100,7 +95,7 @@ Approval prompt in RPC mode (D8 answer: pi RPC does expose one, so Ask is suppor
 `ask_request` event:
 
 ```json
-{"type":"ask_request","id":"<id>","questions":[{"id":"approval:<uuid>","question":"Allow the `<tool>` tool to run?\n<preview>","header":"approval","options":[{"label":"Allow","description":"Run this tool call"},{"label":"Deny","description":"Reject this tool call"}],"multi":false}],"timeoutMs":60000}
+{"type":"ask_request","id":"<id>","questions":[{"id":"approval:<uuid>","question":"Allow the `<tool>` tool to run?\n<preview>","header":"approval","options":[{"label":"Allow","description":"Run this tool call"},{"label":"Deny","description":"Reject this tool call"}],"multi":false}],"timeoutMs":300000}
 ```
 
 The preview is `$ <command>` for bash-style calls, else pretty JSON cut at 700 characters. Reply:
@@ -109,9 +104,9 @@ The preview is `$ <command>` for bash-style calls, else pretty JSON cut at 700 c
 dismisses. An `ask_request_cancelled{id}` event exists. Approval cards shipped in v0.5.0 (changelog
 gh #196 and #198).
 
-Unverified for pi: all live behaviour; workspace-trust prompts in RPC; that `--session` with a
-missing file works together with `--mode rpc`; the exact tool names in the approval text; that
-source-derived frames match a real binary.
+The capture exercised RPC state, prompt, text, bash tool start/end, approval allow/deny, abort,
+and a new session file in RPC mode. A live model, workspace-trust prompts, and approval text for
+tools other than bash remain unverified.
 
 ### 1.3 Codex CLI 0.180.0
 
@@ -343,7 +338,7 @@ crates/sc-ai/src/pi/
   state.rs parse_get_state, parse_version               (designed)
   child.rs the only spawn_session caller
   actor.rs actor
-crates/sc-ai/tests/pi/  mod.rs  child.py  fixtures/ask-allow.jsonl (source-derived)
+crates/sc-ai/tests/pi/  mod.rs  child.py  fixtures/{allow,deny,abort,large}.jsonl (recorded RPC)
 ```
 
 ### 4.2 Pub items
@@ -397,7 +392,7 @@ resumed sessions (pi creates a missing file). Ask maps to `always-ask`, Auto to 
    failure or a `{"type":"error"}` frame returns `BACKEND_UNAVAILABLE("pi")`.
 8. Unexpected exit with no `agent_end`: `Unknown`.
 
-### 4.5 Mapping table (source-derived, not live)
+### 4.5 Mapping table (source-derived design; recorded RPC cases replayed)
 
 | pi frame | Result |
 |---|---|
@@ -421,13 +416,12 @@ A stop reason of `error` on the last message with no `error` field is not handle
 
 ### 4.6 Tests
 
-Pure replay of `fixtures/ask-allow.jsonl` (prototyped, 3 tests). The fixture is source-derived,
-hand written from the 0.9.0 structs, and labelled as such in its test module header; it is not a
-recording. The fake child (`tests/pi/child.py`, designed) asserts argv, answers `get_state` and
-`--version`, blocks on the `prompt`, `ask_response` and `abort` lines, and scripts frames. If a real
-pi becomes available, `tests/pi/fixtures` must be replaced by a recording (REQ-AI-0041 wants
-recorded transcripts), and until then REQ-AI-0041's recorded-transcript obligation is met for
-pi only in part.
+The `fixtures/{allow,deny,abort,large}.jsonl` files contain real pi_agent_rust 0.9.0 RPC
+output. The upstream model was scripted via a local endpoint; no live model was used. Each file
+starts with a provenance header followed by the captured RPC frames. The fake child
+(`tests/pi/child.py`) replays those frames and coordinates on stdin for `prompt`, `ask_response`,
+and `abort`; it also checks argv and supplies version responses. Tests cover state, text, tool
+start/end and truncation, allow/deny, Auto approval, session reuse, and interruption.
 
 ## 5. Track ai-codex-mode (REQ-AI-0036, 0037)
 
@@ -489,10 +483,10 @@ fn approval_params(mode: PermissionMode, params: &mut serde_json::Value) {
 
 ## 8. Unverified
 
-- All live pi behaviour (binary missing; facts from crate 0.9.0 source); pi fixture is not a recording.
+- pi against a live upstream model, workspace-trust prompts, and approval text for tools other than bash.
 - Claude on any version other than 2.1.358; the 2.1.323 minimum.
 - `api_retry` `authentication_failed` (docs only).
 - Codex on any version other than 0.180.0.
 - `bypassPermissions`; Windows behaviour of terminate and auth.
-- The fake-child tests and all four actors and `check()` functions (designed, not built).
+- The status of non-pi fake-child tests, actors and `check()` functions should be checked against their tracks.
 - Claude `--permission-mode default` behaviour on user settings other than this machine's.
