@@ -65,8 +65,8 @@ impl Wire {
             .await?;
         let found = initialized["userAgent"]
             .as_str()
-            .and_then(|agent| agent.rsplit_once('/'))
-            .and_then(|(_, suffix)| suffix.split_whitespace().next())
+            .and_then(|agent| agent.split_whitespace().next())
+            .and_then(|client| client.split_once('/').map(|(_, version)| version))
             .unwrap_or_default();
         crate::version::check(found, MIN_CODEX_VERSION).map_err(|e| e.error("codex"))?;
         self.send(json!({"method":"initialized"})).await?;
