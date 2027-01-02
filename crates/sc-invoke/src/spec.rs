@@ -310,6 +310,71 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    mod tree {
+        include!("../tests/support/tree.rs");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn execute_with_timeout_kills_a_ready_child_and_grandchild() {
+        use std::sync::{Mutex, OnceLock};
+        use tokio::sync::oneshot;
+
+        struct Controlled {
+            timeout: OnceLock<Duration>,
+            expiry: Mutex<Option<oneshot::Receiver<()>>>,
+        }
+
+        impl Supervisor for Controlled {
+            async fn supervise(
+                &self,
+                spec: &ChildSpec<'_>,
+                timeout: Duration,
+                _cancel: CancellationToken,
+            ) -> std::io::Result<crate::process::Captured> {
+                self.timeout.set(timeout).unwrap();
+                let expiry = self.expiry.lock().unwrap().take().unwrap();
+                supervise(spec, async {
+                    expiry.await.unwrap();
+                    StopReason::TimedOut
+                })
+                .await
+            }
+        }
+
+        let _guard = hexide_testing::HangGuard::new();
+        let (expire, expiry) = oneshot::channel();
+        let timeout = Duration::from_millis(1);
+        let tree = tree::start(timeout, |job| {
+            tokio::spawn(async move {
+                let supervisor = Controlled {
+                    timeout: OnceLock::new(),
+                    expiry: Mutex::new(Some(expiry)),
+                };
+                let result = execute_with(
+                    &job,
+                    process(&job.spec).unwrap(),
+                    &Value::Null,
+                    &Env::new(),
+                    CancellationToken::new(),
+                    &supervisor,
+                )
+                .await;
+                assert_eq!(supervisor.timeout.get(), Some(&job.timeout));
+                result
+            })
+        })
+        .await;
+        expire.send(()).unwrap();
+        assert_eq!(
+            tree.task.await.unwrap().unwrap_err().code(),
+            codes::TIMED_OUT
+        );
+        tree::streams_closed(tree.streams).await;
+        assert!(!tree::exists(tree.child));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn timeout_checkpoint_and_cancel_have_controlled_inputs() {
         let cancel = CancellationToken::new();
