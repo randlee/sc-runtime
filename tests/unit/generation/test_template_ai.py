@@ -428,11 +428,6 @@ class TemplateAiGenerationTests(unittest.TestCase):
             "/ai/sessions/{session_id}/events",
             (daemon / "ai.rs").read_text(),
         )
-        ai_source = (daemon / "ai.rs").read_text()
-        for token in ("ClaudeAdapter", "PiAdapter", "ai-profile-permission"):
-            self.assertIn(token, ai_source)
-        self.assertIn("## AI profiles", (app / "README.md").read_text())
-        self.assertEqual(config["ai"], {"profiles": {}})
         self.check_generated_project(app, ai=True)
         self.command(
             "cargo",

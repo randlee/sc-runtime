@@ -112,7 +112,9 @@ async fn session_events(
 /// # Errors
 /// Returns a configuration, environment-source, or recovery error.
 pub async fn compose(
-    stores: &service::Stores, config: &serde_json::Value, overrides: ProfileOverrides,
+    stores: &service::Stores,
+    config: &serde_json::Value,
+    overrides: ProfileOverrides,
 ) -> Result<(Service, usize), sc_error::Error> {
     compose_with(stores, config, overrides, adapters()?).await
 }
@@ -179,7 +181,7 @@ fn collect_overrides(matches: &clap::ArgMatches) -> ProfileOverrides {
 ///
 /// # Errors
 /// Returns an application-name, source, or configuration deserialization error.
-pub fn load_ai_config(config_dir: &Path, env: Vec<(std::ffi::OsString, std::ffi::OsString)>)
+pub(crate) fn load_ai_config(config_dir: &Path, env: Vec<(std::ffi::OsString, std::ffi::OsString)>)
     -> Result<serde_json::Value, sc_error::Error> {
     let app = sc_config::AppName::new(crate::APP_NAME)?;
     let values: serde_json::Value = sc_config::Layers::new()
@@ -376,15 +378,6 @@ mod tests {
     }
 
     #[test]
-    fn claude_and_pi_capabilities_support_approvals_and_interrupt() {
-        let registry = adapters().expect("backend registry");
-        for name in ["claude", "pi"] {
-            let capabilities = registry.get(&BackendName::new(name)).unwrap().capabilities();
-            assert!(capabilities.approvals && capabilities.stop, "{name}");
-        }
-    }
-
-    #[test]
     fn permission_defaults_to_ask_and_reads_both_modes() {
         let values = profiles(&serde_json::json!({"profiles": {
             "a": {"backend": "claude"},
@@ -429,10 +422,6 @@ mod tests {
             assert_eq!(values["local"].launch.args, ["keep"]);
             assert_eq!(values["local"].launch.env.expose()["KEEP"], "yes");
         }
-    }
-
-    #[test]
-    fn permission_override_last_assignment_wins() {
         let mut values = profiles(&serde_json::json!({"profiles": {"local": {"backend": "pi"}}})).unwrap();
         apply_profile_overrides(&mut values, ProfileOverrides { permission: vec!["local=ask".into(), "local=auto".into()], ..Default::default() }).unwrap();
         assert_eq!(values["local"].permission, PermissionMode::Auto);

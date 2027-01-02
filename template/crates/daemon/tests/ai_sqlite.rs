@@ -24,7 +24,6 @@ async fn extension_registers_profile_count_and_actual_config_directory() {
 #[cfg(feature = "ai")]
 #[tokio::test]
 async fn permission_override_reaches_new_and_resumed_adapter_bindings() {
-    use futures_util::StreamExt;
     let _guard = hexide_testing::HangGuard::new();
     for override_mode in [Some("ask"), None] {
         let root = tempfile::tempdir().unwrap();
@@ -43,13 +42,7 @@ async fn permission_override_reaches_new_and_resumed_adapter_bindings() {
         let mut sessions = Vec::new();
         for name in ["local", "other"] {
             let session = ai.create(sc_ai::CreateRequest { request_id: sc_ai::RequestId::new(format!("create-{name}")), profile: name.into(), title: None }).await.unwrap();
-            let response = ai.send(sc_ai::SendRequest { request_id: sc_ai::RequestId::new(format!("send-{name}")), session_id: session.session_id, text: "first".into() }).await.unwrap();
-            let events = ai.event_stream(session.session_id, response.accepted_seq, tokio_util::sync::CancellationToken::new());
-            futures_util::pin_mut!(events);
-            loop {
-                let event = events.next().await.expect("committed terminal event").unwrap();
-                if matches!(event.payload, sc_ai::EventPayload::RunFinished { .. }) { break; }
-            }
+            send_and_finish(&ai, session.session_id, &format!("send-{name}"), "first").await;
             sessions.push(session.session_id);
         }
         let expected = if override_mode.is_some() { sc_ai::PermissionMode::Ask } else { sc_ai::PermissionMode::Auto };
@@ -57,13 +50,7 @@ async fn permission_override_reaches_new_and_resumed_adapter_bindings() {
         assert_eq!(fixture.bindings()[1].profile.permission, sc_ai::PermissionMode::Ask);
         drop(ai);
         let (resumed, _) = daemon::ai::compose_with(&stores, &config, overrides(), registry()).await.unwrap();
-        let response = resumed.send(sc_ai::SendRequest { request_id: sc_ai::RequestId::new("resumed-send"), session_id: sessions[0], text: "resumed".into() }).await.unwrap();
-        let events = resumed.event_stream(sessions[0], response.accepted_seq, tokio_util::sync::CancellationToken::new());
-        futures_util::pin_mut!(events);
-        loop {
-            let event = events.next().await.expect("committed terminal event").unwrap();
-            if matches!(event.payload, sc_ai::EventPayload::RunFinished { .. }) { break; }
-        }
+        send_and_finish(&resumed, sessions[0], "resumed-send", "resumed").await;
         let bindings = fixture.bindings();
         assert_eq!(bindings.len(), 3);
         assert_eq!(bindings[2].session_id, sessions[0]);
@@ -92,4 +79,21 @@ async fn claude_and_pi_profile_count_honours_doctor_skip() {
     assert!(findings.iter().any(|finding| finding.message == "2 AI profiles configured"));
     let skipped = doctors.run(sc_command::DoctorRequest { skip: vec!["ai".into(), "ai.profiles_configured".into()] }).await;
     assert!(!skipped.iter().any(|finding| finding.message.contains("AI profiles configured")));
+}
+
+#[cfg(feature = "ai")]
+async fn send_and_finish(ai: &daemon::ai::Service, session_id: sc_ai::SessionId, request_id: &str, text: &str) {
+    use futures_util::StreamExt;
+    let response = ai.send(sc_ai::SendRequest {
+        request_id: sc_ai::RequestId::new(request_id), session_id, text: text.into(),
+    }).await.unwrap();
+    let events = ai.event_stream(session_id, response.accepted_seq, tokio_util::sync::CancellationToken::new());
+    futures_util::pin_mut!(events);
+    loop {
+        let event = events.next().await.expect("committed terminal event").unwrap();
+        if let sc_ai::EventPayload::RunFinished { state, .. } = event.payload {
+            assert_eq!(state, sc_ai::RunState::Completed);
+            break;
+        }
+    }
 }

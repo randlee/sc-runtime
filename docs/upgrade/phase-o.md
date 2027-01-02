@@ -205,5 +205,4 @@ widget-app --json ai create --request-id demo-create-1 --profile claude
 Check that doctor reports each profile and that both profiles advertise
 `approvals: true`. If Claude is signed out, creation fails with
 `AI.CLAUDE_UNAUTHENTICATED` before any run starts. Sign in and try again
-with a fresh request ID. For recorded examples, see the release evidence
-file `phase-o-live-runs.md`.
+with a fresh request ID.
