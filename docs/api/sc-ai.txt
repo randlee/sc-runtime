@@ -416,6 +416,11 @@ pub struct sc_ai::Opened
 pub sc_ai::Opened::handle: alloc::boxed::Box<dyn sc_ai::AiSessionHandle>
 pub sc_ai::Opened::native_ref: core::option::Option<alloc::string::String>
 pub struct sc_ai::PiAdapter
+impl sc_ai::AiAdapter for sc_ai::PiAdapter
+pub fn sc_ai::PiAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::PiAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn sc_ai::PiAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::PiAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_ai::Profile
 pub sc_ai::Profile::backend: sc_ai::BackendName
 pub sc_ai::Profile::launch: sc_invoke::session::LaunchSpec
@@ -572,6 +577,7 @@ pub const sc_ai::EVENT_VERSION: u32
 pub const sc_ai::MAX_PAGE: u32
 pub const sc_ai::MAX_TEXT_BYTES: usize
 pub const sc_ai::MIN_CLAUDE_VERSION: (u32, u32, u32)
+pub const sc_ai::MIN_PI_VERSION: (u32, u32, u32)
 pub const sc_ai::MYSQL_SCHEMA: &str
 pub const sc_ai::POSTGRES_SCHEMA: &str
 pub const sc_ai::SQLITE_SCHEMA: &str
@@ -600,6 +606,11 @@ pub fn sc_ai::OllamaAdapter::capabilities(&self) -> sc_ai::Capabilities
 pub fn sc_ai::OllamaAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub fn sc_ai::OllamaAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn sc_ai::OllamaAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
+impl sc_ai::AiAdapter for sc_ai::PiAdapter
+pub fn sc_ai::PiAdapter::capabilities(&self) -> sc_ai::Capabilities
+pub fn sc_ai::PiAdapter::check<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_ai::Profile, &'life2 sc_invoke::Env) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn sc_ai::PiAdapter::open<'life0, 'async_trait>(&'life0 self, sc_ai::SessionBinding) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_ai::Opened, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_ai::PiAdapter::validate_profile(&self, &sc_ai::Profile) -> core::result::Result<(), sc_error::error::Error>
 pub trait sc_ai::AiHost: core::marker::Send + core::marker::Sync
 pub fn sc_ai::AiHost::new_token(&self) -> sc_ai::DecisionToken
 pub fn sc_ai::AiHost::now_ms(&self) -> i64
