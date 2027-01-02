@@ -19,16 +19,8 @@ fn unavailable() -> Error {
 }
 
 fn launch(profile: &Profile) -> Result<sc_invoke::LaunchSpec, Error> {
-    let cwd = profile
-        .effective_cwd()
-        .filter(|p| p.is_absolute() && p.is_dir())
-        .ok_or_else(|| {
-            sc_invoke::codes::invalid_spec("Codex cwd must be an absolute existing directory")
-        })?;
-    let mut launch = profile.launch.clone();
-    launch.cwd = Some(cwd.to_owned());
-    if launch.program.is_none() {
-        launch.program = Some("codex".into());
+    let mut launch = profile.launch_spec("codex")?;
+    if profile.launch.program.is_none() {
         launch.args.insert(0, "app-server".into());
     }
     Ok(launch)

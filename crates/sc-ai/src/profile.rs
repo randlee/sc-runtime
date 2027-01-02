@@ -31,7 +31,27 @@ pub struct Profile {
     #[serde(default)]
     pub permission: PermissionMode,
 }
+
+/// Maximum RPC line for adapters that receive large tool results.
+pub(crate) const LINE_LIMIT: usize = 8 * 1024 * 1024;
+
 impl Profile {
+    pub(crate) fn launch_spec(
+        &self,
+        program: &str,
+    ) -> Result<sc_invoke::LaunchSpec, sc_error::Error> {
+        let cwd = self
+            .effective_cwd()
+            .unwrap_or_else(|| std::path::Path::new(""));
+        if !cwd.is_absolute() || !cwd.is_dir() {
+            return Err(crate::error::workspace_refused(cwd.display()));
+        }
+        let mut spec = self.launch.clone();
+        spec.cwd = Some(cwd.to_owned());
+        spec.program.get_or_insert_with(|| program.into());
+        Ok(spec)
+    }
+
     pub(crate) fn effective_cwd(&self) -> Option<&std::path::Path> {
         let workspace = self.workspace.as_deref().map(std::path::Path::new);
         self.launch.cwd.as_deref().or(workspace)

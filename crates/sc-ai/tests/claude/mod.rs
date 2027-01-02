@@ -3,7 +3,7 @@
 use crate::claude::argv::{SessionFlag, spawn_args};
 use crate::claude::{
     MIN_CLAUDE_VERSION,
-    auth::{AuthState, parse_auth_status, parse_version, version_at_least},
+    auth::{AuthState, parse_auth_status},
     map::{Mapper, Step, user_message},
 };
 use crate::{
@@ -35,7 +35,7 @@ fn events(steps: Vec<Step>) -> Vec<BackendEvent> {
         .into_iter()
         .filter_map(|s| match s {
             Step::Event(e) => Some(e),
-            Step::InitAccepted | Step::InitRejectedVersion { .. } | Step::InitRejectedMode => None,
+            Step::InitAccepted | Step::InitRejectedVersion(_) | Step::InitRejectedMode => None,
             Step::RetryAsNew => None,
             Step::Send(_) => None,
         })
@@ -207,9 +207,10 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
         } else {
             assert_eq!(
                 steps,
-                [Step::InitRejectedVersion {
+                [Step::InitRejectedVersion(crate::version::Unsupported {
+                    minimum: MIN_CLAUDE_VERSION,
                     found: version.into()
-                }]
+                })]
             );
         }
     }
@@ -221,9 +222,10 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
         let mut mapper = Mapper::new(PermissionMode::Ask);
         assert_eq!(
             mapper.line(&parse(init)),
-            [Step::InitRejectedVersion {
+            [Step::InitRejectedVersion(crate::version::Unsupported {
+                minimum: MIN_CLAUDE_VERSION,
                 found: "unknown".into()
-            }]
+            })]
         );
     }
 }
@@ -264,10 +266,13 @@ fn auth_and_version_parsers_classify_cli_values() {
         parse_auth_status("not-json", Some(0)),
         AuthState::Unreadable
     );
-    assert_eq!(parse_version("2.1.358 (Claude Code)"), Some((2, 1, 358)));
-    assert_eq!(parse_version("not-version"), None);
-    assert!(version_at_least((2, 1, 358), MIN_CLAUDE_VERSION));
-    assert!(!version_at_least((2, 1, 357), MIN_CLAUDE_VERSION));
+    assert_eq!(
+        crate::version::parse("2.1.358 (Claude Code)"),
+        Some((2, 1, 358))
+    );
+    assert_eq!(crate::version::parse("not-version"), None);
+    assert!(crate::version::check("2.1.358", MIN_CLAUDE_VERSION).is_ok());
+    assert!(crate::version::check("2.1.357", MIN_CLAUDE_VERSION).is_err());
 }
 
 #[test]

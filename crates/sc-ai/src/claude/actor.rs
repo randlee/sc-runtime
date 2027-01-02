@@ -284,14 +284,8 @@ impl Actor {
                         let _ = reply.send(Ok(()));
                     }
                 }
-                Step::InitRejectedVersion { found } => {
-                    let minimum = super::MIN_CLAUDE_VERSION;
-                    let error = crate::error::backend_version_unsupported(
-                        "claude",
-                        format!("{}.{}.{}", minimum.0, minimum.1, minimum.2),
-                        found,
-                    );
-                    self.reject_start(error).await?;
+                Step::InitRejectedVersion(version) => {
+                    self.reject_start(version.error("claude")).await?;
                 }
                 Step::InitRejectedMode => {
                     self.reject_start(super::unavailable()).await?;

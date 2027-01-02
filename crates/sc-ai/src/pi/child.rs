@@ -1,30 +1,15 @@
 use super::{argv, state, unavailable};
 use crate::{PermissionMode, Profile};
 use sc_error::Error;
-use sc_invoke::{Env, LaunchSpec, Session, SessionExit, SessionOptions};
+use sc_invoke::{Env, Session, SessionExit, SessionOptions};
 use tokio_util::sync::CancellationToken;
 
 fn failed(error: Error) -> Error {
     unavailable().with_source(error)
 }
 
-pub(super) fn launch(profile: &Profile) -> Result<LaunchSpec, Error> {
-    let cwd = profile
-        .effective_cwd()
-        .filter(|p| p.is_absolute() && p.is_dir())
-        .ok_or_else(|| {
-            sc_invoke::codes::invalid_spec("pi cwd must be an absolute existing directory")
-        })?;
-    let mut launch = profile.launch.clone();
-    launch.cwd = Some(cwd.to_owned());
-    if launch.program.is_none() {
-        launch.program = Some("pi".into());
-    }
-    Ok(launch)
-}
-
 pub(super) async fn check(profile: &Profile, env: &Env) -> Result<(), Error> {
-    let mut spec = launch(profile)?;
+    let mut spec = profile.launch_spec("pi")?;
     spec.args.push("--version".into());
     let mut process = sc_invoke::spawn_session(&spec, env.clone(), CancellationToken::new())
         .await
@@ -39,14 +24,14 @@ pub(super) async fn check(profile: &Profile, env: &Env) -> Result<(), Error> {
         return Err(unavailable());
     }
     state::version(&first)?;
-    let mut spec = launch(profile)?;
+    let mut spec = profile.launch_spec("pi")?;
     spec.args
         .extend(["--mode".into(), "rpc".into(), "--no-session".into()]);
     let mut process = sc_invoke::spawn_session_with(
         &spec,
         env.clone(),
         CancellationToken::new(),
-        SessionOptions::new().with_line_limit(8 * 1024 * 1024),
+        SessionOptions::new().with_line_limit(crate::profile::LINE_LIMIT),
     )
     .await
     .map_err(failed)?;
@@ -80,7 +65,7 @@ pub(super) async fn spawn(
     mode: PermissionMode,
     cancel: CancellationToken,
 ) -> Result<Session, Error> {
-    let mut spec = launch(profile)?;
+    let mut spec = profile.launch_spec("pi")?;
     let dir = spec
         .cwd
         .as_ref()
@@ -99,7 +84,7 @@ pub(super) async fn spawn(
         &spec,
         env,
         cancel,
-        SessionOptions::new().with_line_limit(8 * 1024 * 1024),
+        SessionOptions::new().with_line_limit(crate::profile::LINE_LIMIT),
     )
     .await
     .map_err(failed)

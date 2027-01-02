@@ -3,8 +3,6 @@ use sc_error::Error;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-const CLAUDE_LINE_LIMIT: usize = 8 * 1024 * 1024;
-
 pub(super) struct Child {
     session: sc_invoke::Session,
 }
@@ -19,7 +17,7 @@ impl Child {
             spec,
             env,
             cancel,
-            sc_invoke::SessionOptions::new().with_line_limit(CLAUDE_LINE_LIMIT),
+            sc_invoke::SessionOptions::new().with_line_limit(crate::profile::LINE_LIMIT),
         )
         .await?;
         Ok(Self { session })

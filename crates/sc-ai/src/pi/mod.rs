@@ -37,7 +37,7 @@ fn valid_ref(id: &str) -> bool {
 #[async_trait]
 impl AiAdapter for PiAdapter {
     fn validate_profile(&self, profile: &Profile) -> Result<(), Error> {
-        child::launch(profile).map(|_| ())
+        profile.launch_spec("pi").map(|_| ())
     }
     fn capabilities(&self) -> Capabilities {
         Capabilities {

@@ -232,3 +232,31 @@ async fn abort_is_terminal_once_even_when_child_ignores_it() {
         session.handle.close().await.unwrap();
     }
 }
+
+#[test]
+fn idle_asks_are_dismissed_and_agent_end_is_distinct() {
+    use super::map::{Mapper, Step};
+    let transcript = include_str!("fixtures/allow.jsonl");
+    let ask = transcript
+        .lines()
+        .find(|line| line.contains(r#""type":"ask_request""#))
+        .unwrap();
+    let request: serde_json::Value = serde_json::from_str(ask).unwrap();
+    let dismissed = serde_json::json!({
+        "type": "ask_response", "requestId": request["id"], "dismissed": true
+    })
+    .to_string();
+    let mut mapper = Mapper::new(PermissionMode::Ask);
+    assert_eq!(mapper.line(ask, false), [Step::Reply(dismissed.clone())]);
+    assert!(mapper.dismiss_all().is_empty());
+    assert!(matches!(
+        mapper.line(ask, true).as_slice(),
+        [Step::Event(BackendEvent::ApprovalRequested { .. })]
+    ));
+    assert_eq!(mapper.dismiss_all(), [dismissed]);
+    let end = transcript.lines().next_back().unwrap();
+    assert_eq!(
+        mapper.line(end, false),
+        [Step::AgentEnd(RunOutcome::Completed)]
+    );
+}

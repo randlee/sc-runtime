@@ -12,7 +12,7 @@ pub(crate) enum Step {
     /// The child accepted the configured mode and minimum version.
     InitAccepted,
     /// The init line reported an unsupported Claude Code version.
-    InitRejectedVersion { found: String },
+    InitRejectedVersion(crate::version::Unsupported),
     /// The init line reported a different permission mode.
     InitRejectedMode,
     /// Emit to the run's sink.
@@ -80,19 +80,9 @@ impl Mapper {
                 if v["permissionMode"].as_str() != Some(want) {
                     return vec![Step::InitRejectedMode];
                 }
-                let raw_found = v["claude_code_version"].as_str().unwrap_or("unknown");
-                let parsed = super::auth::parse_version(raw_found);
-                let found = if parsed.is_some() {
-                    raw_found
-                } else {
-                    "unknown"
-                };
-                if !parsed.is_some_and(|version| {
-                    super::auth::version_at_least(version, super::MIN_CLAUDE_VERSION)
-                }) {
-                    return vec![Step::InitRejectedVersion {
-                        found: found.to_owned(),
-                    }];
+                let raw = v["claude_code_version"].as_str().unwrap_or_default();
+                if let Err(version) = crate::version::check(raw, super::MIN_CLAUDE_VERSION) {
+                    return vec![Step::InitRejectedVersion(version)];
                 }
                 if self.init_seen {
                     Vec::new()
