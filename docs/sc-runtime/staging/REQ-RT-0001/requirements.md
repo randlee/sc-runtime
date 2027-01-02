@@ -1,14 +1,14 @@
 ## REQ-RT-0001: `DaemonBuilder` call sequence and terminal run methods
 
 **Status:** Active  
-**Version:** 1.2.0
+**Version:** 1.2.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27
+**Last Updated:** 2027-01-01
 **Owner:** Rand Lee  
 
 ### Requirement Statement
 
-The crate `sc-runtime` (`crates/sc-runtime`) exposes this builder (consuming typestate, [ADR-RT-0001](../../architecture.md)). The public methods of `DaemonBuilder` are the eight listed by [NFR-RT-0001](../../requirements.md). The table below is a summary of [REQ-RT-0007](../REQ-RT-0007/requirements.md), [REQ-RT-0009](../REQ-RT-0009/requirements.md) and [REQ-RT-0021](../REQ-RT-0021/requirements.md).
+The crate `sc-runtime` (`crates/sc-runtime`) exposes this builder (consuming typestate, [ADR-RT-0001](../../architecture.md)). The public methods of `DaemonBuilder` are those listed by [NFR-RT-0001](../../requirements.md). The table below is a summary of [REQ-RT-0007](../REQ-RT-0007/requirements.md), [REQ-RT-0009](../REQ-RT-0009/requirements.md) and [REQ-RT-0021](../REQ-RT-0021/requirements.md).
 
 | Call | Argument | Required |
 |---|---|---|

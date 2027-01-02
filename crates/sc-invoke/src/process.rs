@@ -6,11 +6,11 @@ pub(crate) enum StopReason {
     TimedOut,
     Cancelled,
 }
-#[cfg(windows)]
-use process_wrap::tokio::JobObject;
 #[cfg(unix)]
 use process_wrap::tokio::ProcessGroup;
 use process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop};
+#[cfg(windows)]
+use process_wrap::tokio::{CreationFlags, JobObject};
 use std::{
     ffi::OsString,
     future::Future,
@@ -44,6 +44,24 @@ impl Tree {
         self.session = true;
         self
     }
+    /// Graceful stop for a session: SIGTERM to the process group on Unix.
+    /// A group that no longer exists is not an error.
+    #[cfg(unix)]
+    pub(crate) fn terminate_group(&self) -> io::Result<()> {
+        match self.child.signal(libc::SIGTERM) {
+            Err(error) if missing_group(&error) => Ok(()),
+            other => other,
+        }
+    }
+    /// Graceful stop for a session: CTRL_BREAK_EVENT to the child's process group on Windows.
+    #[cfg(windows)]
+    pub(crate) fn terminate_group(&self) -> io::Result<()> {
+        let pid = self
+            .child
+            .id()
+            .ok_or_else(|| io::Error::other("child already reaped"))?;
+        ctrl_break(pid)
+    }
     pub(crate) fn finish(&mut self) {
         let _ = self.child.start_kill();
         self.reaped = true;
@@ -66,6 +84,18 @@ impl Drop for Tree {
             }
         }
     }
+}
+/// The one FFI call in this crate; everything else stays safe Rust.
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "GenerateConsoleCtrlEvent is an unsafe FFI binding with integer arguments only"
+)]
+fn ctrl_break(process_group: u32) -> io::Result<()> {
+    use windows::Win32::System::Console::{CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent};
+    // SAFETY: this FFI function accepts only integer event and process-group identifiers;
+    // it neither reads nor writes memory, and the child PID identifies its new group.
+    unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, process_group) }.map_err(io::Error::from)
 }
 pub(crate) async fn supervise(
     spec: &ChildSpec<'_>,
@@ -121,6 +151,14 @@ pub(crate) async fn supervise(
     }
 }
 pub(crate) fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
+    spawn_tree_mode(spec, false)
+}
+
+pub(crate) fn spawn_session_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
+    spawn_tree_mode(spec, true)
+}
+
+fn spawn_tree_mode(spec: &ChildSpec<'_>, session: bool) -> io::Result<Tree> {
     let mut command = CommandWrap::with_new(spec.program, |command| {
         command
             .args(&spec.args)
@@ -131,11 +169,20 @@ pub(crate) fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
             .env_clear()
             .envs(spec.env);
     });
+    #[cfg(not(windows))]
+    let _ = session;
     command.wrap(KillOnDrop);
     #[cfg(unix)]
     command.wrap(ProcessGroup::leader());
     #[cfg(windows)]
-    command.wrap(JobObject);
+    {
+        // The child leads a new process group so CTRL_BREAK_EVENT can address it
+        // alone; the job object still contains and kills the whole tree.
+        if let Some(flags) = session_creation_flags(session) {
+            command.wrap(flags);
+        }
+        command.wrap(JobObject);
+    }
     Ok(Tree {
         child: command.spawn()?,
         reaped: false,
@@ -143,6 +190,24 @@ pub(crate) fn spawn_tree(spec: &ChildSpec<'_>) -> io::Result<Tree> {
         kill_started: None,
     })
 }
+#[cfg(windows)]
+fn session_creation_flags(session: bool) -> Option<CreationFlags> {
+    session.then_some(CreationFlags(
+        windows::Win32::System::Threading::CREATE_NEW_PROCESS_GROUP,
+    ))
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn only_sessions_create_a_new_process_group() {
+    use windows::Win32::System::Threading::CREATE_NEW_PROCESS_GROUP;
+    assert!(session_creation_flags(false).is_none());
+    assert_eq!(
+        session_creation_flags(true).unwrap().0,
+        CREATE_NEW_PROCESS_GROUP
+    );
+}
+
 pub(crate) async fn reap_killed(tree: &mut Tree) -> io::Result<()> {
     tree.kill_started = Some(std::time::Instant::now());
     let kill_error = kill_error(tree.child.start_kill());

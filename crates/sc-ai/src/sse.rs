@@ -153,6 +153,7 @@ mod tests {
                 backend: name.clone(),
                 launch: sc_invoke::LaunchSpec::default(),
                 workspace: None,
+                permission: crate::PermissionMode::Ask,
             },
         )]);
         let adapters = AdapterRegistry::new().with(name, Arc::new(FixtureAdapter::default()));

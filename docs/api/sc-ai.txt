@@ -7,7 +7,12 @@ pub sc_ai::error::AiError::ApprovalStale
 pub sc_ai::error::AiError::ApprovalStale::id: i64
 pub sc_ai::error::AiError::BackendUnavailable
 pub sc_ai::error::AiError::BackendUnavailable::backend: &'a str
+pub sc_ai::error::AiError::BackendVersionUnsupported
+pub sc_ai::error::AiError::BackendVersionUnsupported::backend: &'a str
+pub sc_ai::error::AiError::BackendVersionUnsupported::found: &'a str
+pub sc_ai::error::AiError::BackendVersionUnsupported::minimum: &'a str
 pub sc_ai::error::AiError::Backpressure
+pub sc_ai::error::AiError::ClaudeUnauthenticated
 pub sc_ai::error::AiError::CodexUnauthenticated
 pub sc_ai::error::AiError::CommandConflict
 pub sc_ai::error::AiError::DecisionTokenInvalid
@@ -35,9 +40,11 @@ pub const sc_ai::error::ALL: &[sc_error::row::Code]
 pub const sc_ai::error::APPROVAL_NOT_FOUND: sc_error::row::Code
 pub const sc_ai::error::APPROVAL_STALE: sc_error::row::Code
 pub const sc_ai::error::BACKEND_UNAVAILABLE: sc_error::row::Code
+pub const sc_ai::error::BACKEND_VERSION_UNSUPPORTED: sc_error::row::Code
 pub const sc_ai::error::BACKPRESSURE: sc_error::row::Code
 pub const sc_ai::error::CATALOG: sc_error::macros::Catalog
 pub const sc_ai::error::CLASSES: &[sc_error::row::Class]
+pub const sc_ai::error::CLAUDE_UNAUTHENTICATED: sc_error::row::Code
 pub const sc_ai::error::CODEX_UNAUTHENTICATED: sc_error::row::Code
 pub const sc_ai::error::COMMAND_CONFLICT: sc_error::row::Code
 pub const sc_ai::error::CONFLICT: sc_error::row::Class
@@ -57,7 +64,9 @@ pub const sc_ai::error::WORKSPACE_REFUSED: sc_error::row::Code
 pub fn sc_ai::error::approval_not_found(i64) -> sc_error::error::Error
 pub fn sc_ai::error::approval_stale(i64) -> sc_error::error::Error
 pub fn sc_ai::error::backend_unavailable(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_ai::error::backend_version_unsupported(impl core::fmt::Display, impl core::fmt::Display, impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_ai::error::backpressure() -> sc_error::error::Error
+pub fn sc_ai::error::claude_unauthenticated() -> sc_error::error::Error
 pub fn sc_ai::error::codex_unauthenticated() -> sc_error::error::Error
 pub fn sc_ai::error::command_conflict() -> sc_error::error::Error
 pub fn sc_ai::error::decision_token_invalid() -> sc_error::error::Error
@@ -75,7 +84,12 @@ pub sc_ai::AiError::ApprovalStale
 pub sc_ai::AiError::ApprovalStale::id: i64
 pub sc_ai::AiError::BackendUnavailable
 pub sc_ai::AiError::BackendUnavailable::backend: &'a str
+pub sc_ai::AiError::BackendVersionUnsupported
+pub sc_ai::AiError::BackendVersionUnsupported::backend: &'a str
+pub sc_ai::AiError::BackendVersionUnsupported::found: &'a str
+pub sc_ai::AiError::BackendVersionUnsupported::minimum: &'a str
 pub sc_ai::AiError::Backpressure
+pub sc_ai::AiError::ClaudeUnauthenticated
 pub sc_ai::AiError::CodexUnauthenticated
 pub sc_ai::AiError::CommandConflict
 pub sc_ai::AiError::DecisionTokenInvalid
@@ -99,9 +113,10 @@ pub fn sc_error::error::Error::from(sc_ai::error::AiError<'a>) -> Self
 impl<'a> core::error::Error for sc_ai::error::AiError<'a>
 impl<'a> core::fmt::Display for sc_ai::error::AiError<'a>
 pub fn sc_ai::error::AiError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum sc_ai::ApprovalKind
+#[non_exhaustive] pub enum sc_ai::ApprovalKind
 pub sc_ai::ApprovalKind::Command
 pub sc_ai::ApprovalKind::FileChange
+pub sc_ai::ApprovalKind::Tool
 impl utoipa::ToSchema for sc_ai::ApprovalKind
 pub fn sc_ai::ApprovalKind::name() -> alloc::borrow::Cow<'static, str>
 pub fn sc_ai::ApprovalKind::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
@@ -172,6 +187,9 @@ pub fn sc_ai::EventPayload::name() -> alloc::borrow::Cow<'static, str>
 pub fn sc_ai::EventPayload::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
 impl utoipa::__dev::ComposeSchema for sc_ai::EventPayload
 pub fn sc_ai::EventPayload::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub enum sc_ai::PermissionMode
+pub sc_ai::PermissionMode::Ask
+pub sc_ai::PermissionMode::Auto
 pub enum sc_ai::Role
 pub sc_ai::Role::Assistant
 pub sc_ai::Role::User
@@ -276,6 +294,7 @@ pub fn sc_ai::Capabilities::name() -> alloc::borrow::Cow<'static, str>
 pub fn sc_ai::Capabilities::schemas(&mut alloc::vec::Vec<(alloc::string::String, utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>)>)
 impl utoipa::__dev::ComposeSchema for sc_ai::Capabilities
 pub fn sc_ai::Capabilities::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
+pub struct sc_ai::ClaudeAdapter
 pub struct sc_ai::CodexAdapter
 impl sc_ai::AiAdapter for sc_ai::CodexAdapter
 pub fn sc_ai::CodexAdapter::capabilities(&self) -> sc_ai::Capabilities
@@ -391,10 +410,12 @@ pub fn sc_ai::OllamaAdapter::validate_profile(&self, &sc_ai::Profile) -> core::r
 pub struct sc_ai::Opened
 pub sc_ai::Opened::handle: alloc::boxed::Box<dyn sc_ai::AiSessionHandle>
 pub sc_ai::Opened::native_ref: core::option::Option<alloc::string::String>
+pub struct sc_ai::PiAdapter
 pub struct sc_ai::Profile
 pub sc_ai::Profile::backend: sc_ai::BackendName
 pub sc_ai::Profile::launch: sc_invoke::session::LaunchSpec
 pub sc_ai::Profile::model: core::option::Option<alloc::string::String>
+pub sc_ai::Profile::permission: sc_ai::PermissionMode
 pub sc_ai::Profile::workspace: core::option::Option<alloc::string::String>
 pub struct sc_ai::ProfileView
 pub sc_ai::ProfileView::backend: sc_ai::BackendName
@@ -580,4 +601,5 @@ pub trait sc_ai::AiStore: sc_storage::asynchronous::Writer<sc_ai::Session> + sc_
 impl<S> sc_ai::AiStore for S where S: sc_storage::asynchronous::Writer<sc_ai::Session> + sc_storage::asynchronous::Writer<sc_ai::Run> + sc_storage::asynchronous::Writer<sc_ai::Event> + sc_storage::asynchronous::Writer<sc_ai::Approval> + sc_storage::asynchronous::Transactional + 'static
 pub fn sc_ai::describe<X: core::marker::Send + core::marker::Sync + 'static>(&mut sc_command::ops::Ops<X>, sc_command::ops::Surfaces) -> core::result::Result<(), sc_error::error::Error>
 pub fn sc_ai::event_channel() -> (sc_ai::EventSink, sc_ai::EventStream)
+pub fn sc_ai::new_native_session_id(u64) -> alloc::string::String
 pub fn sc_ai::register<X: core::marker::Send + core::marker::Sync + 'static, S: sc_ai::AiStore>(&mut sc_command::ops::Ops<X>, sc_command::ops::Surfaces, sc_ai::Ai<S>) -> core::result::Result<(), sc_error::error::Error>
