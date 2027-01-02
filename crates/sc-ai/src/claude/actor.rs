@@ -113,6 +113,7 @@ struct Active {
     sink: EventSink,
     input: String,
     retried: bool,
+    start_reply: Option<Reply>,
 }
 
 struct Actor {
@@ -198,13 +199,6 @@ impl Actor {
             let _ = reply.send(Err(super::unavailable().with_source(error)));
             return Ok(());
         }
-        self.mapper = Some(Mapper::new(self.permission));
-        self.active = Some(Active {
-            run: start.run_id,
-            sink,
-            input: start.input.clone(),
-            retried: false,
-        });
         let line = super::map::user_message(&start.input);
         let result = self
             .child
@@ -213,12 +207,17 @@ impl Actor {
             .send(&line)
             .await;
         if let Err(error) = result {
-            self.active = None;
-            self.mapper = None;
             let _ = reply.send(Err(crate::error::outcome_unknown().with_source(error)));
             return Ok(());
         }
-        let _ = reply.send(Ok(()));
+        self.mapper = Some(Mapper::new(self.permission));
+        self.active = Some(Active {
+            run: start.run_id,
+            sink,
+            input: start.input,
+            retried: false,
+            start_reply: Some(reply),
+        });
         Ok(())
     }
 
@@ -248,6 +247,9 @@ impl Actor {
                 }
                 self.busy_after_interrupt = false;
                 if let (Some(active), Some(mapper)) = (self.active.take(), self.mapper.take()) {
+                    if let Some(reply) = active.start_reply {
+                        let _ = reply.send(Err(super::unavailable()));
+                    }
                     active
                         .sink
                         .send(BackendEvent::Finished(mapper.exit_without_result()))?;
@@ -264,6 +266,25 @@ impl Actor {
         let steps = mapper.line(&value.to_string());
         for step in steps {
             match step {
+                Step::InitAccepted => {
+                    if let Some(active) = &mut self.active
+                        && let Some(reply) = active.start_reply.take()
+                    {
+                        let _ = reply.send(Ok(()));
+                    }
+                }
+                Step::InitRejectedVersion { found } => {
+                    let minimum = super::MIN_CLAUDE_VERSION;
+                    let error = crate::error::backend_version_unsupported(
+                        "claude",
+                        format!("{}.{}.{}", minimum.0, minimum.1, minimum.2),
+                        found,
+                    );
+                    self.reject_start(error).await?;
+                }
+                Step::InitRejectedMode => {
+                    self.reject_start(super::unavailable()).await?;
+                }
                 Step::Send(line) => self.send_line(&line).await?,
                 Step::RetryAsNew => self.retry().await?,
                 Step::Event(event) => {
@@ -277,6 +298,20 @@ impl Actor {
                     }
                 }
             }
+        }
+        Ok(())
+    }
+
+    async fn reject_start(&mut self, error: Error) -> Result<(), Error> {
+        if let Some(mut active) = self.active.take()
+            && let Some(reply) = active.start_reply.take()
+        {
+            let _ = reply.send(Err(error));
+        }
+        self.mapper = None;
+        if let Some(mut child) = self.child.take() {
+            let _ = child.terminate().await;
+            let _ = child.wait().await?;
         }
         Ok(())
     }

@@ -4,10 +4,12 @@
 import json
 import signal
 import sys
+from pathlib import Path
 
 
 mode = sys.argv[1]
 args = sys.argv[2:]
+recording = args.pop(0) if mode == "replay" else None
 
 
 def emit(value):
@@ -71,6 +73,16 @@ if mode == "ignore_term":
 
 message = read()
 assert message["type"] == "user", message
+if recording is not None:
+    for line in Path(recording).read_text().splitlines():
+        frame = json.loads(line)
+        emit(frame)
+        if frame.get("type") == "control_request":
+            reply = read()
+            assert reply["type"] == "control_response", reply
+            assert reply["response"]["request_id"] == frame["request_id"]
+    sys.exit(0)
+
 version = (
     "2.1.357"
     if mode == "version_below"

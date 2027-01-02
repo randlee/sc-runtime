@@ -9,6 +9,12 @@ use std::collections::{HashMap, HashSet};
 /// What the actor does for one child line.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Step {
+    /// The child accepted the configured mode and minimum version.
+    InitAccepted,
+    /// The init line reported an unsupported Claude Code version.
+    InitRejectedVersion { found: String },
+    /// The init line reported a different permission mode.
+    InitRejectedMode,
     /// Emit to the run's sink.
     Event(BackendEvent),
     /// The child asked to be resumed by id because nothing was persisted.
@@ -20,6 +26,7 @@ pub(crate) enum Step {
 /// Per-child line interpreter. Holds only ids and pending approvals.
 pub(crate) struct Mapper {
     mode: PermissionMode,
+    init_seen: bool,
     started: HashSet<String>,
     pending: HashMap<String, Value>,
     interrupted: bool,
@@ -29,6 +36,7 @@ impl Mapper {
     pub(crate) fn new(mode: PermissionMode) -> Self {
         Self {
             mode,
+            init_seen: false,
             started: HashSet::new(),
             pending: HashMap::new(),
             interrupted: false,
@@ -68,26 +76,28 @@ impl Mapper {
         }
     }
 
-    fn system(&self, v: &Value) -> Vec<Step> {
+    fn system(&mut self, v: &Value) -> Vec<Step> {
         match v["subtype"].as_str() {
             Some("init") => {
                 let want = super::argv::expected_init_mode(self.mode);
                 if v["permissionMode"].as_str() != Some(want) {
-                    return vec![finished(RunOutcome::Failed {
-                        code: error::BACKEND_UNAVAILABLE,
-                    })];
+                    return vec![Step::InitRejectedMode];
                 }
-                let parsed = super::auth::parse_version(
-                    v["claude_code_version"].as_str().unwrap_or_default(),
-                );
+                let found = v["claude_code_version"].as_str().unwrap_or("unknown");
+                let parsed = super::auth::parse_version(found);
                 if !parsed.is_some_and(|version| {
                     super::auth::version_at_least(version, super::MIN_CLAUDE_VERSION)
                 }) {
-                    return vec![finished(RunOutcome::Failed {
-                        code: error::BACKEND_VERSION_UNSUPPORTED,
-                    })];
+                    return vec![Step::InitRejectedVersion {
+                        found: found.to_owned(),
+                    }];
                 }
-                Vec::new()
+                if self.init_seen {
+                    Vec::new()
+                } else {
+                    self.init_seen = true;
+                    vec![Step::InitAccepted]
+                }
             }
             Some("api_retry") if v["error"].as_str() == Some("authentication_failed") => {
                 vec![finished(RunOutcome::Failed {
@@ -214,8 +224,9 @@ fn tool_results(v: &Value) -> Vec<Step> {
 
 fn kind_of(tool: &str) -> ApprovalKind {
     match tool {
+        "Bash" => ApprovalKind::Command,
         "Write" | "Edit" | "MultiEdit" | "NotebookEdit" => ApprovalKind::FileChange,
-        _ => ApprovalKind::Command,
+        _ => ApprovalKind::Tool,
     }
 }
 
@@ -246,4 +257,19 @@ fn reply(request_id: &str, decision: &Decision, input: Value) -> String {
 /// The stdin line carrying one user message.
 pub(crate) fn user_message(text: &str) -> String {
     json!({"type": "user", "message": {"role": "user", "content": text}}).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn approval_kind_matches_tool_class() {
+        assert_eq!(kind_of("Bash"), ApprovalKind::Command);
+        for tool in ["Write", "Edit", "MultiEdit", "NotebookEdit"] {
+            assert_eq!(kind_of(tool), ApprovalKind::FileChange, "{tool}");
+        }
+        assert_eq!(kind_of("Read"), ApprovalKind::Tool);
+        assert_eq!(kind_of("CustomTool"), ApprovalKind::Tool);
+    }
 }

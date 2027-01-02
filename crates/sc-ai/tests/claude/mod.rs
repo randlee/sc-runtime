@@ -15,6 +15,11 @@ use serde_json::Value;
 const ALLOW: &str = include_str!("fixtures/ask-allow.jsonl");
 const DENY: &str = include_str!("fixtures/ask-deny.jsonl");
 const AUTH_FAILURE: &str = include_str!("fixtures/auth-failure.jsonl");
+// The Auto fixtures are selected frames from actual Claude Code 2.1.358 CLI captures. Their
+// init records retain the version, mode, and session id; unrelated machine-specific init fields
+// are omitted. Raw captures remain in the local Claude project logs for provenance.
+const AUTO_NEW: &str = include_str!("fixtures/auto-new.jsonl");
+const AUTO_RESUME: &str = include_str!("fixtures/auto-resume.jsonl");
 
 fn replay(mapper: &mut Mapper, transcript: &str) -> Vec<Step> {
     transcript.lines().flat_map(|l| mapper.line(l)).collect()
@@ -25,6 +30,7 @@ fn events(steps: Vec<Step>) -> Vec<BackendEvent> {
         .into_iter()
         .filter_map(|s| match s {
             Step::Event(e) => Some(e),
+            Step::InitAccepted | Step::InitRejectedVersion { .. } | Step::InitRejectedMode => None,
             Step::RetryAsNew => None,
             Step::Send(_) => None,
         })
@@ -179,13 +185,7 @@ fn auth_failure_result_maps_to_unauthenticated() {
 fn init_permission_mode_mismatch_fails_the_run() {
     let mut mapper = Mapper::new(PermissionMode::Auto);
     let init = r#"{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"2.1.358"}"#;
-    let got = events(mapper.line(init));
-    assert_eq!(
-        got,
-        vec![BackendEvent::Finished(RunOutcome::Failed {
-            code: error::BACKEND_UNAVAILABLE
-        })]
-    );
+    assert_eq!(mapper.line(init), [Step::InitRejectedMode]);
 }
 
 #[test]
@@ -198,13 +198,13 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
         );
         let steps = mapper.line(&init);
         if supported {
-            assert!(steps.is_empty(), "{version}");
+            assert_eq!(steps, [Step::InitAccepted], "{version}");
         } else {
             assert_eq!(
-                events(steps),
-                [BackendEvent::Finished(RunOutcome::Failed {
-                    code: error::BACKEND_VERSION_UNSUPPORTED
-                })]
+                steps,
+                [Step::InitRejectedVersion {
+                    found: version.into()
+                }]
             );
         }
     }
@@ -214,10 +214,10 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
     ] {
         let mut mapper = Mapper::new(PermissionMode::Ask);
         assert_eq!(
-            events(mapper.line(init)),
-            [BackendEvent::Finished(RunOutcome::Failed {
-                code: error::BACKEND_VERSION_UNSUPPORTED
-            })]
+            mapper.line(init),
+            [Step::InitRejectedVersion {
+                found: "unknown".into()
+            }]
         );
     }
 }
@@ -351,9 +351,39 @@ async fn opened(mode: &str, permission: PermissionMode, native_ref: Option<&str>
         .unwrap()
 }
 
+async fn opened_recording(
+    recording: &str,
+    permission: PermissionMode,
+    native_ref: Option<&str>,
+) -> crate::Opened {
+    let mut profile = profile("replay", permission);
+    profile.launch.args.push(format!(
+        "{}/tests/claude/fixtures/{recording}",
+        env!("CARGO_MANIFEST_DIR")
+    ));
+    crate::ClaudeAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile,
+            native_ref: native_ref.map(str::to_owned),
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap()
+}
+
 async fn start(handle: &mut dyn AiSessionHandle, id: i64) -> EventStream {
+    let (result, stream) = start_result(handle, id).await;
+    result.unwrap();
+    stream
+}
+
+async fn start_result(
+    handle: &mut dyn AiSessionHandle,
+    id: i64,
+) -> (Result<(), sc_error::Error>, EventStream) {
     let (sink, stream) = event_channel();
-    handle
+    let result = handle
         .start_run(
             RunStart {
                 run_id: RunId(id),
@@ -362,9 +392,8 @@ async fn start(handle: &mut dyn AiSessionHandle, id: i64) -> EventStream {
             },
             sink,
         )
-        .await
-        .unwrap();
-    stream
+        .await;
+    (result, stream)
 }
 
 async fn terminal(stream: &mut EventStream) -> (Vec<BackendEvent>, RunOutcome) {
@@ -507,6 +536,114 @@ async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
 }
 
 #[tokio::test]
+async fn recorded_transcripts_replay_through_the_fake_child_and_adapter() {
+    let _guard = hexide_testing::HangGuard::new();
+
+    for (fixture, expected_kind, decision) in [
+        (
+            "ask-allow.jsonl",
+            ApprovalKind::FileChange,
+            Decision::Approve,
+        ),
+        (
+            "ask-deny.jsonl",
+            ApprovalKind::FileChange,
+            Decision::Decline,
+        ),
+    ] {
+        let mut session = opened_recording(fixture, PermissionMode::Ask, None).await;
+        let mut events = start(&mut *session.handle, 11).await;
+        assert!(matches!(
+            events.recv().await.unwrap(),
+            BackendEvent::ToolStarted { .. }
+        ));
+        let BackendEvent::ApprovalRequested {
+            native_request,
+            kind,
+            ..
+        } = events.recv().await.unwrap()
+        else {
+            panic!("recorded {fixture} did not request an approval");
+        };
+        assert_eq!(kind, expected_kind, "{fixture}");
+        session
+            .handle
+            .decide(ApprovalResolution {
+                native_request,
+                decision,
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            terminal(&mut events).await.1,
+            RunOutcome::Completed,
+            "{fixture}"
+        );
+        session.handle.close().await.unwrap();
+    }
+
+    let mut auth = opened_recording("auth-failure.jsonl", PermissionMode::Ask, None).await;
+    let mut events = start(&mut *auth.handle, 12).await;
+    assert_eq!(
+        terminal(&mut events).await.1,
+        RunOutcome::Failed {
+            code: error::CLAUDE_UNAUTHENTICATED
+        }
+    );
+    auth.handle.close().await.unwrap();
+
+    let auto_session = "0462e92d-c355-41c1-9a2b-257b6bb8241b";
+    for (fixture, native_ref) in [
+        ("auto-new.jsonl", None),
+        ("auto-resume.jsonl", Some(auto_session)),
+    ] {
+        let transcript = if fixture == "auto-new.jsonl" {
+            AUTO_NEW
+        } else {
+            AUTO_RESUME
+        };
+        let frames: Vec<Value> = transcript.lines().map(parse).collect();
+        assert!(
+            !frames
+                .iter()
+                .any(|frame| frame["type"] == "control_request")
+        );
+        assert!(frames.iter().any(|frame| {
+            frame["type"] == "system"
+                && frame["subtype"] == "init"
+                && frame["permissionMode"] == "bypassPermissions"
+                && frame["claude_code_version"] == "2.1.358"
+        }));
+        assert!(frames.iter().any(|frame| {
+            frame["type"] == "assistant"
+                && frame["message"]["content"]
+                    .as_array()
+                    .is_some_and(|content| content.iter().any(|block| block["type"] == "tool_use"))
+        }));
+        let mut auto = opened_recording(fixture, PermissionMode::Auto, native_ref).await;
+        let mut events = start(&mut *auto.handle, 13).await;
+        let (observed, outcome) = terminal(&mut events).await;
+        assert_eq!(outcome, RunOutcome::Completed, "{fixture}");
+        assert!(
+            observed
+                .iter()
+                .any(|event| matches!(event, BackendEvent::ToolStarted { .. }))
+        );
+        assert!(
+            observed
+                .iter()
+                .any(|event| matches!(event, BackendEvent::ToolFinished { ok: true, .. }))
+        );
+        assert!(
+            !observed
+                .iter()
+                .any(|event| matches!(event, BackendEvent::ApprovalRequested { .. }))
+        );
+        auto.handle.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn unauthenticated_run_does_not_start_the_stream_session() {
     let _guard = hexide_testing::HangGuard::new();
     let mut session = opened("auth_signed_out", PermissionMode::Ask, None).await;
@@ -532,14 +669,26 @@ async fn old_or_missing_init_version_fails_and_newer_version_runs() {
     let _guard = hexide_testing::HangGuard::new();
     for mode in ["version_below", "version_missing"] {
         let mut session = opened(mode, PermissionMode::Ask, None).await;
-        let (events, outcome) = terminal(&mut start(&mut *session.handle, 1).await).await;
-        assert!(events.is_empty());
+        let (result, _events) = start_result(&mut *session.handle, 1).await;
+        let error = result.unwrap_err();
+        assert_eq!(error.code(), error::BACKEND_VERSION_UNSUPPORTED);
+        let fields = error.fields();
+        let found = if mode == "version_below" {
+            "2.1.357"
+        } else {
+            "unknown"
+        };
         assert_eq!(
-            outcome,
-            RunOutcome::Failed {
-                code: error::BACKEND_VERSION_UNSUPPORTED
-            }
+            fields.message,
+            format!(
+                "the `claude` backend version `{found}` is below the supported minimum `2.1.358`"
+            )
         );
+        assert_eq!(fields.hints, ["install claude >= 2.1.358"]);
+        let details: std::collections::HashMap<_, _> = fields.details.into_iter().collect();
+        assert_eq!(details["backend"], sc_error::Field::Text("claude".into()));
+        assert_eq!(details["minimum"], sc_error::Field::Text("2.1.358".into()));
+        assert_eq!(details["found"], sc_error::Field::Text(found.into()));
         session.handle.close().await.unwrap();
     }
     let mut session = opened(
