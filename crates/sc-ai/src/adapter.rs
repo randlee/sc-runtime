@@ -4,8 +4,14 @@
 
 use async_trait::async_trait;
 use sc_error::Error;
-use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc;
+use std::{
+    sync::{Arc, Mutex, MutexGuard, Weak},
+    time::Duration,
+};
+use tokio::{
+    sync::{Notify, mpsc},
+    time::Instant,
+};
 
 use crate::{
     model::{ApprovalKind, Capabilities, Decision, Message, RunId, SessionId},
@@ -127,6 +133,11 @@ pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 /// Bound on undelivered backend events.
 pub const EVENT_CAPACITY: usize = 64;
 const TEXT_BATCH_BYTES: usize = 4096;
+/// Longest time batched text waits before it is delivered, measured from the
+/// first text not yet delivered. It is the live-streaming bound of ANC-008: a
+/// reply shorter than `TEXT_BATCH_BYTES` reaches the event log within 100 ms.
+/// Raising it slows short replies; lowering it raises the write rate (NFR-AI-0001).
+pub(crate) const TEXT_FLUSH_DELAY: Duration = Duration::from_millis(100);
 
 /// Nonblocking bounded event sink. Adjacent text is batched before queueing.
 #[derive(Clone, Debug)]
@@ -135,19 +146,41 @@ pub struct EventSink(Arc<Mutex<SinkState>>);
 struct SinkState {
     tx: mpsc::Sender<BackendEvent>,
     text: String,
+    /// When the oldest undelivered text must be delivered; `None` while `text` is empty.
+    deadline: Option<Instant>,
+    /// Wakes `EventStream::recv` when `deadline` changes from `None` to `Some`.
+    armed: Arc<Notify>,
 }
+/// Receiving half. It holds the sink state weakly so the channel still closes
+/// when every [`EventSink`] is dropped.
 #[derive(Debug)]
-pub struct EventStream(mpsc::Receiver<BackendEvent>);
+pub struct EventStream {
+    rx: mpsc::Receiver<BackendEvent>,
+    state: Weak<Mutex<SinkState>>,
+    armed: Arc<Notify>,
+}
 
+/// Creates a bounded backend event channel with first-text flush deadlines.
 pub fn event_channel() -> (EventSink, EventStream) {
     let (tx, rx) = mpsc::channel(EVENT_CAPACITY);
-    (
-        EventSink(Arc::new(Mutex::new(SinkState {
-            tx,
-            text: String::new(),
-        }))),
-        EventStream(rx),
-    )
+    let armed = Arc::new(Notify::new());
+    let state = Arc::new(Mutex::new(SinkState {
+        tx,
+        text: String::new(),
+        deadline: None,
+        armed: Arc::clone(&armed),
+    }));
+    let stream = EventStream {
+        rx,
+        state: Arc::downgrade(&state),
+        armed,
+    };
+    (EventSink(state), stream)
+}
+fn locked(state: &Mutex<SinkState>) -> MutexGuard<'_, SinkState> {
+    state
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 impl SinkState {
     fn queue(&self, event: BackendEvent) -> Result<(), Error> {
@@ -159,6 +192,7 @@ impl SinkState {
         })
     }
     fn flush(&mut self) -> Result<(), Error> {
+        self.deadline = None;
         if !self.text.is_empty() {
             let text = std::mem::take(&mut self.text);
             self.queue(BackendEvent::TextDelta { text })?;
@@ -169,10 +203,7 @@ impl SinkState {
 impl EventSink {
     /// Queue progress without awaiting the writer. A full queue returns AI.BACKPRESSURE.
     pub fn send(&self, event: BackendEvent) -> Result<(), Error> {
-        let mut state = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut state = locked(&self.0);
         if let BackendEvent::TextDelta { text } = event {
             if state.text.len().saturating_add(text.len()) > MAX_TEXT_BYTES {
                 return Err(crate::error::text_too_long());
@@ -180,6 +211,9 @@ impl EventSink {
             state.text.push_str(&text);
             if state.text.len() >= TEXT_BATCH_BYTES {
                 state.flush()?;
+            } else if state.deadline.is_none() && !state.text.is_empty() {
+                state.deadline = Some(Instant::now() + TEXT_FLUSH_DELAY);
+                state.armed.notify_one();
             }
             Ok(())
         } else {
@@ -189,8 +223,46 @@ impl EventSink {
     }
 }
 impl EventStream {
+    /// Receives the next event, flushing buffered text after 100 ms even if no
+    /// other event follows. Cancelling the receive preserves its deadline.
     pub async fn recv(&mut self) -> Option<BackendEvent> {
-        self.0.recv().await
+        loop {
+            let deadline = self
+                .state
+                .upgrade()
+                .and_then(|state| locked(&state).deadline);
+            let Some(deadline) = deadline else {
+                tokio::select! {
+                    biased;
+                    event = self.rx.recv() => return event,
+                    () = self.armed.notified() => continue,
+                }
+            };
+            tokio::select! {
+                biased;
+                event = self.rx.recv() => return event,
+                () = tokio::time::sleep_until(deadline) => {
+                    if let Some(event) = self.take_due_text() {
+                        return Some(event);
+                    }
+                }
+            }
+        }
+    }
+    /// Takes the pending text under the sink lock. Events queued meanwhile precede it.
+    fn take_due_text(&mut self) -> Option<BackendEvent> {
+        let state = self.state.upgrade()?;
+        let mut state = locked(&state);
+        if let Ok(event) = self.rx.try_recv() {
+            return Some(event);
+        }
+        // A flush and a new first text since the timer was set moved the deadline.
+        if state.deadline.is_none_or(|due| due > Instant::now()) {
+            return None;
+        }
+        state.deadline = None;
+        let text = std::mem::take(&mut state.text);
+        (!text.is_empty()).then_some(BackendEvent::TextDelta { text })
     }
 }
 
