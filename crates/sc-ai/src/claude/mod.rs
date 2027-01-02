@@ -22,6 +22,21 @@ fn unavailable() -> Error {
     crate::error::backend_unavailable("claude")
 }
 
+fn auth_error(state: auth::AuthState) -> Result<(), Error> {
+    match state {
+        auth::AuthState::SignedIn => Ok(()),
+        auth::AuthState::SignedOut => Err(crate::error::claude_unauthenticated()),
+        auth::AuthState::Unreadable => Err(unavailable()),
+    }
+}
+
+async fn check_auth(launch: &sc_invoke::LaunchSpec, env: &sc_invoke::Env) -> Result<(), Error> {
+    let state = auth::check(launch, env)
+        .await
+        .map_err(|error| unavailable().with_source(error))?;
+    auth_error(state)
+}
+
 #[async_trait]
 impl AiAdapter for ClaudeAdapter {
     fn validate_profile(&self, profile: &Profile) -> Result<(), Error> {
@@ -36,14 +51,7 @@ impl AiAdapter for ClaudeAdapter {
     }
 
     async fn check(&self, profile: &Profile, env: &sc_invoke::Env) -> Result<(), Error> {
-        match auth::check(&profile.launch_spec("claude")?, env)
-            .await
-            .map_err(|error| unavailable().with_source(error))?
-        {
-            auth::AuthState::SignedIn => Ok(()),
-            auth::AuthState::SignedOut => Err(crate::error::claude_unauthenticated()),
-            auth::AuthState::Unreadable => Err(unavailable()),
-        }
+        check_auth(&profile.launch_spec("claude")?, env).await
     }
 
     async fn open(&self, binding: SessionBinding) -> Result<Opened, Error> {

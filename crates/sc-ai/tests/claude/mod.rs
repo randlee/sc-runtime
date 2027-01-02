@@ -362,6 +362,28 @@ async fn opened(mode: &str, permission: PermissionMode, native_ref: Option<&str>
         .unwrap()
 }
 
+async fn opened_with_invocation_log(
+    mode: &str,
+    permission: PermissionMode,
+    native_ref: Option<&str>,
+    path: &std::path::Path,
+) -> crate::Opened {
+    let mut profile = profile(mode, permission);
+    profile
+        .launch
+        .args
+        .push(path.to_string_lossy().into_owned());
+    crate::ClaudeAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile,
+            native_ref: native_ref.map(str::to_owned),
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap()
+}
+
 async fn opened_recording(
     recording: &str,
     permission: PermissionMode,
@@ -744,6 +766,99 @@ async fn unauthenticated_run_does_not_start_the_stream_session() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), error::CLAUDE_UNAUTHENTICATED);
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn auth_probe_spawn_failure_replies_without_stopping_the_actor() {
+    let _guard = hexide_testing::HangGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let mut profile = profile("unused", PermissionMode::Ask);
+    profile.launch.program = Some(
+        dir.path()
+            .join("missing-claude")
+            .to_string_lossy()
+            .into_owned(),
+    );
+    let mut session = crate::ClaudeAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile,
+            native_ref: None,
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap();
+
+    for run_id in [1, 2] {
+        let (result, _) = start_result(&mut *session.handle, run_id).await;
+        assert_eq!(result.unwrap_err().code(), error::BACKEND_UNAVAILABLE);
+    }
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn signed_out_start_records_auth_probe_without_spawning_run_child() {
+    let _guard = hexide_testing::HangGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let invocation_log = dir.path().join("invocations.jsonl");
+    let mut session = opened_with_invocation_log(
+        "record_signed_out",
+        PermissionMode::Ask,
+        None,
+        &invocation_log,
+    )
+    .await;
+
+    let (result, _) = start_result(&mut *session.handle, 1).await;
+    assert_eq!(result.unwrap_err().code(), error::CLAUDE_UNAUTHENTICATED);
+    let calls: Vec<Vec<String>> = std::fs::read_to_string(&invocation_log)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(calls, [vec!["auth".to_owned(), "status".to_owned()]]);
+    session.handle.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn api_retry_auth_failure_reaps_child_before_next_run() {
+    let _guard = hexide_testing::HangGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let invocation_log = dir.path().join("invocations.jsonl");
+    let mut session =
+        opened_with_invocation_log("api_retry_wait", PermissionMode::Ask, None, &invocation_log)
+            .await;
+
+    let mut first = start(&mut *session.handle, 1).await;
+    assert_eq!(
+        terminal(&mut first).await.1,
+        RunOutcome::Failed {
+            code: error::CLAUDE_UNAUTHENTICATED
+        }
+    );
+
+    let mut second = start(&mut *session.handle, 2).await;
+    let (events, outcome) = terminal(&mut second).await;
+    assert_eq!(outcome, RunOutcome::Completed);
+    assert!(events.iter().any(|event| matches!(
+        event,
+        BackendEvent::TextDelta { text } if text == "fresh child"
+    )));
+
+    let calls: Vec<Vec<String>> = std::fs::read_to_string(&invocation_log)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|call| call.first().is_some_and(|arg| arg == "-p"))
+            .count(),
+        2,
+        "run child argv records: {calls:?}"
+    );
     session.handle.close().await.unwrap();
 }
 
