@@ -83,8 +83,13 @@ impl Mapper {
                 if v["permissionMode"].as_str() != Some(want) {
                     return vec![Step::InitRejectedMode];
                 }
-                let found = v["claude_code_version"].as_str().unwrap_or("unknown");
-                let parsed = super::auth::parse_version(found);
+                let raw_found = v["claude_code_version"].as_str().unwrap_or("unknown");
+                let parsed = super::auth::parse_version(raw_found);
+                let found = if parsed.is_some() {
+                    raw_found
+                } else {
+                    "unknown"
+                };
                 if !parsed.is_some_and(|version| {
                     super::auth::version_at_least(version, super::MIN_CLAUDE_VERSION)
                 }) {

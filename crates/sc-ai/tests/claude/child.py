@@ -88,6 +88,8 @@ version = (
     if mode == "version_below"
     else "2.1.359"
     if mode == "version_above"
+    else "not-a-version"
+    if mode == "version_malformed"
     else "2.1.358"
 )
 emit(
@@ -119,7 +121,7 @@ if mode == "result_then_wait":
     sys.stdin.readline()
     sys.exit(0)
 
-if mode in ("version_below", "version_missing"):
+if mode in ("version_below", "version_missing", "version_malformed"):
     emit({"type": "result", "is_error": False})
     sys.exit(0)
 

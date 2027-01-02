@@ -211,6 +211,7 @@ fn init_requires_the_minimum_version_but_has_no_maximum() {
     for init in [
         r#"{"type":"system","subtype":"init","permissionMode":"default"}"#,
         r#"{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"unknown"}"#,
+        r#"{"type":"system","subtype":"init","permissionMode":"default","claude_code_version":"not-a-version"}"#,
     ] {
         let mut mapper = Mapper::new(PermissionMode::Ask);
         assert_eq!(
@@ -667,7 +668,7 @@ async fn unauthenticated_run_does_not_start_the_stream_session() {
 #[tokio::test]
 async fn old_or_missing_init_version_fails_and_newer_version_runs() {
     let _guard = hexide_testing::HangGuard::new();
-    for mode in ["version_below", "version_missing"] {
+    for mode in ["version_below", "version_missing", "version_malformed"] {
         let mut session = opened(mode, PermissionMode::Ask, None).await;
         let (result, _events) = start_result(&mut *session.handle, 1).await;
         let error = result.unwrap_err();
