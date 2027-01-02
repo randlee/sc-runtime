@@ -60,7 +60,11 @@ test.beforeAll(async ({ browser }) => {
     configFile: false,
     root: resolve("."),
     plugins: [vue(), ui()],
-    optimizeDeps: { include: ["@synaptic-canvas/runtime-ui/ai", "vue-router"] },
+    optimizeDeps: {
+      // The fixture imports this package's freshly rebuilt dist output.
+      force: true,
+      include: ["@synaptic-canvas/runtime-ui/ai", "vue-router"],
+    },
     server: { host: "127.0.0.1", port: 0, strictPort: false },
   });
   await server.listen();
@@ -829,6 +833,39 @@ test("labels native tool approvals as Tool", async ({ page }) => {
   await page.getByRole("button", { name: "Open AI panel" }).click();
   await expect(page.getByTestId("approval-card")).toContainText(
     "Tool: Inspect the workspace",
+  );
+  await expect(page.getByTestId("approval-card")).not.toContainText("Command:");
+});
+
+test("labels streamed native tool approvals as Tool", async ({ page }) => {
+  const state: FixtureState = {
+    events: [],
+    snapshot: storedSnapshot(),
+    streams: [
+      [
+        storedEvent(1, "approval_requested", {
+          approval_id: 91,
+          kind: "tool",
+          summary: "Inspect the workspace live",
+        }),
+      ],
+    ],
+    streamCursors: [],
+    calls: [],
+  };
+  await installRoutes(page, state);
+  await page.addInitScript(
+    (snapshot) =>
+      sessionStorage.setItem(
+        "sc-runtime-ui:ai-session:/api",
+        JSON.stringify(snapshot),
+      ),
+    state.snapshot,
+  );
+  await page.goto(`${baseUrl}/test/ai/fixture.html`);
+  await page.getByRole("button", { name: "Open AI panel" }).click();
+  await expect(page.getByTestId("approval-card")).toContainText(
+    "Tool: Inspect the workspace live",
   );
   await expect(page.getByTestId("approval-card")).not.toContainText("Command:");
 });

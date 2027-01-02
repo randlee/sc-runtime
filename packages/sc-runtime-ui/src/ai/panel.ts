@@ -283,7 +283,10 @@ export const AiPanel = defineComponent({
             approvals.value.push({
               id: approvalId,
               run_id: event.run_id ?? 0,
-              kind: data.kind === "file_change" ? "file_change" : "command",
+              kind:
+                data.kind === "file_change" || data.kind === "tool"
+                  ? data.kind
+                  : "command",
               summary: String(data.summary ?? "Approval requested"),
               state: "pending",
             });
