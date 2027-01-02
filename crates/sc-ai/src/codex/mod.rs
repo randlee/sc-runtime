@@ -3,7 +3,7 @@ mod actor;
 mod wire;
 
 /// Lowest Codex app-server version supported by this adapter.
-pub const MIN_CODEX_VERSION: (u32, u32, u32) = (0, 180, 0);
+pub(crate) const MIN_CODEX_VERSION: (u32, u32, u32) = (0, 180, 0);
 
 use crate::{AiAdapter, Capabilities, Opened, PermissionMode, Profile, SessionBinding};
 use async_trait::async_trait;
