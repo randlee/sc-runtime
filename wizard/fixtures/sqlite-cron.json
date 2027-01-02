@@ -1,0 +1,8 @@
+{
+  "project_name": "widget-cron",
+  "db": "sqlite",
+  "mcp": true,
+  "licence": "MIT",
+  "cron": true,
+  "ui": "none"
+}

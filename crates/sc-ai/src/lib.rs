@@ -5,6 +5,7 @@
 #![doc = include_str!("../README.md")]
 
 mod adapter;
+mod claude;
 mod codex;
 pub mod error;
 #[cfg(any(test, feature = "test-util"))]
@@ -13,14 +14,18 @@ mod model;
 #[cfg(feature = "ollama")]
 mod ollama;
 mod ops;
+mod pi;
 mod profile;
+mod session_id;
 mod sse;
 mod store;
+mod version;
 
 pub use adapter::{
     AiAdapter, AiSessionHandle, ApprovalResolution, BackendEvent, EVENT_CAPACITY, EventSink,
     EventStream, MAX_TEXT_BYTES, Opened, RunOutcome, RunStart, SessionBinding, event_channel,
 };
+pub use claude::{ClaudeAdapter, MIN_CLAUDE_VERSION};
 pub use codex::CodexAdapter;
 pub use error::AiError;
 #[cfg(any(test, feature = "test-util"))]
@@ -38,7 +43,9 @@ pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,
     AiHost, DEFAULT_PAGE, MAX_PAGE, describe, register,
 };
-pub use profile::Profile;
+pub use pi::{MIN_PI_VERSION, PiAdapter};
+pub use profile::{PermissionMode, Profile};
+pub use session_id::new_native_session_id;
 pub use store::{AiStore, Approval, Event, Run, Session};
 
 /// Job kind used to select AI session defaults in [`sc_invoke::EnvSources`].

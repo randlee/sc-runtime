@@ -13,8 +13,20 @@ Set per-kind source defaults with
 `AI_JOB_KIND` is `"ai-session"`; AI profile checks and backend launches use that
 kind when `launch.env_source` is omitted. An explicit source still overrides it.
 
+`PiAdapter` runs pi_agent_rust 0.9.0 or newer in RPC mode through
+`sc-invoke`. Configure an absolute existing workspace and pass any provider
+credentials through the profile's environment source or `env_passthrough`.
+Ask mode requests approval for tools; Auto selects pi's `yolo` mode. Session
+files live under `<workspace>/.sc/pi-sessions/` and are reused on resume.
+
 Enable the optional `ollama` Cargo feature to use `OllamaAdapter`. The default
 build omits the adapter and its HTTP client.
+
+Register `ClaudeAdapter` for Claude Code CLI sessions. It requires CLI
+`2.1.358` or newer and checks authentication with `claude auth status`; either
+an API key or a signed-in Claude account is accepted. It runs the CLI in the
+profile's effective workspace, resumes by its stored native session id, and
+uses the profile's Ask or Auto permission mode for tool approvals.
 
 Ollama profiles select a `model`. Register `OllamaAdapter::new(None)?` for the
 local endpoint (`http://127.0.0.1:11434`), or pass `Some(endpoint)` for another

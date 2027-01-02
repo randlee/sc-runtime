@@ -5,6 +5,14 @@ use crate::{
 };
 
 fn profile(mode: &str, argument: Option<&str>) -> Profile {
+    profile_with_permission(mode, argument, crate::PermissionMode::Ask)
+}
+
+fn profile_with_permission(
+    mode: &str,
+    argument: Option<&str>,
+    permission: crate::PermissionMode,
+) -> Profile {
     let mut args = vec![
         "-u".into(),
         "-c".into(),
@@ -26,6 +34,7 @@ fn profile(mode: &str, argument: Option<&str>) -> Profile {
             args,
             ..Default::default()
         },
+        permission,
     }
 }
 async fn opened(mode: &str, argument: Option<&str>, native_ref: Option<String>) -> Opened {
@@ -33,6 +42,22 @@ async fn opened(mode: &str, argument: Option<&str>, native_ref: Option<String>) 
         .open(SessionBinding {
             session_id: SessionId(1),
             profile: profile(mode, argument),
+            native_ref,
+            env: sc_invoke::JobEnv::default(),
+        })
+        .await
+        .unwrap()
+}
+
+async fn opened_with_permission(
+    mode: &str,
+    permission: crate::PermissionMode,
+    native_ref: Option<String>,
+) -> Opened {
+    CodexAdapter
+        .open(SessionBinding {
+            session_id: SessionId(1),
+            profile: profile_with_permission(mode, None, permission),
             native_ref,
             env: sc_invoke::JobEnv::default(),
         })
@@ -123,6 +148,83 @@ async fn check_probes_authentication_and_launch_defaults_require_an_explicit_wor
     assert!(CodexAdapter.validate_profile(&p).is_err());
     p.workspace = Some("relative".into());
     assert!(CodexAdapter.validate_profile(&p).is_err());
+}
+
+#[tokio::test]
+async fn start_and_resume_send_policy_for_ask_and_auto() {
+    let _guard = hexide_testing::HangGuard::new();
+    for (permission, native_ref) in [
+        (crate::PermissionMode::Ask, None),
+        (crate::PermissionMode::Ask, Some("native-thread".into())),
+        (crate::PermissionMode::Auto, None),
+        (crate::PermissionMode::Auto, Some("native-thread".into())),
+    ] {
+        let mode = if permission == crate::PermissionMode::Auto {
+            "policy_auto"
+        } else {
+            "policy_ask"
+        };
+        let mut session = opened_with_permission(mode, permission, native_ref).await;
+        session.handle.close().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn codex_minimum_version_is_read_from_initialize_user_agent() {
+    let _guard = hexide_testing::HangGuard::new();
+    for (mode, expected) in [
+        ("version_below", Some("0.179.9")),
+        ("version_equal", None),
+        ("version_equal_with_terminal", None),
+        ("version_below_with_terminal", Some("0.179.9")),
+        ("version_missing_with_terminal", Some("unknown")),
+        ("version_above", None),
+        ("version_malformed", Some("unknown")),
+        ("version_missing", Some("unknown")),
+    ] {
+        let result = CodexAdapter
+            .check(&profile(mode, None), &sc_invoke::Env::new())
+            .await;
+        if let Some(found) = expected {
+            let error = result.unwrap_err();
+            assert_eq!(error.code(), crate::error::BACKEND_VERSION_UNSUPPORTED);
+            assert_eq!(
+                error.fields().details,
+                [
+                    ("backend", "codex".into()),
+                    ("minimum", "0.180.0".into()),
+                    ("found", found.into()),
+                ]
+            );
+        } else {
+            result.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn auto_approval_is_answered_without_emitting_a_panel_request() {
+    let _guard = hexide_testing::HangGuard::new();
+    let mut session =
+        opened_with_permission("auto_approval", crate::PermissionMode::Auto, None).await;
+    let (events, outcome) = terminal(&mut start(&mut *session.handle, 1, "auto").await).await;
+    assert_eq!(outcome, RunOutcome::Completed);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, BackendEvent::ToolStarted { .. }))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, BackendEvent::ToolFinished { .. }))
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, BackendEvent::ApprovalRequested { .. }))
+    );
+    session.handle.close().await.unwrap();
 }
 
 #[test]
@@ -385,6 +487,7 @@ async fn live_codex_two_turns_share_native_thread_and_persist_history() {
         model: None,
         launch: sc_invoke::LaunchSpec::default(),
         workspace: Some(dir.path().to_string_lossy().into_owned()),
+        permission: crate::PermissionMode::Ask,
     };
     let env = hexide_testing::declared_env(&[
         "HOME",

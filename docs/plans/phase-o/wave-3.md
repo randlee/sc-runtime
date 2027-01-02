@@ -227,7 +227,7 @@ fn collect_overrides(matches: &clap::ArgMatches) -> ProfileOverrides {
 }
 
 /// The `ai` section of the layered configuration. `env` is passed in so tests can use none.
-pub fn load_ai_config(config_dir: &Path, env: Vec<(std::ffi::OsString, std::ffi::OsString)>)
+pub(crate) fn load_ai_config(config_dir: &Path, env: Vec<(std::ffi::OsString, std::ffi::OsString)>)
     -> Result<serde_json::Value, sc_error::Error> {
     let app = sc_config::AppName::new(crate::APP_NAME)?;
     let values: serde_json::Value = sc_config::Layers::new()

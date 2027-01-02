@@ -1,4 +1,4 @@
-use super::unavailable;
+use super::{MIN_CODEX_VERSION, unavailable};
 use sc_error::Error;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -60,7 +60,15 @@ impl Wire {
         }
     }
     async fn initialize(&mut self) -> Result<(), Error> {
-        self.call("initialize", json!({"clientInfo":{"name":"sc_ai","title":"sc-ai","version":env!("CARGO_PKG_VERSION")}})).await?;
+        let initialized = self
+            .call("initialize", json!({"clientInfo":{"name":"sc_ai","title":"sc-ai","version":env!("CARGO_PKG_VERSION")}}))
+            .await?;
+        let found = initialized["userAgent"]
+            .as_str()
+            .and_then(|agent| agent.split_whitespace().next())
+            .and_then(|client| client.split_once('/').map(|(_, version)| version))
+            .unwrap_or_default();
+        crate::version::check(found, MIN_CODEX_VERSION).map_err(|e| e.error("codex"))?;
         self.send(json!({"method":"initialized"})).await?;
         let account = self
             .call("account/read", json!({"refreshToken":false}))

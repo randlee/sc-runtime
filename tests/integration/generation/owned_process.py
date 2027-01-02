@@ -38,6 +38,7 @@ _TOOL_ENV = (
     "LC_ALL",
     "LC_CTYPE",
     "CARGO_HOME",
+    "CARGO_BUILD_JOBS",
     "RUSTUP_HOME",
     "RUSTUP_TOOLCHAIN",
     "CARGO_TARGET_DIR",

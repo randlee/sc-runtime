@@ -186,7 +186,15 @@ impl sc_invoke::Session
 pub async fn sc_invoke::Session::kill(&mut self) -> core::result::Result<sc_invoke::SessionExit, sc_error::error::Error>
 pub async fn sc_invoke::Session::next_line(&mut self) -> core::result::Result<core::option::Option<alloc::string::String>, sc_error::error::Error>
 pub async fn sc_invoke::Session::send_line(&mut self, &str) -> core::result::Result<(), sc_error::error::Error>
+pub async fn sc_invoke::Session::terminate(&mut self) -> core::result::Result<(), sc_error::error::Error>
 pub async fn sc_invoke::Session::wait(&mut self) -> core::result::Result<sc_invoke::SessionExit, sc_error::error::Error>
+pub struct sc_invoke::SessionOptions
+impl sc_invoke::SessionOptions
+pub const fn sc_invoke::SessionOptions::line_limit(&self) -> usize
+pub const fn sc_invoke::SessionOptions::new() -> Self
+pub const fn sc_invoke::SessionOptions::with_line_limit(self, usize) -> Self
+impl core::default::Default for sc_invoke::SessionOptions
+pub fn sc_invoke::SessionOptions::default() -> Self
 pub const sc_invoke::MAX_OUTPUT_BYTES: usize
 pub trait sc_invoke::EnvSource: core::marker::Send + core::marker::Sync
 pub fn sc_invoke::EnvSource::name(&self) -> &str
@@ -205,5 +213,6 @@ pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
 pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_error::error::Error>
 pub fn sc_invoke::bound_error(sc_error::error::Error) -> sc_error::error::Error
 pub async fn sc_invoke::spawn_session(&sc_invoke::LaunchSpec, sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<sc_invoke::Session, sc_error::error::Error>
+pub async fn sc_invoke::spawn_session_with(&sc_invoke::LaunchSpec, sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken, sc_invoke::SessionOptions) -> core::result::Result<sc_invoke::Session, sc_error::error::Error>
 pub type sc_invoke::Env = alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
 pub type sc_invoke::Output = alloc::vec::Vec<serde_json::value::Value>

@@ -67,7 +67,24 @@ if mode == "bad_initialize":
     print("{", flush=True)
     receive()
     sys.exit(0)
-result(value, {})
+initialize_result = {}
+if mode == "version_below":
+    initialize_result["userAgent"] = "codex/0.179.9 (test)"
+elif mode == "version_equal":
+    initialize_result["userAgent"] = "codex/0.180.0 (test)"
+elif mode == "version_equal_with_terminal":
+    initialize_result["userAgent"] = "codex/0.180.0 (test) terminal/0.1.0"
+elif mode == "version_below_with_terminal":
+    initialize_result["userAgent"] = "codex/0.179.9 (test) terminal/99.0.0"
+elif mode == "version_missing_with_terminal":
+    initialize_result["userAgent"] = "codex (test) terminal/99.0.0"
+elif mode == "version_above":
+    initialize_result["userAgent"] = "codex/99.2.1 (test)"
+elif mode == "version_malformed":
+    initialize_result["userAgent"] = "codex/not-a-version (test)"
+elif not mode == "version_missing":
+    initialize_result["userAgent"] = "codex/0.180.0 (test)"
+result(value, initialize_result)
 assert receive()["method"] == "initialized"
 value = request("account/read")
 assert value["params"] == {"refreshToken": False}
@@ -82,6 +99,13 @@ assert value["id"] > last
 last = value["id"]
 if value["method"] == "thread/resume":
     assert value["params"]["threadId"] == thread
+if mode in ("policy_ask", "policy_auto"):
+    if mode == "policy_auto":
+        assert value["params"]["approvalPolicy"] == "never"
+        assert value["params"]["sandbox"] == "workspace-write"
+    else:
+        assert value["params"]["approvalPolicy"] == "on-request"
+        assert "sandbox" not in value["params"]
 if mode == "bad_open":
     print("{", flush=True)
     receive()
@@ -123,7 +147,7 @@ while True:
         assert os.environ["JOB_SECRET"] == "fixture-value"
         assert os.environ["PATH"]
         assert os.getcwd() == sys.argv[2]
-    if mode in ("approval", "exit_approval", "exit_decision", "clear"):
+    if mode in ("approval", "exit_approval", "exit_decision", "clear", "auto_approval"):
         # Unsupported requests must receive an error and cannot create a card.
         send(
             {
@@ -174,6 +198,12 @@ while True:
             continue
         reply = receive()
         assert reply["id"] == "native-request"
+        if mode == "auto_approval":
+            assert reply["result"]["decision"] == "accept"
+            notice("serverRequest/resolved", requestId="native-request")
+            item("item/completed")
+            completed()
+            continue
         assert reply["result"]["decision"] in ("accept", "decline")
         notice("serverRequest/resolved", requestId="native-request")
         if mode == "exit_decision":

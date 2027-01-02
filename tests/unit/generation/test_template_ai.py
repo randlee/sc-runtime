@@ -320,6 +320,59 @@ class TemplateAiGenerationTests(unittest.TestCase):
                     enabled,
                 )
 
+    def test_without_ai_has_no_phase_o_ai_surface(self):
+        generator = driver()
+        self.render(
+            generator.validate(
+                generator.load_schema(ROOT),
+                generator.load_json(ROOT / "wizard/fixtures/sqlite-ui-web.json"),
+            )
+        )
+        tokens = (
+            "ClaudeAdapter",
+            "PiAdapter",
+            "PermissionMode",
+            "ai-profile-permission",
+            '"backend": "claude"',
+            '"backend": "pi"',
+            "AI profiles",
+        )
+        paths = [self.app / "README.md", self.app / "Cargo.toml"]
+        for directory in ("crates", "config", "ui/src"):
+            paths.extend(
+                path for path in (self.app / directory).rglob("*") if path.is_file()
+            )
+        for path in paths:
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            for token in tokens:
+                self.assertNotIn(token, text, f"{path.relative_to(self.app)}: {token}")
+        config = json.loads((self.app / "config/default.json").read_text())
+        self.assertNotIn("ai", config)
+        self.assertNotIn("permission", json.dumps(config))
+
+    def test_phase_o_ai_registration_and_readme_render(self):
+        generator = driver()
+        self.render(
+            generator.validate(
+                generator.load_schema(ROOT),
+                generator.load_json(ROOT / "wizard/fixtures/sqlite-ai.json"),
+            )
+        )
+        source = (self.app / "crates/daemon/src/ai.rs").read_text()
+        for token in ("ClaudeAdapter", "PiAdapter", "ai-profile-permission"):
+            self.assertIn(token, source)
+        readme = (self.app / "README.md").read_text()
+        self.assertIn("## AI profiles", readme)
+        section = readme.split("## AI profiles", 1)[1].split("\n## ", 1)[0]
+        value = json.loads(section.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(value["ai"]["profiles"]["claude"]["permission"], "ask")
+        self.assertEqual(value["ai"]["profiles"]["pi"]["permission"], "auto")
+        config = json.loads((self.app / "config/default.json").read_text())
+        self.assertEqual(config["ai"], {"profiles": {}})
+
     def test_without_ai_has_no_sc_ai_references_in_rust(self):
         generator = driver()
         self.render(
