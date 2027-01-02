@@ -72,6 +72,12 @@ if mode == "version_below":
     initialize_result["userAgent"] = "codex/0.179.9 (test)"
 elif mode == "version_equal":
     initialize_result["userAgent"] = "codex/0.180.0 (test)"
+elif mode == "version_equal_with_terminal":
+    initialize_result["userAgent"] = "codex/0.180.0 (test) terminal/0.1.0"
+elif mode == "version_below_with_terminal":
+    initialize_result["userAgent"] = "codex/0.179.9 (test) terminal/99.0.0"
+elif mode == "version_missing_with_terminal":
+    initialize_result["userAgent"] = "codex (test) terminal/99.0.0"
 elif mode == "version_above":
     initialize_result["userAgent"] = "codex/99.2.1 (test)"
 elif mode == "version_malformed":
