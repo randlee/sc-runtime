@@ -20,10 +20,10 @@ not real-provider evidence for these rows.
 
 | Row | Backend | Current result |
 | --- | --- | --- |
-| L1 | Claude | Pass: text_delta seq 3 precedes Completed seq 4 |
-| L2 | Claude | Pass: Write approval kind file_change seq 12, approved; ToolFinished ok; Completed seq 16; note.txt exact |
+| L1 | Claude | Pass: text_delta seq 3 precedes run_finished seq 4 (state completed) |
+| L2 | Claude | Pass: Write approval kind file_change seq 12, approved; ToolFinished ok; run_finished seq 16 (state completed); note.txt exact |
 | L7 | Claude | Pass: restarted daemon recalls orchard-731 with the same native ID |
-| L14 | Claude | Pass: resumed Auto Write succeeds without approval; Completed seq 22; auto-resumed.txt exact |
+| L14 | Claude | Pass: resumed Auto Write succeeds without approval; run_finished seq 22 (state completed); auto-resumed.txt exact |
 | L8 | Pi | Blocked: real provider configuration missing |
 | L9 | Pi | Blocked: real provider configuration missing |
 | L12 | Pi | Blocked: real provider configuration missing |
