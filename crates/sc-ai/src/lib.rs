@@ -42,7 +42,7 @@ pub use ops::{
     AI_CREATE, AI_DECIDE, AI_EVENTS_AFTER, AI_PROFILES, AI_SEND, AI_STOP, AdapterRegistry, Ai,
     AiHost, DEFAULT_PAGE, MAX_PAGE, describe, register,
 };
-pub use pi::PiAdapter;
+pub use pi::{MIN_PI_VERSION, PiAdapter};
 pub use profile::{PermissionMode, Profile};
 pub use session_id::new_native_session_id;
 pub use store::{AiStore, Approval, Event, Run, Session};

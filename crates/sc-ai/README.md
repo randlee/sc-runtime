@@ -13,6 +13,12 @@ Set per-kind source defaults with
 `AI_JOB_KIND` is `"ai-session"`; AI profile checks and backend launches use that
 kind when `launch.env_source` is omitted. An explicit source still overrides it.
 
+`PiAdapter` runs pi_agent_rust 0.9.0 or newer in RPC mode through
+`sc-invoke`. Configure an absolute existing workspace and pass any provider
+credentials through the profile's environment source or `env_passthrough`.
+Ask mode requests approval for tools; Auto selects pi's `yolo` mode. Session
+files live under `<workspace>/.sc/pi-sessions/` and are reused on resume.
+
 Enable the optional `ollama` Cargo feature to use `OllamaAdapter`. The default
 build omits the adapter and its HTTP client.
 
