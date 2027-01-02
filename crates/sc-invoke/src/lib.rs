@@ -1,5 +1,5 @@
 //! Async invocation boundary for process and Python jobs.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Duration};
 pub mod codes;
@@ -66,7 +66,9 @@ mod env;
 mod invoker;
 mod process;
 mod session;
-pub use session::{LaunchSpec, Session, SessionExit, spawn_session};
+pub use session::{
+    LaunchSpec, Session, SessionExit, SessionOptions, spawn_session, spawn_session_with,
+};
 mod spec;
 pub use env::{EnvSource, EnvSourceName, EnvSources, JobEnv};
 pub use invoker::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
