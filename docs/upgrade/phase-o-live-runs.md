@@ -20,7 +20,7 @@ not real-provider evidence for these rows.
 
 | Row | Backend | Current result |
 | --- | --- | --- |
-| L1 | Claude | Pass: text_delta seq 3 precedes run_finished seq 4 (state completed) |
+| L1 | Claude | Pass: text_delta seq 3 precedes run_finished seq 4 (state completed); this does not exercise the planned 100 ms flush |
 | L2 | Claude | Pass: Write approval kind file_change seq 12, approved; ToolFinished ok; run_finished seq 16 (state completed); note.txt exact |
 | L7 | Claude | Pass: restarted daemon recalls orchard-731 with the same native ID |
 | L14 | Claude | Pass: resumed Auto Write succeeds without approval; run_finished seq 22 (state completed); auto-resumed.txt exact |
