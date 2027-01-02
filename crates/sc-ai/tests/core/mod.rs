@@ -1,5 +1,5 @@
 use super::*;
-use crate::{FixtureAdapter, SQLITE_SCHEMA};
+use crate::{FixtureAdapter, PermissionMode, SQLITE_SCHEMA};
 use sc_command::Doctors;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
@@ -8,8 +8,11 @@ use sc_storage::{StorageRow, Transactional};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 mod codex;
+mod error_contract;
 #[cfg(feature = "ollama")]
 mod ollama;
+mod profile;
+mod session_id;
 
 struct Observer;
 impl SqliteObservability for Observer {
@@ -50,6 +53,7 @@ fn profile() -> Profile {
         model: None,
         launch: sc_invoke::LaunchSpec::default(),
         workspace: Some("fixture-workspace".into()),
+        permission: PermissionMode::Ask,
     }
 }
 async fn service(db: SharedDb, fixture: FixtureAdapter) -> Ai<SharedDb> {

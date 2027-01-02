@@ -158,7 +158,12 @@ impl RunState {
     }
 }
 
-/// Approval prompts the prototype supports (PRD section 9).
+/// Approval prompts the backends report, classified by the requested tool.
+///
+/// Command means `Bash` (pi: `bash`). FileChange means `Write`, `Edit`,
+/// `MultiEdit`, or `NotebookEdit` (pi: `write` or `edit`). Tool means every
+/// other tool. In `PermissionMode::Auto`, an adapter approves a request itself
+/// and does not emit `ApprovalRequested` or create a pending approval.
 #[derive(
     Clone,
     Copy,
@@ -171,11 +176,14 @@ impl RunState {
     utoipa::ToSchema,
 )]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ApprovalKind {
     /// A command execution prompt.
     Command,
     /// A file change prompt.
     FileChange,
+    /// Any tool request that is not a command or file change.
+    Tool,
 }
 
 /// Lifecycle of one approval.
