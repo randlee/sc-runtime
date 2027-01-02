@@ -484,6 +484,9 @@ async fn check_uses_only_auth_status_and_accepts_both_auth_paths() {
 
 #[tokio::test]
 async fn ask_approval_and_auto_approval_use_the_real_adapter_path() {
+    assert!(
+        crate::ClaudeAdapter.capabilities().approvals && crate::ClaudeAdapter.capabilities().stop
+    );
     let _guard = hexide_testing::HangGuard::new();
     let mut ask = opened("ask_allow", PermissionMode::Ask, None, None).await;
     assert!(ask.native_ref.as_deref().is_some_and(|id| id.len() == 36));

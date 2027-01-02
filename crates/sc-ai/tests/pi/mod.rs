@@ -95,6 +95,7 @@ async fn finish(stream: &mut EventStream) -> (Vec<BackendEvent>, RunOutcome) {
 }
 #[tokio::test]
 async fn recorded_state_and_approval_round_trips() {
+    assert!(PiAdapter.capabilities().approvals && PiAdapter.capabilities().stop);
     let _guard = hexide_testing::HangGuard::new();
     let root = tempfile::tempdir().unwrap();
     PiAdapter
