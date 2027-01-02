@@ -153,9 +153,10 @@ workspace's ignore file to keep session history out of version control.
 ## Event timing and long lines
 
 Append each `text_delta` in sequence. A short reply can arrive in several
-events during a run. Buffered text flushes when it reaches 4096 bytes or
-before a non-text event. The planned 100 ms flush is deferred to o-3 and is
-not available yet. Event sequence numbers and `version` are unchanged.
+events during a run. Buffered text flushes within 100 ms of the first
+unflushed text, when it reaches 4096 bytes, or before a non-text event.
+Later text does not extend the deadline. Event sequence numbers and `version`
+are unchanged.
 
 `sc_invoke::spawn_session` keeps its 64 KiB line limit. To accept larger
 tool results, use `spawn_session_with` and set the byte limit for that

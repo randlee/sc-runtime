@@ -364,7 +364,7 @@ pub fn sc_ai::Event::compose(alloc::vec::Vec<utoipa::openapi::RefOr<utoipa::open
 pub struct sc_ai::EventSink(_)
 impl sc_ai::EventSink
 pub fn sc_ai::EventSink::send(&self, sc_ai::BackendEvent) -> core::result::Result<(), sc_error::error::Error>
-pub struct sc_ai::EventStream(_)
+pub struct sc_ai::EventStream
 impl sc_ai::EventStream
 pub async fn sc_ai::EventStream::recv(&mut self) -> core::option::Option<sc_ai::BackendEvent>
 pub struct sc_ai::EventsAfterRequest

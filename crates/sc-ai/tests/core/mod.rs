@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 mod codex;
 mod error_contract;
+mod flush;
 #[cfg(feature = "ollama")]
 mod ollama;
 mod profile;
