@@ -127,6 +127,49 @@ A full Python pool returns a typed busy error. Monty is the option for untrusted
 scripts.
 {% endif %}
 
+{% if ai %}
+## AI profiles
+
+`config/default.json` starts with `"ai": {"profiles": {}}`. Add profiles under `ai.profiles`, in
+`config/default.json` or `config/local.json`. The profile id is the key. Supported `backend` values
+are `codex`, `claude`, `pi` and `ollama`. Every profile except `ollama` needs an absolute, existing
+`workspace` (or `launch.cwd`, which takes precedence) when a session is created.
+
+`permission` is `"ask"` or `"auto"` and applies to new and resumed sessions. Unset means `"ask"`:
+each tool call waits for an `ai decide`. `"auto"` approves every tool call without a human
+decision, so use it only in a workspace you trust. Restart the daemon after changing it.
+
+Claude Code and pi profiles, for example:
+
+```json
+{
+  "ai": {
+    "profiles": {
+      "claude": {
+        "backend": "claude",
+        "model": "sonnet",
+        "workspace": "/absolute/path/to/project",
+        "permission": "ask",
+        "launch": { "env_passthrough": ["HOME", "USER", "ANTHROPIC_API_KEY"] }
+      },
+      "pi": {
+        "backend": "pi",
+        "workspace": "/absolute/path/to/project",
+        "permission": "auto",
+        "launch": { "env_passthrough": ["HOME", "USER"] }
+      }
+    }
+  }
+}
+```
+
+Claude Code uses either a `claude` login or `ANTHROPIC_API_KEY`; a run fails with
+`AI.CLAUDE_UNAUTHENTICATED` before it starts when neither is available. Name the provider key
+variables your pi setup needs in `env_passthrough`. The daemon flag
+`--ai-profile-permission PROFILE=ask|auto` replaces a profile's configured `permission` for this
+run of the daemon. Minimum CLI versions are in the upgrade guide.
+{% endif %}
+
 ## Job environment sources
 
 Cron jobs{% if ai %} and AI profiles{% endif %} can select `env_source` with an absolute `cwd`.

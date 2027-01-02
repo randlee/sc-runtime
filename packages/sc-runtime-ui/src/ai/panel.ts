@@ -750,7 +750,7 @@ export const AiPanel = defineComponent({
                                 default: () => [
                                   h(
                                     "p",
-                                    `${approval.kind === "file_change" ? "File change" : "Command"}: ${approval.summary}`,
+                                    `${approval.kind === "file_change" ? "File change" : approval.kind === "tool" ? "Tool" : "Command"}: ${approval.summary}`,
                                   ),
                                   h(
                                     "p",

@@ -796,3 +796,39 @@ test("live terminal events settle only their pending approvals and persist every
     card("Stay pending").getByLabel("Approval status pending"),
   ).toBeVisible();
 });
+
+test("labels native tool approvals as Tool", async ({ page }) => {
+  const state: FixtureState = {
+    events: [],
+    snapshot: {
+      ...storedSnapshot(),
+      pending_approvals: [
+        {
+          id: 91,
+          run_id: 8,
+          kind: "tool",
+          summary: "Inspect the workspace",
+          state: "pending",
+        },
+      ],
+    },
+    streams: [[]],
+    streamCursors: [],
+    calls: [],
+  };
+  await installRoutes(page, state);
+  await page.addInitScript(
+    (snapshot) =>
+      sessionStorage.setItem(
+        "sc-runtime-ui:ai-session:/api",
+        JSON.stringify(snapshot),
+      ),
+    state.snapshot,
+  );
+  await page.goto(`${baseUrl}/test/ai/fixture.html`);
+  await page.getByRole("button", { name: "Open AI panel" }).click();
+  await expect(page.getByTestId("approval-card")).toContainText(
+    "Tool: Inspect the workspace",
+  );
+  await expect(page.getByTestId("approval-card")).not.toContainText("Command:");
+});

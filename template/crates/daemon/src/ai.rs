@@ -9,7 +9,7 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response, sse::{Event as SseEvent, Sse}};
 use axum::routing::get;
 use futures_util::StreamExt;
-use sc_ai::{AdapterRegistry, Ai, AiHost, BackendName, CodexAdapter, DecisionToken, OllamaAdapter, Profile};
+use sc_ai::{AdapterRegistry, Ai, AiHost, BackendName, ClaudeAdapter, CodexAdapter, DecisionToken, OllamaAdapter, PermissionMode, PiAdapter, Profile};
 use sc_invoke::EnvSources;
 
 sc_error::error_codes! {
@@ -37,6 +37,7 @@ pub type Service = Ai<AiStore>;
 pub struct ProfileOverrides {
     pub args: Vec<String>,
     pub env: Vec<String>,
+    pub permission: Vec<String>,
 }
 
 struct Host;
@@ -111,20 +112,34 @@ async fn session_events(
 /// # Errors
 /// Returns a configuration, environment-source, or recovery error.
 pub async fn compose(
-    stores: &service::Stores,
-    config: &serde_json::Value,
-    overrides: ProfileOverrides,
- ) -> Result<(Service, usize), sc_error::Error> {
+    stores: &service::Stores, config: &serde_json::Value, overrides: ProfileOverrides,
+) -> Result<(Service, usize), sc_error::Error> {
+    compose_with(stores, config, overrides, adapters()?).await
+}
+
+/// The backends a profile may name. Add consumer-owned adapters here.
+///
+/// # Errors
+/// Returns an error if the default Ollama endpoint is invalid.
+pub fn adapters() -> Result<AdapterRegistry, sc_error::Error> {
+    Ok(AdapterRegistry::new()
+        .with(BackendName::new("codex"), std::sync::Arc::new(CodexAdapter))
+        .with(BackendName::new("claude"), std::sync::Arc::new(ClaudeAdapter))
+        .with(BackendName::new("pi"), std::sync::Arc::new(PiAdapter))
+        .with(BackendName::new("ollama"), std::sync::Arc::new(OllamaAdapter::new(None)?)))
+}
+
+/// Composes AI state with a supplied backend registry.
+///
+/// # Errors
+/// Returns a configuration, environment-source, or recovery error.
+pub async fn compose_with(
+    stores: &service::Stores, config: &serde_json::Value, overrides: ProfileOverrides,
+    adapters: AdapterRegistry,
+) -> Result<(Service, usize), sc_error::Error> {
     let mut profiles = profiles(config)?;
     let profile_count = profiles.len();
     apply_profile_overrides(&mut profiles, overrides)?;
-    let mut adapters = AdapterRegistry::new()
-        .with(BackendName::new("codex"), std::sync::Arc::new(CodexAdapter));
-    adapters = adapters.with(
-        BackendName::new("ollama"),
-        std::sync::Arc::new(OllamaAdapter::new(None)?),
-    );
-    // Add consumer-owned backend adapters here before constructing Ai.
     let sources = env_sources()?;
     let ai = Ai::new(ai_store(stores), profiles, adapters, sources, std::sync::Arc::new(Host)).await?;
     Ok((ai, profile_count))
@@ -145,11 +160,34 @@ fn args(command: clap::Command) -> clap::Command {
     command
         .arg(Arg::new("ai-profile-args").long("ai-profile-args").value_name("PROFILE=JSON_ARRAY").action(ArgAction::Append).help("Replace arguments for a named AI profile"))
         .arg(Arg::new("ai-profile-env").long("ai-profile-env").value_name("PROFILE=KEY=VALUE").action(ArgAction::Append).help("Replace an environment value for a named AI profile"))
+        .arg(Arg::new("ai-profile-permission").long("ai-profile-permission").value_name("PROFILE=ask|auto").action(ArgAction::Append).help("Replace the permission mode of a named AI profile"))
 }
 
 fn describe(ops: &mut sc_command::Ops<crate::Server>) -> Result<utoipa::openapi::OpenApi, sc_error::Error> {
     sc_ai::describe(ops, crate::ops::surfaces())?;
     Ok(stream_openapi())
+}
+
+fn collect_overrides(matches: &clap::ArgMatches) -> ProfileOverrides {
+    let collect = |name| matches.try_get_many::<String>(name).ok().flatten()
+        .map(|items| items.cloned().collect()).unwrap_or_default();
+    ProfileOverrides { args: collect("ai-profile-args"), env: collect("ai-profile-env"),
+        permission: collect("ai-profile-permission") }
+}
+
+/// Loads AI settings from the existing file and environment layers.
+///
+/// # Errors
+/// Returns an application-name, source, or configuration deserialization error.
+pub fn load_ai_config(config_dir: &Path, env: Vec<(std::ffi::OsString, std::ffi::OsString)>)
+    -> Result<serde_json::Value, sc_error::Error> {
+    let app = sc_config::AppName::new(crate::APP_NAME)?;
+    let values: serde_json::Value = sc_config::Layers::new()
+        .push(sc_config::FileSource::new(config_dir.join("default.json")))
+        .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
+        .push(sc_config::EnvSource::new(app.env_prefix(), env))
+        .load()?;
+    Ok(values.get("ai").cloned().unwrap_or_default())
 }
 
 fn compose_extension<'a>(
@@ -158,16 +196,8 @@ fn compose_extension<'a>(
     drain: tokio_util::sync::CancellationToken,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<utoipa_axum::router::OpenApiRouter, sc_error::Error>> + Send + 'a>> {
     Box::pin(async move {
-        let app = sc_config::AppName::new(crate::APP_NAME)?;
-        let values: serde_json::Value = sc_config::Layers::new()
-            .push(sc_config::FileSource::new(config_dir.join("default.json")))
-            .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
-            .push(sc_config::EnvSource::new(app.env_prefix(), std::env::vars_os().collect()))
-            .load()?;
-        let config = values.get("ai").cloned().unwrap_or_default();
-        let collect = |name| matches.try_get_many::<String>(name).ok().flatten()
-            .map(|items| items.cloned().collect()).unwrap_or_default();
-        let overrides = ProfileOverrides { args: collect("ai-profile-args"), env: collect("ai-profile-env") };
+        let config = load_ai_config(config_dir, std::env::vars_os().collect())?;
+        let overrides = collect_overrides(matches);
         let (ai, count) = compose(stores, &config, overrides).await?;
         doctors.register(ai.clone()).register(ConfigDoctor::new(config_dir)).register(ProfileCheck::new(count));
         sc_ai::register(ops, crate::ops::surfaces(), ai.clone())?;
@@ -213,6 +243,16 @@ fn apply_profile_overrides(
         let mut env = profile.launch.env.expose().clone();
         env.insert(key.to_owned(), value.to_owned());
         profile.launch.env = sc_invoke::JobEnv::new(env);
+    }
+    for assignment in overrides.permission {
+        const USAGE: &str = "--ai-profile-permission expects PROFILE=ask|auto";
+        let (name, text) = assignment.split_once('=')
+            .ok_or_else(|| sc_config::codes::deserialize(USAGE))?;
+        let mode: PermissionMode = serde_json::from_value(serde_json::Value::String(text.to_owned()))
+            .map_err(|_| sc_config::codes::deserialize(USAGE))?;
+        let profile = profiles.get_mut(name)
+            .ok_or_else(|| sc_config::codes::deserialize(format!("unknown AI profile `{name}`")))?;
+        profile.permission = mode;
     }
     Ok(())
 }
@@ -317,11 +357,128 @@ mod tests {
             ProfileOverrides {
                 args: vec!["local=[\"--host\"]".into()],
                 env: vec!["local=MODE=host".into()],
+                ..Default::default()
             },
         ).expect("valid host overrides");
         let launch = &profiles["local"].launch;
         assert_eq!(launch.args, vec!["--host"]);
         assert_eq!(launch.env.expose().get("MODE").map(String::as_str), Some("host"));
         assert_eq!(launch.env.expose().get("KEEP").map(String::as_str), Some("yes"));
+    }
+
+    #[test]
+    fn adapters_register_all_four_backends() {
+        let registry = adapters().expect("backend registry");
+        for name in ["codex", "claude", "pi", "ollama"] {
+            assert!(registry.get(&BackendName::new(name)).is_some(), "{name}");
+        }
+        assert!(registry.get(&BackendName::new("nope")).is_none());
+    }
+
+    #[test]
+    fn claude_and_pi_capabilities_support_approvals_and_interrupt() {
+        let registry = adapters().expect("backend registry");
+        for name in ["claude", "pi"] {
+            let capabilities = registry.get(&BackendName::new(name)).unwrap().capabilities();
+            assert!(capabilities.approvals && capabilities.stop, "{name}");
+        }
+    }
+
+    #[test]
+    fn permission_defaults_to_ask_and_reads_both_modes() {
+        let values = profiles(&serde_json::json!({"profiles": {
+            "a": {"backend": "claude"},
+            "b": {"backend": "pi", "permission": "auto"},
+            "c": {"backend": "codex", "permission": "ask"}
+        }})).unwrap();
+        assert_eq!(values["a"].permission, PermissionMode::Ask);
+        assert_eq!(values["b"].permission, PermissionMode::Auto);
+        assert_eq!(values["c"].permission, PermissionMode::Ask);
+    }
+
+    #[test]
+    fn invalid_permission_is_a_typed_config_error() {
+        for value in [serde_json::json!("yolo"), serde_json::json!("Auto"), serde_json::json!(""), serde_json::Value::Null] {
+            let error = profiles(&serde_json::json!({"profiles": {
+                "local": {"backend": "claude", "permission": value}
+            }})).unwrap_err();
+            assert_eq!(error.code(), sc_config::codes::deserialize("x").code());
+        }
+    }
+
+    #[test]
+    fn permission_reads_through_layered_config() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("default.json"), r#"{"ai":{"profiles":{"local":{"backend":"claude","permission":"ask"}}}}"#).unwrap();
+        std::fs::write(root.path().join("local.json"), r#"{"ai":{"profiles":{"local":{"permission":"auto"}}}}"#).unwrap();
+        assert_eq!(profiles(&load_ai_config(root.path(), vec![]).unwrap()).unwrap()["local"].permission, PermissionMode::Auto);
+        std::fs::remove_file(root.path().join("local.json")).unwrap();
+        assert_eq!(profiles(&load_ai_config(root.path(), vec![]).unwrap()).unwrap()["local"].permission, PermissionMode::Ask);
+    }
+
+    #[test]
+    fn permission_override_replaces_configured_mode() {
+        for (configured, replacement, expected) in [("auto", "ask", PermissionMode::Ask), ("ask", "auto", PermissionMode::Auto)] {
+            let mut values = profiles(&serde_json::json!({"profiles": {"local": {
+                "backend": "claude", "permission": configured, "model": "sonnet",
+                "launch": {"args": ["keep"], "env": {"KEEP": "yes"}}
+            }}})).unwrap();
+            apply_profile_overrides(&mut values, ProfileOverrides { permission: vec![format!("local={replacement}")], ..Default::default() }).unwrap();
+            assert_eq!(values["local"].permission, expected);
+            assert_eq!(values["local"].model.as_deref(), Some("sonnet"));
+            assert_eq!(values["local"].launch.args, ["keep"]);
+            assert_eq!(values["local"].launch.env.expose()["KEEP"], "yes");
+        }
+    }
+
+    #[test]
+    fn permission_override_last_assignment_wins() {
+        let mut values = profiles(&serde_json::json!({"profiles": {"local": {"backend": "pi"}}})).unwrap();
+        apply_profile_overrides(&mut values, ProfileOverrides { permission: vec!["local=ask".into(), "local=auto".into()], ..Default::default() }).unwrap();
+        assert_eq!(values["local"].permission, PermissionMode::Auto);
+    }
+
+    #[test]
+    fn permission_override_rejects_bad_input() {
+        for assignment in ["local", "local=yolo", "local=", "missing=auto"] {
+            let mut values = profiles(&serde_json::json!({"profiles": {"local": {"backend": "pi"}}})).unwrap();
+            let error = apply_profile_overrides(&mut values, ProfileOverrides { permission: vec![assignment.into()], ..Default::default() }).unwrap_err();
+            assert_eq!(error.code(), sc_config::codes::deserialize("x").code());
+            assert_eq!(values["local"].permission, PermissionMode::Ask);
+        }
+    }
+
+    #[test]
+    fn permission_flag_parses_through_clap() {
+        let command = || crate::extension_args(clap::Command::new("t"));
+        let matches = command().try_get_matches_from(["t", "--ai-profile-permission", "local=auto", "--ai-profile-permission", "other=ask"]).unwrap();
+        assert_eq!(collect_overrides(&matches).permission, ["local=auto", "other=ask"]);
+        assert!(collect_overrides(&command().try_get_matches_from(["t"]).unwrap()).permission.is_empty());
+    }
+
+    fn readme_profiles_section() -> &'static str {
+        include_str!("../../../README.md").split("## AI profiles").nth(1).unwrap().split("\n## ").next().unwrap()
+    }
+
+    #[test]
+    fn readme_profile_examples_deserialize() {
+        let block = readme_profiles_section().split("```json").nth(1).unwrap().split("```").next().unwrap();
+        let value: serde_json::Value = serde_json::from_str(block).unwrap();
+        let values = profiles(&value["ai"]).unwrap();
+        assert_eq!(values["claude"].backend, BackendName::new("claude"));
+        assert_eq!(values["claude"].permission, PermissionMode::Ask);
+        assert_eq!(values["claude"].model.as_deref(), Some("sonnet"));
+        assert_eq!(values["claude"].launch.env_passthrough, ["HOME", "USER", "ANTHROPIC_API_KEY"]);
+        assert_eq!(values["pi"].backend, BackendName::new("pi"));
+        assert_eq!(values["pi"].permission, PermissionMode::Auto);
+        assert_eq!(values["pi"].model, None);
+        assert_eq!(values["pi"].launch.env_passthrough, ["HOME", "USER"]);
+    }
+
+    #[test]
+    fn readme_profiles_section_is_plain_markdown() {
+        for token in [concat!("{", "{"), concat!("{", "%")] {
+            assert!(!readme_profiles_section().contains(token));
+        }
     }
 }
